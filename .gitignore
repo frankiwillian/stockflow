@@ -1,0 +1,38 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+coverage/
+*.coverage
+coverage*.xml
+coveragereport/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+web/coverage/
+
+# IDEs
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Segredos e ambiente
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+secrets.json
+
+# Claude Code (arquivos pessoais)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Sistema
+Thumbs.db
+.DS_Store
+*.log

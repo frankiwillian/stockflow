@@ -1,0 +1,45 @@
+# Como a IA foi usada neste projeto
+
+O StockFlow foi desenvolvido por **Franklin Ribeiro** usando o **Claude Code** como par de programação, dentro de um processo Scrum. A ideia não foi "pedir um sistema pronto". O objetivo foi trabalhar como um time real, com a IA acelerando a implementação e eu no controle das decisões.
+
+## Divisão de papéis
+
+| Franklin | Claude Code |
+|---|---|
+| Define o produto, o backlog e as prioridades (Product Owner) | Propõe o plano técnico de cada história |
+| Aprova ou ajusta o plano antes de qualquer código | Implementa com TDD, em commits pequenos |
+| Toma as decisões de arquitetura (registradas em ADRs) | Abre o PR com descrição e evidências |
+| Revisa cada PR e faz o merge | Faz uma revisão independente (subagente revisor) e corrige os apontamentos |
+| Conduz a retrospectiva | Gera métricas do sprint (velocidade, PRs, cobertura) |
+
+## O fluxo de cada história
+1. `/next-task` escolhe a próxima issue do sprint e apresenta o plano.
+2. Eu aprovo ou corrijo o plano.
+3. O Claude cria a branch, escreve os testes, implementa e roda build e testes.
+4. O PR é aberto com "Closes #n" e uma seção "Uso de IA".
+5. Um subagente revisor, que não viu a conversa, comenta no PR. Os problemas apontados são corrigidos.
+6. O CI precisa passar. Eu reviso e faço o merge.
+
+## Ferramentas
+- **Claude Code** no terminal, com skills do próprio projeto (`.claude/skills/`) e um subagente revisor (`.claude/agents/code-reviewer.md`)
+- Plugins: `csharp-lsp` e `typescript-lsp` (o Claude vê erros de compilação enquanto edita), `commit-commands`, `pr-review-toolkit`
+- **GitHub CLI** para issues, PRs, milestones e o quadro Scrum no GitHub Projects
+
+## Onde ver as evidências
+- Commits com o trailer `Co-Authored-By: Claude`
+- Comentários "🤖 Revisão automática (Claude)" nos PRs
+- Planos aprovados registrados como comentário em cada issue
+- ADRs em `docs/adr/` e sprints em `docs/scrum/sprints/`
+- Prompts importantes em `docs/ai/prompts/`
+
+## Diário de aprendizados
+
+| Sprint | Onde a IA mais ajudou | Onde eu precisei corrigir ou decidir | O que mudei no processo |
+|---|---|---|---|
+| 0 | | | |
+| 1 | | | |
+| 2 | | | |
+| 3 | | | |
+| 4 | | | |
+| 5 | | | |
+| 6 | | | |
