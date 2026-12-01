@@ -1,19 +1,48 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using StockFlow.Application.Common;
+using StockFlow.Application.Products;
+using StockFlow.Application.Stock;
 using StockFlow.Infrastructure.Persistence;
+using StockFlow.Infrastructure.Persistence.Repositories;
 
 namespace StockFlow.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+    public const string ConnectionStringName = "SqlServer";
 
-        services.AddDbContext<StockFlowDbContext>(options =>
-            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+    /// <summary>
+    /// Registers persistence. The connection string is read from configuration when the DbContext
+    /// is created, so hosts and tests can change configuration after registration.
+    /// </summary>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    {
+        services.AddDbContext<StockFlowDbContext>((provider, options) =>
+            options.UseSqlServer(
+                GetConnectionString(provider.GetRequiredService<IConfiguration>()),
+                sql => sql.EnableRetryOnFailure()));
+
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
+    }
+
+    /// <exception cref="InvalidOperationException">The connection string is not set.</exception>
+    public static string GetConnectionString(IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"Connection string 'ConnectionStrings:{ConnectionStringName}' is not set. " +
+                "See the 'Connection strings' section of the README to set it with dotnet user-secrets.");
+        }
+
+        return connectionString;
     }
 
     /// <summary>Applies pending migrations. Meant for development; production runs them as a deploy step.</summary>
