@@ -62,6 +62,7 @@ dotnet test --solution StockFlow.sln
 Cobertura de testes (o mesmo relatório que o CI publica em cada PR):
 ```powershell
 dotnet tool restore
+Remove-Item TestResults, coverage -Recurse -ErrorAction SilentlyContinue   # evita misturar execuções antigas
 dotnet test --solution StockFlow.sln --results-directory TestResults --coverlet --coverlet-output-format cobertura
 dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.*.xml" -targetdir:coverage -reporttypes:Html
 start coverage/index.html
