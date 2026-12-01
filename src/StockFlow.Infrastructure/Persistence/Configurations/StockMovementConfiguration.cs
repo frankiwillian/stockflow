@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using StockFlow.Domain.Products;
 using StockFlow.Domain.Stock;
 
 namespace StockFlow.Infrastructure.Persistence.Configurations;
@@ -27,6 +28,12 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.HasOne<StockItem>()
             .WithMany()
             .HasForeignKey(m => m.StockItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ProductId is denormalized for reports; the FK keeps the audit trail consistent.
+        builder.HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(m => m.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // Paged history of one item, newest first (S1-04).

@@ -12,7 +12,7 @@ using StockFlow.Infrastructure.Persistence;
 namespace StockFlow.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(StockFlowDbContext))]
-    [Migration("20261201230044_InitialCreate")]
+    [Migration("20261201230829_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -136,6 +136,8 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProductId");
+
                     b.HasIndex("StockItemId", "OccurredAt");
 
                     b.ToTable("StockMovements", (string)null);
@@ -152,6 +154,12 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("StockFlow.Domain.Stock.StockMovement", b =>
                 {
+                    b.HasOne("StockFlow.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("StockFlow.Domain.Stock.StockItem", null)
                         .WithMany()
                         .HasForeignKey("StockItemId")

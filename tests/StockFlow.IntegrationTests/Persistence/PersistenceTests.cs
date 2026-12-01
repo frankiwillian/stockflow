@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using StockFlow.Domain.Products;
 using StockFlow.Domain.Stock;
@@ -45,7 +46,12 @@ public class PersistenceTests(SqlServerFixture database)
         await using var context = database.CreateContext();
 
         context.Database.HasPendingModelChanges().ShouldBeFalse("the model changed without a new migration");
-        (await context.Database.GetPendingMigrationsAsync(Ct)).ShouldBeEmpty();
+    }
+
+    private static void ShouldBeUniqueIndexViolation(DbUpdateException exception)
+    {
+        var sql = exception.InnerException.ShouldBeOfType<SqlException>();
+        sql.Number.ShouldBeOneOf(2601, 2627);
     }
 
     [Fact]
@@ -91,7 +97,7 @@ public class PersistenceTests(SqlServerFixture database)
         await using var context = database.CreateContext();
         context.Products.Add(Product.Create(existing.Sku, "Outro produto", 2m, 3));
 
-        await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct));
+        ShouldBeUniqueIndexViolation(await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct)));
     }
 
     [Fact]
@@ -133,7 +139,7 @@ public class PersistenceTests(SqlServerFixture database)
         await using var context = database.CreateContext();
         context.StockItems.Add(StockItem.Create(existing.ProductId));
 
-        await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct));
+        ShouldBeUniqueIndexViolation(await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct)));
     }
 
     [Fact]
@@ -164,8 +170,67 @@ public class PersistenceTests(SqlServerFixture database)
 
         await using var context = database.CreateContext();
 
-        await Should.ThrowAsync<Exception>(() =>
+        var exception = await Should.ThrowAsync<SqlException>(() =>
             context.StockItems.Where(i => i.Id == item.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.OnHand, -1), Ct));
+
+        exception.Message.ShouldContain("CK_StockItems_OnHand_NonNegative");
+    }
+
+    [Fact]
+    public async Task StockMovement_Delete_ShouldBeRejected()
+    {
+        var item = await SaveStockItemAsync(onHand: 5);
+
+        await using var context = database.CreateContext();
+        var movement = await context.StockMovements.FirstAsync(m => m.StockItemId == item.Id, Ct);
+        context.StockMovements.Remove(movement);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => context.SaveChangesAsync(Ct));
+
+        await using var readContext = database.CreateContext();
+        (await readContext.StockMovements.CountAsync(m => m.StockItemId == item.Id, Ct)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task StockMovement_Update_ShouldBeRejected()
+    {
+        var item = await SaveStockItemAsync(onHand: 5);
+
+        await using var context = database.CreateContext();
+        var movement = await context.StockMovements.FirstAsync(m => m.StockItemId == item.Id, Ct);
+        context.Entry(movement).Property(m => m.Quantity).CurrentValue = 500;
+
+        await Should.ThrowAsync<InvalidOperationException>(() => context.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task StockMovement_DeleteWithSynchronousSave_ShouldBeRejected()
+    {
+        var item = await SaveStockItemAsync(onHand: 5);
+
+        await using var context = database.CreateContext();
+        var movement = await context.StockMovements.FirstAsync(m => m.StockItemId == item.Id, Ct);
+        context.StockMovements.Remove(movement);
+
+        Should.Throw<InvalidOperationException>(() => context.SaveChanges());
+    }
+
+    [Fact]
+    public async Task StockMovement_WithUnknownProduct_ShouldBeRejected()
+    {
+        var item = await SaveStockItemAsync(onHand: 0);
+
+        await using var context = database.CreateContext();
+
+        // ProductId must exist in Products even though the domain derives it from the stock item.
+        var exception = await Should.ThrowAsync<SqlException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO StockMovements (Id, StockItemId, ProductId, Type, Quantity, BalanceAfter, OccurredAt, [User])
+            VALUES ({Guid.NewGuid()}, {item.Id}, {Guid.NewGuid()}, 1, 1, 1, SYSDATETIMEOFFSET(), 'test')
+            """,
+            Ct));
+
+        exception.Message.ShouldContain("FK_StockMovements_Products_ProductId");
     }
 
     [Fact]

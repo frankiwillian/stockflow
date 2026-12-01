@@ -70,6 +70,12 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_StockMovements", x => x.Id);
                     table.ForeignKey(
+                        name: "FK_StockMovements_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_StockMovements_StockItems_StockItemId",
                         column: x => x.StockItemId,
                         principalTable: "StockItems",
@@ -88,6 +94,11 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                 table: "StockItems",
                 column: "ProductId",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_StockMovements_ProductId",
+                table: "StockMovements",
+                column: "ProductId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_StockMovements_StockItemId_OccurredAt",

@@ -17,7 +17,7 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    await app.Services.MigrateDatabaseAsync();
+    await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
     app.MapOpenApi();
 }
 
