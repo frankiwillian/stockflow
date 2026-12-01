@@ -13,10 +13,16 @@ internal static class StockEndpoints
 
         group.MapGet("/", GetBalanceAsync)
             .WithName("GetStockBalance")
+            .WithSummary("Gets the on-hand, reserved and available quantities of a product.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/movements", RegisterMovementAsync)
             .WithName("RegisterStockMovement")
+            .WithSummary("Registers an inbound, outbound or adjustment movement.")
+            .WithDescription(
+                "Outbound and negative adjustments cannot leave the balance below zero (422 `stock.insufficient_stock`). " +
+                "When two requests change the same balance at once, the second gets 409 `stock.concurrency_conflict`. " +
+                "The Location header points to the movement history.")
             .Validate<RegisterMovementRequest>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -24,21 +30,16 @@ internal static class StockEndpoints
 
         group.MapGet("/movements", GetHistoryAsync)
             .WithName("GetStockHistory")
+            .WithSummary("Lists the stock movements of a product, newest first.")
             .Validate<PageRequest>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }
 
-    /// <summary>Gets the on-hand, reserved and available quantities of a product.</summary>
     private static Task<StockBalanceResponse> GetBalanceAsync(Guid productId, StockService stock, CancellationToken cancellationToken) =>
         stock.GetBalanceAsync(productId, cancellationToken);
 
-    /// <summary>Registers an inbound, outbound or adjustment movement.</summary>
-    /// <remarks>
-    /// Outbound and negative adjustments cannot leave the balance below zero (422 <c>stock.insufficient_stock</c>).
-    /// Two concurrent changes to the same balance: the second gets 409 <c>stock.concurrency_conflict</c>.
-    /// </remarks>
     private static async Task<Created<MovementRegisteredResponse>> RegisterMovementAsync(
         Guid productId,
         RegisterMovementRequest request,
@@ -49,11 +50,6 @@ internal static class StockEndpoints
         return TypedResults.Created($"/api/products/{productId}/stock/movements", result);
     }
 
-    /// <summary>Lists the stock movements of a product, newest first.</summary>
-    /// <param name="productId">Product id.</param>
-    /// <param name="page">Page number and size.</param>
-    /// <param name="stock">Stock use cases.</param>
-    /// <param name="cancellationToken">Request cancellation.</param>
     private static Task<PagedResult<StockMovementResponse>> GetHistoryAsync(
         Guid productId,
         [AsParameters] PageRequest page,

@@ -36,7 +36,10 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
             {
                 Status = status,
                 Title = title,
-                Detail = exception.Message,
+                // Framework messages for malformed requests expose parameter and type names; keep them out.
+                Detail = exception is BadHttpRequestException
+                    ? "The request body or parameters could not be read."
+                    : exception.Message,
                 Extensions = { ["code"] = code },
             },
         });

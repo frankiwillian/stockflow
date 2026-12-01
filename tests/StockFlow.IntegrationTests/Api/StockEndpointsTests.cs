@@ -86,6 +86,17 @@ public class StockEndpointsTests(SqlServerFixture database) : ApiTestBase(databa
     }
 
     [Fact]
+    public async Task RegisterAdjustment_BelowZero_ShouldReturn422()
+    {
+        var product = await CreateProductAsync();
+        await RegisterAsync(product.Id, StockMovementType.Inbound, 2);
+
+        var response = await RegisterAsync(product.Id, StockMovementType.Adjustment, -3, "Avaria");
+
+        CodeOf(await ReadProblemAsync(response, HttpStatusCode.UnprocessableEntity)).ShouldBe("stock.insufficient_stock");
+    }
+
+    [Fact]
     public async Task RegisterAdjustment_WithoutReason_ShouldReturn400()
     {
         var product = await CreateProductAsync();

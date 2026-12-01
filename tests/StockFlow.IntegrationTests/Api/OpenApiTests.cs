@@ -37,6 +37,16 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
     }
 
     [Fact]
+    public async Task OpenApiDocument_ShouldDescribeOperations()
+    {
+        var paths = (await GetDocumentAsync())["paths"]!;
+
+        paths["/api/products"]!["post"]!["summary"]!.GetValue<string>().ShouldContain("Creates a product");
+        paths["/api/products/{productId}/stock/movements"]!["post"]!["description"]!.GetValue<string>()
+            .ShouldContain("stock.insufficient_stock");
+    }
+
+    [Fact]
     public async Task OpenApiDocument_ShouldDescribeMovementTypeAsString()
     {
         var schemas = (await GetDocumentAsync())["components"]!["schemas"]!;
