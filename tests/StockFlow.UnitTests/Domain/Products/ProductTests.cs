@@ -151,17 +151,30 @@ public class ProductTests
     }
 
     [Fact]
-    public void Update_WithInvalidData_ShouldThrowAndKeepPreviousValues()
+    public void Update_WithSurroundingSpacesInName_ShouldTrim()
     {
         var product = CreateValid();
 
+        product.Update("  Parafuso M10  ", 1m, 1, ServiceLevel.Default, 1, null);
+
+        product.Name.ShouldBe("Parafuso M10");
+    }
+
+    [Fact]
+    public void Update_WithInvalidData_ShouldThrowAndKeepPreviousValues()
+    {
+        var product = Product.Create(
+            ValidSku, "Parafuso sextavado M8", 1.25m, 7, ServiceLevel.FromPercentage(99m), packMultiple: 5, manualDailyDemand: 4m);
+
         Should.Throw<DomainException>(() =>
-            product.Update("Parafuso M10", unitCost: 2m, leadTimeDays: 0, ServiceLevel.Default, packMultiple: 10, manualDailyDemand: null));
+            product.Update("Parafuso M10", unitCost: 2m, leadTimeDays: 14, ServiceLevel.Default, packMultiple: 10, manualDailyDemand: -1m));
 
         product.Name.ShouldBe("Parafuso sextavado M8");
         product.UnitCost.ShouldBe(1.25m);
         product.LeadTimeDays.ShouldBe(7);
-        product.PackMultiple.ShouldBe(1);
+        product.ServiceLevel.ShouldBe(ServiceLevel.FromPercentage(99m));
+        product.PackMultiple.ShouldBe(5);
+        product.ManualDailyDemand.ShouldBe(4m);
     }
 
     [Fact]
