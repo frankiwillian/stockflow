@@ -168,6 +168,32 @@ public class ProductTests
     }
 
     [Fact]
+    public void Create_WithValuesAtMaximum_ShouldSucceed()
+    {
+        var product = Product.Create(ValidSku, "Parafuso", Product.MaxDecimalValue, 1, manualDailyDemand: Product.MaxDecimalValue);
+
+        product.UnitCost.ShouldBe(Product.MaxDecimalValue);
+    }
+
+    [Fact]
+    public void Create_WithUnitCostAboveMaximum_ShouldThrow()
+    {
+        var exception = Should.Throw<DomainException>(() =>
+            Product.Create(ValidSku, "Parafuso", Product.MaxDecimalValue + 0.0001m, 1));
+
+        exception.Code.ShouldBe("product.invalid_unit_cost");
+    }
+
+    [Fact]
+    public void Create_WithManualDemandAboveMaximum_ShouldThrow()
+    {
+        var exception = Should.Throw<DomainException>(() =>
+            Product.Create(ValidSku, "Parafuso", 1m, 1, manualDailyDemand: Product.MaxDecimalValue + 1m));
+
+        exception.Code.ShouldBe("product.invalid_manual_demand");
+    }
+
+    [Fact]
     public void Update_WithValidData_ShouldChangeValues()
     {
         var product = CreateValid();

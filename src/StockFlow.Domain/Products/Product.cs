@@ -14,6 +14,9 @@ public sealed class Product
     /// <summary>Decimal places kept for money and demand values; more would be silently rounded by storage.</summary>
     public const int MaxDecimalPlaces = 4;
 
+    /// <summary>Largest money or demand value that fits in storage (18 digits, 4 of them decimal).</summary>
+    public const decimal MaxDecimalValue = 99_999_999_999_999.9999m;
+
     private Product(Guid id, Sku sku)
     {
         Id = id;
@@ -72,11 +75,11 @@ public sealed class Product
         // Validate everything before changing any state, so a failed update leaves the product as it was.
         var normalizedName = NormalizeName(name);
 
-        if (unitCost <= 0 || HasTooManyDecimals(unitCost))
+        if (unitCost <= 0 || !FitsStorage(unitCost))
         {
             throw new DomainException(
                 "product.invalid_unit_cost",
-                $"Unit cost must be greater than zero and have at most {MaxDecimalPlaces} decimal places.");
+                $"Unit cost must be greater than zero, at most {MaxDecimalValue} and have at most {MaxDecimalPlaces} decimal places.");
         }
 
         if (leadTimeDays < 1)
@@ -89,11 +92,11 @@ public sealed class Product
             throw new DomainException("product.invalid_pack_multiple", "Pack multiple must be at least 1.");
         }
 
-        if (manualDailyDemand is { } demand && (demand < 0 || HasTooManyDecimals(demand)))
+        if (manualDailyDemand is { } demand && (demand < 0 || !FitsStorage(demand)))
         {
             throw new DomainException(
                 "product.invalid_manual_demand",
-                $"Manual daily demand cannot be negative and must have at most {MaxDecimalPlaces} decimal places.");
+                $"Manual daily demand cannot be negative, must be at most {MaxDecimalValue} and have at most {MaxDecimalPlaces} decimal places.");
         }
 
         Name = normalizedName;
@@ -104,7 +107,8 @@ public sealed class Product
         ManualDailyDemand = manualDailyDemand;
     }
 
-    private static bool HasTooManyDecimals(decimal value) => decimal.Round(value, MaxDecimalPlaces) != value;
+    private static bool FitsStorage(decimal value) =>
+        value <= MaxDecimalValue && decimal.Round(value, MaxDecimalPlaces) == value;
 
     private static string NormalizeName(string? name)
     {
