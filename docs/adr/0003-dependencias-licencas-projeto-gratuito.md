@@ -32,7 +32,7 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 ### Bibliotecas e ferramentas
 | Necessidade | Escolha | Licença | Descartado (motivo) |
 |---|---|---|---|
-| Mediator / CQRS | **A decidir no ADR do Sprint 1** (mediator próprio ou alternativa MIT) | — | MediatR 13+ (gratuidade condicionada) |
+| Mediator / CQRS | **A decidir no ADR da S2-01 (Sprint 2)**: mediator próprio ou alternativa MIT | — | MediatR 13+ (gratuidade condicionada). Pela regra deste ADR, ele só entra se o ADR da S2-01 justificar a exceção |
 | Mensageria | `RabbitMQ.Client` com outbox próprio | Apache 2.0 / MPL 2.0 | MassTransit 9+ (comercial); MassTransit 8 (fim da manutenção oficial em 2026) |
 | Asserções nos testes | Shouldly | BSD-3 | FluentAssertions 8+ (comercial) |
 | Mocks | Moq | BSD-3 | — (a 4.20.0 trazia o SponsorLink, que foi removido na 4.20.2; o projeto usa a 4.21) |
@@ -40,6 +40,8 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Jobs agendados | Hangfire (só o pacote open source) | LGPL v3 | Hangfire Pro e Ace (proprietários) |
 | Cache | Redis 8 em dev (imagem `redis:8-alpine`), com o cliente `StackExchange.Redis` (MIT) | AGPLv3 (uma das três opções) | — |
 | Cache (alternativa) | Valkey, compatível com o mesmo cliente | BSD-3 | Usar se a AGPL do Redis pesar, por exemplo num deploy ou fork comercial |
+| Containers locais | Docker Engine + Docker Compose; o Docker Desktop vale para uso pessoal, educacional e em empresas pequenas | Apache 2.0 (Engine e Compose); o Docker Desktop é grátis só para empresas com menos de 250 funcionários **e** menos de US$ 10 milhões de faturamento | Para quem não se enquadra: Podman ou Rancher Desktop (Apache 2.0), que rodam o mesmo `docker-compose.yml` |
+| Mensageria (servidor) | RabbitMQ (imagem `rabbitmq:4-management`) | MPL 2.0 | — |
 | ORM e consultas | EF Core, Dapper | MIT / Apache 2.0 | — |
 | Front-end | Angular | MIT | — |
 | CI | GitHub Actions | Grátis em repositório público | — |
