@@ -21,14 +21,18 @@ docker compose up -d --wait   # espera os 3 serviços ficarem healthy
 docker compose ps             # confere o status
 ```
 
-| Serviço | Endereço | Credenciais (do `.env`) |
-|---|---|---|
-| SQL Server | `localhost,1433` | `sa` / `MSSQL_SA_PASSWORD` |
-| RabbitMQ (AMQP) | `localhost:5672` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
-| RabbitMQ (painel) | http://localhost:15672 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
-| Redis | `localhost:6379` | `REDIS_PASSWORD` |
+| Serviço | Endereço (porta padrão) | Variável da porta | Credenciais (do `.env`) |
+|---|---|---|---|
+| SQL Server | `localhost,1433` | `MSSQL_PORT` | `sa` / `MSSQL_SA_PASSWORD` |
+| RabbitMQ (AMQP) | `localhost:5672` | `RABBITMQ_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
+| RabbitMQ (painel) | http://localhost:15672 | `RABBITMQ_MANAGEMENT_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
+| Redis | `localhost:6379` | `REDIS_PORT` | `REDIS_PASSWORD` |
 
 As portas ficam presas em `127.0.0.1` e podem ser trocadas no `.env`. Sem o `.env`, o compose para com um erro dizendo qual variável falta.
+
+Nas senhas do `.env`, evite `$` (o Compose interpreta como variável; se precisar, escreva `$$`) e `;` (quebra a connection string do SQL Server).
+
+Os containers usam `restart: unless-stopped`: voltam sozinhos quando o Docker Desktop inicia, até você rodar `docker compose stop`.
 
 ```powershell
 docker compose stop          # para os serviços e mantém os dados
@@ -38,9 +42,10 @@ docker compose logs -f sqlserver
 ```
 
 ### Connection strings
-Guarde as connection strings no `dotnet user-secrets`, nunca no `appsettings.json`:
+Guarde as connection strings no `dotnet user-secrets`, nunca no `appsettings.json`. O exemplo abaixo é para a Api; o Worker (`src/StockFlow.Worker`) usa as mesmas chaves de RabbitMQ e Redis.
 
 ```powershell
+dotnet user-secrets init -p src/StockFlow.Api   # só na primeira vez, se o projeto ainda não tiver UserSecretsId
 dotnet user-secrets set "ConnectionStrings:SqlServer" "Server=localhost,1433;Database=StockFlow;User Id=sa;Password=<senha>;TrustServerCertificate=True" -p src/StockFlow.Api
 dotnet user-secrets set "ConnectionStrings:RabbitMQ" "amqp://<usuario>:<senha>@localhost:5672/" -p src/StockFlow.Api
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<senha>" -p src/StockFlow.Api
