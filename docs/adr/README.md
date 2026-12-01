@@ -5,7 +5,9 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 ## Índice
 | Nº | Decisão | Status |
 |---|---|---|
-| | | |
+| [0001](0001-clean-architecture-ddd.md) | Clean Architecture com DDD | Proposto |
+| [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) como plataforma | Proposto |
+| [0003](0003-dependencias-licencas-projeto-gratuito.md) | Dependências, licenças e a regra "projeto 100% gratuito" | Proposto |
 
 ## Modelo
 
