@@ -3,6 +3,9 @@ using NetArchTest.Rules;
 
 namespace StockFlow.UnitTests.Architecture;
 
+// Checks against StockFlow.Api only bite once the Api has types in StockFlow.Api.* namespaces
+// (endpoints, DI extensions); today its only type is the global top-level Program. Until then,
+// the project graph already blocks those dependencies, since they would be circular references.
 public class ArchitectureTests
 {
     private const string ApplicationNamespace = "StockFlow.Application";
