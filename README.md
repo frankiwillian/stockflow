@@ -78,7 +78,7 @@ flowchart LR
 ## Como rodar
 
 ### Pré-requisitos
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (com Docker Compose v2 ou mais recente)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (com Docker Compose v2 ou mais recente). Se a licença do Docker Desktop não cobrir o seu caso, use Podman ou Rancher Desktop ([ADR 0003](docs/adr/0003-dependencias-licencas-projeto-gratuito.md))
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ### Infraestrutura local
