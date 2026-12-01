@@ -1,5 +1,7 @@
 # StockFlow
 
+[![CI](https://github.com/frankiwillian/stockflow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/frankiwillian/stockflow/actions/workflows/ci.yml)
+
 Gestão de estoque com reposição inteligente: ponto de pedido, estoque de segurança, lote econômico (EOQ) e curva ABC.
 
 > 🚧 Em desenvolvimento, com sprints semanais. Acompanhe o quadro Scrum na aba **Projects** e as decisões técnicas em [`docs/adr`](docs/adr).
@@ -56,6 +58,16 @@ dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<senh
 dotnet build StockFlow.sln -warnaserror
 dotnet test --solution StockFlow.sln
 ```
+
+Cobertura de testes (o mesmo relatório que o CI publica em cada PR):
+```powershell
+dotnet tool restore
+dotnet test --solution StockFlow.sln --results-directory TestResults --coverlet --coverlet-output-format cobertura
+dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.*.xml" -targetdir:coverage -reporttypes:Html
+start coverage/index.html
+```
+
+O CI (GitHub Actions) roda restore, build com `-warnaserror` e os testes com cobertura em cada PR e em cada push na `main`.
 
 ---
 
