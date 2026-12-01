@@ -3,10 +3,14 @@
   <PropertyGroup>
     <!-- Fixed id so `dotnet user-secrets set` works right after cloning, without `init`. -->
     <UserSecretsId>stockflow-api</UserSecretsId>
+    <!-- XML comments on endpoints feed the OpenAPI document. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
     <!-- Only for `dotnet ef` (migrations); not shipped with the app. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
