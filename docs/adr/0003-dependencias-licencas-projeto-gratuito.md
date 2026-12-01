@@ -36,13 +36,15 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Mensageria | `RabbitMQ.Client` com outbox próprio | Apache 2.0 / MPL 2.0 | MassTransit 9+ (comercial); MassTransit 8 (fim da manutenção oficial em 2026) |
 | Asserções nos testes | Shouldly | BSD-3 | FluentAssertions 8+ (comercial) |
 | Mocks | Moq | BSD-3 | — (a 4.20.0 trazia o SponsorLink, que foi removido na 4.20.2; o projeto usa a 4.21) |
-| Testes | xUnit v3, Testcontainers (com o módulo `Testcontainers.MsSql`), NetArchTest, coverlet | Apache 2.0 / MIT | — (o `.nuspec` do NetArchTest.Rules 1.3.2 não declara licença; o repositório é MIT. O pacote está sem release desde 2021, e o fork `NetArchTest.eNhancedEdition` é a alternativa se ele parar de funcionar) |
+| Testes | xUnit v3, Testcontainers (com o módulo `Testcontainers.MsSql`), NetArchTest, coverlet, `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) | Apache 2.0 / MIT | — (o `.nuspec` do NetArchTest.Rules 1.3.2 não declara licença; o repositório é MIT. O pacote está sem release desde 2021, e o fork `NetArchTest.eNhancedEdition` é a alternativa se ele parar de funcionar) |
 | Jobs agendados | Hangfire (só o pacote open source) | LGPL v3 | Hangfire Pro e Ace (proprietários) |
 | Cache | Redis 8 em dev (imagem `redis:8-alpine`), com o cliente `StackExchange.Redis` (MIT) | AGPLv3 (uma das três opções) | — |
 | Cache (alternativa) | Valkey, compatível com o mesmo cliente | BSD-3 | Usar se a AGPL do Redis pesar, por exemplo num deploy ou fork comercial |
 | Containers locais | Docker Engine + Docker Compose; o Docker Desktop vale para uso pessoal, educacional e em empresas pequenas | Apache 2.0 (Engine e Compose); o Docker Desktop é grátis só para empresas com menos de 250 funcionários **e** menos de US$ 10 milhões de faturamento | Para quem não se enquadra: Podman ou Rancher Desktop (Apache 2.0), que rodam o mesmo `docker-compose.yml` |
 | Mensageria (servidor) | RabbitMQ (imagem `rabbitmq:4-management`) | MPL 2.0 | — |
 | ORM e consultas | EF Core (`Microsoft.EntityFrameworkCore.SqlServer`; `Microsoft.EntityFrameworkCore.Design` e a ferramenta `dotnet-ef` só para migrations), Dapper | MIT / Apache 2.0 | — |
+| Validação | FluentValidation (com `FluentValidation.DependencyInjectionExtensions`) | Apache 2.0 | — |
+| Documentação da API | `Microsoft.AspNetCore.OpenApi` (documento) + `Swashbuckle.AspNetCore.SwaggerUI` (só a interface) | MIT | Scalar (MIT): também gratuito. O Swagger UI ficou por ser a interface que avaliadores reconhecem |
 | Front-end | Angular | MIT | — |
 | CI | GitHub Actions | Grátis em repositório público | — |
 | Relatório de cobertura local | ReportGenerator (ferramenta `dotnet-reportgenerator-globaltool`) | Apache 2.0 | — |

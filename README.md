@@ -131,6 +131,33 @@ dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow
 
 O teste `Migrations_ShouldMatchModel` falha se o modelo mudar sem uma migration nova.
 
+### API
+Com a infraestrutura no ar e a connection string configurada:
+
+```powershell
+dotnet run --project src/StockFlow.Api
+```
+
+Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada campo. O documento OpenAPI fica em `/openapi/v1.json`. A interface só é publicada em Development.
+
+| Método e rota | O que faz |
+|---|---|
+| `POST /api/products` | Cadastra o produto (e o saldo zerado) |
+| `GET /api/products?search=&page=&pageSize=` | Lista paginada. A busca aceita parte do nome ou o SKU exato |
+| `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação) |
+| `POST /api/products/{id}/stock/movements` | Entrada (`Inbound`), saída (`Outbound`) ou ajuste (`Adjustment`, com motivo) |
+| `GET /api/products/{id}/stock` | Saldo físico, reservado e disponível |
+| `GET /api/products/{id}/stock/movements` | Histórico paginado, do mais recente para o mais antigo |
+
+Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
+
+| Status | Quando |
+|---|---|
+| 400 | Requisição malformada ou inválida |
+| 404 | Produto não encontrado |
+| 409 | SKU duplicado, produto com movimentação ou atualização concorrente |
+| 422 | Regra de negócio, por exemplo `stock.insufficient_stock` |
+
 ### Build e testes
 ```powershell
 dotnet build StockFlow.sln -warnaserror
