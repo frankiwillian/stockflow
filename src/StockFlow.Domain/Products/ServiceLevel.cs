@@ -22,7 +22,8 @@ public sealed record ServiceLevel
         Z = z;
     }
 
-    public static ServiceLevel Default { get; } = FromPercentage(95m);
+    // Computed on access so it does not depend on the declaration order of static initializers.
+    public static ServiceLevel Default => FromPercentage(95m);
 
     public decimal Percentage { get; }
 
