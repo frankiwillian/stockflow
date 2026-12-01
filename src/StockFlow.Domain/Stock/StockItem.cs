@@ -15,6 +15,11 @@ public sealed class StockItem
         ProductId = productId;
     }
 
+    // Used by EF Core to materialize the entity; values are set through the backing fields.
+    private StockItem()
+    {
+    }
+
     public Guid Id { get; }
 
     public Guid ProductId { get; }

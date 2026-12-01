@@ -114,11 +114,22 @@ docker compose logs -f sqlserver
 Guarde as connection strings no `dotnet user-secrets`, nunca no `appsettings.json`. O exemplo abaixo é para a Api; o Worker (`src/StockFlow.Worker`) usa as mesmas chaves de RabbitMQ e Redis.
 
 ```powershell
-dotnet user-secrets init -p src/StockFlow.Api   # só na primeira vez, se o projeto ainda não tiver UserSecretsId
 dotnet user-secrets set "ConnectionStrings:SqlServer" "Server=localhost,1433;Database=StockFlow;User Id=sa;Password=<senha>;TrustServerCertificate=True" -p src/StockFlow.Api
 dotnet user-secrets set "ConnectionStrings:RabbitMQ" "amqp://<usuario>:<senha>@localhost:5672/" -p src/StockFlow.Api
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<senha>" -p src/StockFlow.Api
 ```
+
+Sem a `ConnectionStrings:SqlServer`, a Api não sobe e diz o que falta.
+
+### Banco de dados
+Em Development, a Api aplica as migrations do EF Core sozinha ao subir (`dotnet run --project src/StockFlow.Api`). Para criar uma migration nova:
+
+```powershell
+dotnet tool restore
+dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow.Api -o Persistence/Migrations
+```
+
+O teste `Migrations_ShouldMatchModel` falha se o modelo mudar sem uma migration nova.
 
 ### Build e testes
 ```powershell
@@ -126,11 +137,13 @@ dotnet build StockFlow.sln -warnaserror
 dotnet test --solution StockFlow.sln
 ```
 
+Os testes de integração sobem um SQL Server descartável com o Testcontainers, então o **Docker precisa estar rodando**. O compose não é necessário para os testes. Na primeira execução, a imagem do SQL Server é baixada (cerca de 1,5 GB).
+
 Cobertura de testes (o mesmo relatório que o CI publica em cada PR):
 ```powershell
 dotnet tool restore
 Remove-Item TestResults, coverage -Recurse -ErrorAction SilentlyContinue   # evita misturar execuções antigas
-dotnet test --solution StockFlow.sln --results-directory TestResults --coverlet --coverlet-output-format cobertura
+dotnet test --solution StockFlow.sln --results-directory TestResults --coverlet --coverlet-output-format cobertura --coverlet-include "[StockFlow.*]*" --coverlet-exclude-by-file "**/Persistence/Migrations/*.cs"
 dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.*.xml" -targetdir:coverage -reporttypes:Html
 start coverage/index.html
 ```

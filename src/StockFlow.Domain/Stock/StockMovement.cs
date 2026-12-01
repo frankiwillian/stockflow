@@ -35,6 +35,9 @@ public sealed class StockMovement
         SourceDocument = sourceDocument;
     }
 
+    // Used by EF Core to materialize the entity; values are set through the backing fields.
+    private StockMovement() => User = null!;
+
     public Guid Id { get; }
 
     public Guid StockItemId { get; }
