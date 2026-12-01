@@ -71,8 +71,8 @@ flowchart LR
 ## Status
 | Sprint | Objetivo | Situação |
 |---|---|---|
-| 0 | Fundação: solução .NET 10, Docker Compose, CI, README e ADRs | ✅ Em fechamento |
-| 1 | Catálogo de produtos e movimentação de estoque | ⏳ Planejado |
+| 0 | Fundação: solução .NET 10, Docker Compose, CI, README e ADRs | ✅ Concluído (10/10 pontos) |
+| 1 | Catálogo de produtos e movimentação de estoque | 🚧 Em andamento |
 | 2+ | Reposição inteligente, pedidos, curva ABC, multiempresa e painel Angular | ⏳ No [backlog](docs/scrum/backlog.md) |
 
 ## Como rodar
