@@ -7,7 +7,7 @@
 ## Contexto
 Três bibliotecas muito comuns em projetos .NET mudaram para licença comercial a partir de 2025:
 
-- **MediatR** (13+) e AutoMapper, da Lucky Penny Software: a licença Community é grátis para quem fatura menos de US$ 5 milhões por ano, para uso educacional e para ambientes que não são de produção. Acima disso, é preciso uma licença paga. As versões antigas continuam sob a licença da época (Apache 2.0) ([anúncio](https://www.jimmybogard.com/automapper-and-mediatr-commercial-editions-launch-today/)).
+- **MediatR** (13+) e AutoMapper, da Lucky Penny Software: a licença Community é grátis para quem fatura menos de US$ 5 milhões por ano, para uso educacional e para ambientes que não são de produção. Acima disso, é preciso uma licença paga. As versões antigas continuam sob a licença da época (Apache 2.0 no MediatR, MIT no AutoMapper) ([anúncio](https://www.jimmybogard.com/automapper-and-mediatr-commercial-editions-launch-today/)).
 - **MassTransit** (v9+), da Massient: é um produto comercial e precisa de licença paga. A v8 continua open source (Apache 2.0), mas a manutenção oficial vai só até o fim de 2026 ([anúncio da v9](https://masstransit.io/introduction/v9-announcement)).
 - **FluentAssertions** (8+), da Xceed: o uso comercial exige licença paga (US$ 129,95 por desenvolvedor por ano). A v7 continua Apache 2.0 ([InfoQ](https://www.infoq.com/news/2025/01/fluent-assertions-v8-license)).
 
@@ -36,7 +36,7 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Mensageria | `RabbitMQ.Client` com outbox próprio | Apache 2.0 / MPL 2.0 | MassTransit 9+ (comercial); MassTransit 8 (fim da manutenção oficial em 2026) |
 | Asserções nos testes | Shouldly | BSD-3 | FluentAssertions 8+ (comercial) |
 | Mocks | Moq | BSD-3 | — (a 4.20.0 trazia o SponsorLink, que foi removido na 4.20.2; o projeto usa a 4.21) |
-| Testes | xUnit v3, Testcontainers, NetArchTest, coverlet | Apache 2.0 / MIT | — |
+| Testes | xUnit v3, Testcontainers, NetArchTest, coverlet | Apache 2.0 / MIT | — (o `.nuspec` do NetArchTest.Rules 1.3.2 não declara licença; o repositório é MIT. O pacote está sem release desde 2021, e o fork `NetArchTest.eNhancedEdition` é a alternativa se ele parar de funcionar) |
 | Jobs agendados | Hangfire (só o pacote open source) | LGPL v3 | Hangfire Pro e Ace (proprietários) |
 | Cache | Redis 8 em dev (imagem `redis:8-alpine`), com o cliente `StackExchange.Redis` (MIT) | AGPLv3 (uma das três opções) | — |
 | Cache (alternativa) | Valkey, compatível com o mesmo cliente | BSD-3 | Usar se a AGPL do Redis pesar, por exemplo num deploy ou fork comercial |
@@ -51,7 +51,7 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 |---|---|---|
 | Desenvolvimento e testes | SQL Server **Developer** (imagem Docker) | Grátis e com todos os recursos, mas **proibido em produção** |
 | Produção (opção 1) | **Azure SQL Database, oferta gratuita** | 100.000 vCore-segundos, 32 GB de dados e 32 GB de backup por banco por mês, até 10 bancos por assinatura. Ao estourar, o banco pausa até o mês seguinte se essa opção for escolhida ([docs](https://learn.microsoft.com/azure/azure-sql/database/free-offer)) |
-| Produção (opção 2) | SQL Server **Express** | 50 GB por banco no SQL Server 2025 (10 GB no 2022), 1.410 MB de buffer pool e o menor entre 1 socket e 4 núcleos ([edições](https://learn.microsoft.com/sql/sql-server/editions-and-components-of-sql-server-2025)) |
+| Produção (opção 2) | SQL Server **Express 2025** (o dev usa a imagem 2022 Developer; alinhar as versões na história de deploy) | 50 GB por banco no 2025 (10 GB no 2022), 1.410 MB de buffer pool e o menor entre 1 socket e 4 núcleos ([edições](https://learn.microsoft.com/sql/sql-server/editions-and-components-of-sql-server-2025)) |
 
 ### Deploy (planos gratuitos)
 | Peça | Serviço | Limites do plano gratuito |
