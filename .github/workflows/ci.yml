@@ -52,6 +52,7 @@ jobs:
           dotnet test --solution StockFlow.sln --no-build --configuration Release
           --results-directory TestResults
           --coverlet --coverlet-output-format cobertura
+          --coverlet-exclude "[StockFlow.Infrastructure]StockFlow.Infrastructure.Persistence.Migrations.*"
 
       - name: Coverage report
         if: ${{ !cancelled() && hashFiles('TestResults/**/coverage.cobertura.*.xml') != '' }}
