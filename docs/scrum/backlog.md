@@ -5,6 +5,10 @@ Pontos (sp) em Fibonacci: 1, 2, 3, 5, 8.
 
 Labels usadas: `type:feature` `type:chore` `type:docs` `type:test` · `area:domain` `area:api` `area:infra` `area:messaging` `area:frontend` `area:devops` · `sp:1` `sp:2` `sp:3` `sp:5` `sp:8` · `status:blocked`
 
+**Regras do projeto, checadas em todo planning e review de sprint:**
+1. **100% gratuito:** toda ferramenta, biblioteca, serviço e alvo de deploy precisa ser gratuito (desenvolvimento, uso e deploy). Cada escolha diz qual é a opção grátis e quais são os limites do plano gratuito.
+2. **Feito para o avaliador:** é um projeto de portfólio. Um recrutador ou time técnico precisa rodar, testar e entender o sistema em poucos minutos, sem ajuda. Cada sprint confere se o caminho do avaliador continua simples (um comando para subir, sem configuração obrigatória, telas e API que se explicam).
+
 ---
 
 ## Sprint 0: Fundação
@@ -39,6 +43,8 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 - [ ] ADR 0001: Clean Architecture + DDD
 - [ ] ADR 0002: .NET 10 LTS (o .NET 8 perdeu o suporte em nov/2026)
 - [ ] ADR 0003: dependências e licenças (MediatR, MassTransit, FluentAssertions)
+- [ ] ADR 0003 registra a regra "projeto 100% gratuito", com a alternativa grátis de cada item e os limites dos planos gratuitos
+- [ ] `CLAUDE.md` (Regras de trabalho) cita a regra e aponta para o ADR 0003
 
 ---
 
@@ -197,16 +203,18 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 ---
 
 ## Sprint 6: Cloud e entrega
-**Objetivo:** sistema publicado no Azure, com deploy automático e um README que vende o projeto.
+**Objetivo:** sistema publicado no Azure só em planos gratuitos, com deploy automático e uma experiência pensada para o avaliador: clonar, subir com um comando e entender o sistema em poucos minutos, ou abrir a demo sem instalar nada.
 
 ### S6-01 · Imagens Docker de produção
 `type:chore` `area:devops` `sp:3`
 - [ ] Dockerfiles multi-stage para Api, Worker e Web
 - [ ] `docker compose up` sobe o sistema inteiro com dados de demonstração
+- [ ] Zero configuração: funciona logo após o `git clone`, sem criar `.env` nem instalar nada além do Docker
+- [ ] Do clone à tela com dados em até 5 minutos numa máquina comum (tempo medido e citado no README)
 
 ### S6-02 · Deploy no Azure com CD
 `type:chore` `area:devops` `sp:5`
-- [ ] Infra mínima e barata (Azure Container Apps + Azure SQL no plano gratuito ou de menor custo). Documentar o custo
+- [ ] Infra só em planos gratuitos (por exemplo Azure Container Apps na cota grátis, oferta gratuita do Azure SQL Database, Static Web Apps Free). Custo mensal zero, com os limites de cada plano documentados
 - [ ] Workflow de deploy autenticando no Azure via OIDC (sem segredo de longa duração)
 - [ ] Ambiente de demonstração com usuários de teste para cada perfil
 
@@ -216,6 +224,9 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 
 ### S6-04 · README final e vitrine do projeto
 `type:docs` `sp:3`
-- [ ] README com GIF do sistema, link da demo, diagrama de arquitetura, decisões técnicas (links dos ADRs), cobertura de testes e seção "Como usei IA no desenvolvimento"
+- [ ] README que abre com "Rodando em 5 minutos" (comando único, usuários de teste e o que olhar primeiro) e o link da demo
+- [ ] README com GIF do sistema, diagrama de arquitetura, decisões técnicas (links dos ADRs), cobertura de testes e seção "Como usei IA no desenvolvimento"
+- [ ] Roteiro curto para o avaliador: o que testar na demo (ponto de pedido, curva ABC, alertas) e onde está cada conceito no código
+- [ ] Validação com alguém de fora do projeto, que consiga rodar e entender o sistema sem ajuda
 - [ ] `docs/ai-workflow.md` completo, com aprendizados de todos os sprints
 - [ ] Release `v1.0.0` com notas geradas a partir dos PRs
