@@ -1,0 +1,58 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using StockFlow.IntegrationTests.Persistence;
+
+namespace StockFlow.IntegrationTests.Api;
+
+public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
+{
+    private async Task<JsonNode> GetDocumentAsync()
+    {
+        var json = await Client.GetStringAsync("/openapi/v1.json", Ct);
+        return JsonNode.Parse(json)!;
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_ShouldDescribeAllEndpoints()
+    {
+        var paths = (await GetDocumentAsync())["paths"]!.AsObject().Select(p => p.Key).ToList();
+
+        paths.ShouldContain("/api/products");
+        paths.ShouldContain("/api/products/{id}");
+        paths.ShouldContain("/api/products/{productId}/stock");
+        paths.ShouldContain("/api/products/{productId}/stock/movements");
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_ShouldHaveExamplesAndDescriptions()
+    {
+        var schemas = (await GetDocumentAsync())["components"]!["schemas"]!;
+
+        // OpenAPI 3.1 (JSON Schema 2020-12) uses an "examples" array instead of "example".
+        var sku = schemas["CreateProductRequest"]!["properties"]!["sku"]!;
+        sku["examples"]![0]!.GetValue<string>().ShouldBe("PAR-M8-50");
+        sku["description"]!.GetValue<string>().ShouldContain("Stock keeping unit");
+
+        schemas["RegisterMovementRequest"]!["properties"]!["reason"]!["examples"].ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_ShouldDescribeMovementTypeAsString()
+    {
+        var schemas = (await GetDocumentAsync())["components"]!["schemas"]!;
+
+        var values = schemas["StockMovementType"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>());
+
+        values.ShouldBe(["Inbound", "Outbound", "Adjustment"]);
+    }
+
+    [Fact]
+    public async Task Root_ShouldRedirectToSwaggerUi()
+    {
+        var response = await Client.GetAsync("/", Ct);
+        var swagger = await Client.GetAsync("/swagger/index.html", Ct);
+
+        response.RequestMessage!.RequestUri!.AbsolutePath.ShouldStartWith("/swagger");
+        swagger.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+}
