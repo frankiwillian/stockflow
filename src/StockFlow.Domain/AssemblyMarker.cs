@@ -1,4 +1,4 @@
 namespace StockFlow.Domain;
 
-/// <summary>Referência estável a este assembly, usada nos testes de arquitetura e no registro de DI.</summary>
+/// <summary>Stable reference to this assembly, used by the architecture tests.</summary>
 public static class AssemblyMarker;
