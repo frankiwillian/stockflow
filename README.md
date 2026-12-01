@@ -6,7 +6,74 @@ Gestão de estoque com reposição inteligente: ponto de pedido, estoque de segu
 
 > 🚧 Em desenvolvimento, com sprints semanais. Acompanhe o quadro Scrum na aba **Projects** e as decisões técnicas em [`docs/adr`](docs/adr).
 
-**Stack:** .NET 10 · ASP.NET Core · EF Core · Dapper · SQL Server · CQRS · RabbitMQ · Redis · Hangfire · Angular · Docker · GitHub Actions · Azure
+## O problema
+Pequenas e médias empresas costumam controlar estoque em planilha. O resultado é falta do item que mais vende, excesso do que quase não gira e compras feitas "no olho". O StockFlow calcula **quando** comprar (ponto de pedido com estoque de segurança) e **quanto** comprar (lote econômico), classifica os itens pela curva ABC e avisa automaticamente quando é hora de repor.
+
+Regras de negócio e fórmulas: [`docs/produto/visao.md`](docs/produto/visao.md).
+
+## Stack
+| Camada | Tecnologia | Para quê |
+|---|---|---|
+| Plataforma | .NET 10 (LTS), C# com `Nullable` e warnings como erro | [ADR 0002](docs/adr/0002-dotnet-10-lts.md) |
+| API | ASP.NET Core Web API, JWT, OpenAPI | Endpoints e autenticação |
+| Aplicação | CQRS, FluentValidation | Commands, queries e validações |
+| Dados | EF Core + SQL Server (escrita), Dapper (relatórios) | Persistência e consultas pesadas |
+| Mensageria | RabbitMQ (`RabbitMQ.Client`) com outbox | Eventos de estoque e alertas de reposição |
+| Cache e jobs | Redis, Hangfire | Cache de consultas e recálculo noturno da curva ABC |
+| Front-end | Angular | Painel web |
+| Testes | xUnit, Moq, Shouldly, Testcontainers, NetArchTest | Unitários, integração e regras de arquitetura |
+| Entrega | Docker Compose, GitHub Actions, Azure (planos gratuitos) | Ambiente local, CI e deploy |
+
+Todo o projeto usa só ferramentas e serviços gratuitos. As licenças e os limites estão no [ADR 0003](docs/adr/0003-dependencias-licencas-projeto-gratuito.md).
+
+## Arquitetura
+Clean Architecture com DDD ([ADR 0001](docs/adr/0001-clean-architecture-ddd.md)): as dependências apontam para o domínio, e testes de arquitetura (NetArchTest) quebram o build se alguma camada violar essa regra.
+
+```mermaid
+flowchart LR
+    web["Angular<br/>(web/)"] -->|HTTP + JWT| api
+
+    subgraph entrada["Pontos de entrada"]
+        api["StockFlow.Api"]
+        worker["StockFlow.Worker"]
+    end
+
+    subgraph nucleo["Núcleo"]
+        app["StockFlow.Application<br/>commands, queries, validações"]
+        domain["StockFlow.Domain<br/>entidades e cálculos"]
+    end
+
+    infra["StockFlow.Infrastructure<br/>EF Core, Dapper, RabbitMQ, Redis, outbox"]
+
+    api --> app
+    worker --> app
+    api -. DI .-> infra
+    worker -. DI .-> infra
+    app --> domain
+    infra --> app
+
+    infra --> sql[("SQL Server")]
+    infra --> mq[["RabbitMQ"]]
+    infra --> redis[("Redis")]
+    mq -->|eventos| worker
+```
+
+| Projeto | Responsabilidade |
+|---|---|
+| `src/StockFlow.Domain` | Entidades, value objects e cálculos (estoque de segurança, ponto de pedido, EOQ, ABC), sem dependência de infraestrutura |
+| `src/StockFlow.Application` | Casos de uso (commands e queries), validações e as interfaces de que precisa |
+| `src/StockFlow.Infrastructure` | Implementações: EF Core, Dapper, RabbitMQ, Redis e outbox |
+| `src/StockFlow.Api` | Endpoints HTTP, autenticação JWT, OpenAPI e composição (DI) |
+| `src/StockFlow.Worker` | Consumidores de mensagens e jobs agendados |
+| `tests/` | Testes unitários (incluindo os de arquitetura) e de integração |
+| `web/` | Front-end Angular |
+
+## Status
+| Sprint | Objetivo | Situação |
+|---|---|---|
+| 0 | Fundação: solução .NET 10, Docker Compose, CI, README e ADRs | ✅ Em fechamento |
+| 1 | Catálogo de produtos e movimentação de estoque | ⏳ Planejado |
+| 2+ | Reposição inteligente, pedidos, curva ABC, multiempresa e painel Angular | ⏳ No [backlog](docs/scrum/backlog.md) |
 
 ## Como rodar
 
