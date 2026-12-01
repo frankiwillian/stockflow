@@ -14,20 +14,21 @@ Situação das versões segundo a [política de suporte da Microsoft](https://do
 | .NET 8 | LTS | 10/11/2026 (já encerrado) |
 | .NET 9 | STS (24 meses) | 10/11/2026 (já encerrado) |
 | .NET 10 | LTS | 14/11/2028 |
+| .NET 11 | STS (24 meses), lançado em 10/11/2026 | 14/11/2028 |
 
 ## Opções consideradas
 1. **.NET 8 (LTS)**
    - Prós: é a versão que mais aparece em sistemas legados e tem o maior volume de material na internet.
    - Contras: está **sem suporte desde novembro de 2026**, sem correções de segurança. Começar um projeto novo nela seria um sinal ruim num portfólio.
-2. **.NET 9 (STS)**
-   - Prós: nenhum relevante hoje.
-   - Contras: também saiu de suporte em 10/11/2026.
+2. **.NET 11 (STS)**
+   - Prós: é a versão mais nova, com os recursos mais recentes. Com a regra de 24 meses para STS, o suporte vai até a mesma data do .NET 10.
+   - Contras: saiu há três semanas e o ecossistema ainda está se adaptando: pacotes de terceiros, imagens e ferramentas podem demorar a ter suporte. Por ser STS, cobra atualizar todos os patches para manter o suporte. O mercado e as vagas ainda pedem a LTS. (O .NET 9 também é STS, mas saiu de suporte em 10/11/2026.)
 3. **.NET 10 (LTS)**
    - Prós: tem suporte até novembro de 2028 e é a LTS atual, com C# 14, melhorias no ASP.NET Core (OpenAPI nativo, validação em minimal APIs) e no EF Core 10. Tem imagens Docker oficiais e roda no Azure Container Apps.
    - Contras: algumas bibliotecas de terceiros podem demorar a publicar versões com suporte explícito, e há menos material de referência do que para o .NET 8.
 
 ## Decisão
-Usar **.NET 10 (LTS)** em todos os projetos (`net10.0`), com `Nullable` habilitado e warnings tratados como erro. A versão do SDK fica fixa no `global.json` para o build local e o CI usarem a mesma, e as versões dos pacotes ficam centralizadas no `Directory.Packages.props`.
+Usar **.NET 10 (LTS)** em todos os projetos (`net10.0`), com `Nullable` habilitado e warnings tratados como erro. O `global.json` define a versão mínima do SDK (10.0.203) com `rollForward: latestFeature`. Assim o build local e o CI ficam na linha 10.0 e aceitam patches e feature bands mais novos, mas nunca outra versão major. Além disso, as versões dos pacotes ficam centralizadas no `Directory.Packages.props`.
 
 ## Consequências
 - Fica mais fácil: ter suporte de segurança garantido até 2028 e usar os recursos mais novos da plataforma, que são justamente os que as vagas atuais pedem.
