@@ -10,6 +10,9 @@ public sealed record PageRequest(int Page = 1, int PageSize = PageRequest.Defaul
     public const int DefaultPageSize = 20;
     public const int MaxPageSize = 100;
 
+    /// <summary>Highest page whose offset still fits in an int with the largest page size.</summary>
+    public const int MaxPage = int.MaxValue / MaxPageSize;
+
     public int Skip => (Page - 1) * PageSize;
 }
 
@@ -23,7 +26,7 @@ public sealed class PageRequestValidator : AbstractValidator<PageRequest>
 {
     public PageRequestValidator()
     {
-        RuleFor(r => r.Page).GreaterThanOrEqualTo(1);
+        RuleFor(r => r.Page).InclusiveBetween(1, PageRequest.MaxPage);
         RuleFor(r => r.PageSize).InclusiveBetween(1, PageRequest.MaxPageSize);
     }
 }

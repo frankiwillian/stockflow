@@ -7,40 +7,49 @@ namespace StockFlow.Api.Endpoints;
 
 internal static class ProductEndpoints
 {
+    private const int MaxSearchLength = 200;
+
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/products").WithTags("Products");
 
         group.MapPost("/", CreateAsync)
             .WithName("CreateProduct")
+            .WithSummary("Creates a product and its stock with zero balance.")
+            .WithDescription("The SKU is stored in upper case and must be unique (409 `product.duplicate_sku` when it already exists).")
             .Validate<CreateProductRequest>()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         group.MapGet("/", ListAsync)
             .WithName("ListProducts")
+            .WithSummary("Lists products ordered by SKU.")
+            .WithDescription("`search` matches part of the name or the exact SKU (up to 200 characters).")
             .Validate<PageRequest>();
 
         group.MapGet("/{id:guid}", GetAsync)
             .WithName("GetProduct")
+            .WithSummary("Gets one product.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateProduct")
+            .WithSummary("Updates a product. The SKU never changes.")
+            .WithDescription("PUT semantics: an omitted optional field goes back to its default.")
             .Validate<UpdateProductRequest>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         group.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("DeleteProduct")
+            .WithSummary("Deletes a product that never had stock movements.")
+            .WithDescription("Products with movements answer 409 `product.has_movements`, to keep the audit trail.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         return app;
     }
 
-    /// <summary>Creates a product and its stock with zero balance.</summary>
-    /// <remarks>The SKU is stored in upper case and must be unique (409 when it already exists).</remarks>
     private static async Task<Created<ProductResponse>> CreateAsync(
         CreateProductRequest request,
         ProductService products,
@@ -50,23 +59,26 @@ internal static class ProductEndpoints
         return TypedResults.Created($"/api/products/{product.Id}", product);
     }
 
-    /// <summary>Lists products ordered by SKU.</summary>
-    /// <param name="page">Page number and size.</param>
-    /// <param name="search">Part of the name, or the exact SKU.</param>
-    /// <param name="products">Product use cases.</param>
-    /// <param name="cancellationToken">Request cancellation.</param>
-    private static Task<PagedResult<ProductResponse>> ListAsync(
+    private static async Task<Results<Ok<PagedResult<ProductResponse>>, ValidationProblem>> ListAsync(
         [AsParameters] PageRequest page,
         string? search,
         ProductService products,
-        CancellationToken cancellationToken) =>
-        products.ListAsync(search, page, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        if (search?.Length > MaxSearchLength)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["search"] = [$"'search' must be {MaxSearchLength} characters or fewer."],
+            });
+        }
 
-    /// <summary>Gets one product.</summary>
+        return TypedResults.Ok(await products.ListAsync(search, page, cancellationToken));
+    }
+
     private static Task<ProductResponse> GetAsync(Guid id, ProductService products, CancellationToken cancellationToken) =>
         products.GetAsync(id, cancellationToken);
 
-    /// <summary>Updates a product. The SKU never changes.</summary>
     private static Task<ProductResponse> UpdateAsync(
         Guid id,
         UpdateProductRequest request,
@@ -74,7 +86,6 @@ internal static class ProductEndpoints
         CancellationToken cancellationToken) =>
         products.UpdateAsync(id, request, cancellationToken);
 
-    /// <summary>Deletes a product that never had stock movements (409 otherwise, to keep the audit trail).</summary>
     private static async Task<NoContent> DeleteAsync(Guid id, ProductService products, CancellationToken cancellationToken)
     {
         await products.DeleteAsync(id, cancellationToken);

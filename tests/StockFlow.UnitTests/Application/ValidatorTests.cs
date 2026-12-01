@@ -54,6 +54,17 @@ public class ValidatorTests
         result.ShouldHaveValidationErrorFor(r => r.Name);
     }
 
+    [Theory]
+    [InlineData("AB--C")]
+    [InlineData("-ABC")]
+    [InlineData("AB C")]
+    public void CreateProduct_WithInvalidSkuFormat_ShouldFail(string sku)
+    {
+        var result = new CreateProductRequestValidator().TestValidate(ValidCreate() with { Sku = sku });
+
+        result.ShouldHaveValidationErrorFor(r => r.Sku);
+    }
+
     [Fact]
     public void CreateProduct_WithInvalidOptionalValues_ShouldFail()
     {
@@ -159,6 +170,7 @@ public class ValidatorTests
     [InlineData(0, 20)]
     [InlineData(1, 0)]
     [InlineData(1, 101)]
+    [InlineData(21_474_837, 100)] // Skip would overflow int
     public void PageRequest_OutOfLimits_ShouldFail(int page, int pageSize)
     {
         new PageRequestValidator().TestValidate(new PageRequest(page, pageSize)).IsValid.ShouldBeFalse();

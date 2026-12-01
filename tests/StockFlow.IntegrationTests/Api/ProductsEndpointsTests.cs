@@ -53,11 +53,21 @@ public class ProductsEndpointsTests(SqlServerFixture database) : ApiTestBase(dat
     }
 
     [Fact]
-    public async Task CreateProduct_WithInvalidSkuFormat_ShouldReturn422()
+    public async Task CreateProduct_WithInvalidSkuFormat_ShouldReturn400()
     {
         var response = await Client.PostAsJsonAsync("/api/products", NewProduct(sku: "AB--C"), Json, Ct);
 
-        CodeOf(await ReadProblemAsync(response, HttpStatusCode.UnprocessableEntity)).ShouldBe("product.invalid_sku");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Json, Ct))!;
+        problem.Errors.Keys.ShouldBe(["Sku"]);
+    }
+
+    [Fact]
+    public async Task ListProducts_WithTooLongSearch_ShouldReturn400()
+    {
+        var response = await Client.GetAsync($"/api/products?search={new string('a', 201)}", Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -170,6 +180,7 @@ public class ProductsEndpointsTests(SqlServerFixture database) : ApiTestBase(dat
     [Theory]
     [InlineData("page=0")]
     [InlineData("pageSize=101")]
+    [InlineData("page=30000000&pageSize=100")]
     public async Task ListProducts_WithInvalidPaging_ShouldReturn400(string query)
     {
         var response = await Client.GetAsync($"/api/products?{query}", Ct);
