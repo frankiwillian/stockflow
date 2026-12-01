@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-test:
+    name: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: |
+          dotnet restore StockFlow.sln
+          dotnet tool restore
+
+      - name: Build
+        run: dotnet build StockFlow.sln -warnaserror --no-restore --configuration Release
+
+      - name: Test
+        run: >
+          dotnet test --solution StockFlow.sln --no-build --configuration Release
+          --results-directory TestResults
+          --coverlet --coverlet-output-format cobertura
+
+      - name: Coverage report
+        if: ${{ !cancelled() && hashFiles('TestResults/**/coverage.cobertura.*.xml') != '' }}
+        run: |
+          dotnet reportgenerator \
+            -reports:"TestResults/**/coverage.cobertura.*.xml" \
+            -targetdir:coverage \
+            -reporttypes:"Html;MarkdownSummaryGithub"
+          cat coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() && hashFiles('coverage/index.html') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+      # Comentário fixo no PR, atualizado a cada push. PRs de fork não têm permissão de escrita.
+      - name: Coverage comment on PR
+        if: >
+          !cancelled()
+          && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && hashFiles('coverage/SummaryGithub.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- stockflow-coverage -->'
+          {
+            echo "$marker"
+            echo "## 📊 Cobertura de testes"
+            echo
+            # O GitHub limita um comentário a 65536 caracteres.
+            head -c 60000 coverage/SummaryGithub.md
+            echo
+            echo "Relatório HTML completo: artefato \`coverage-report\` do [run]($RUN_URL)."
+          } > comment.md
+          comment_id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -F body=@comment.md > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file comment.md
+          fi
