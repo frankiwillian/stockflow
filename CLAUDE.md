@@ -49,7 +49,7 @@ web/                          front-end Angular
 - Decisão técnica relevante vira ADR (skill `/adr`).
 - Nunca fazer merge sem o Franklin pedir.
 - Segredos só em `dotnet user-secrets` ou variáveis de ambiente. Nunca no repositório.
-- Ao adicionar um pacote NuGet ou npm, conferir a licença (MediatR, MassTransit e FluentAssertions passaram a ter licença comercial).
+- Projeto 100% gratuito: toda ferramenta, biblioteca, serviço e alvo de deploy precisa ser gratuito (desenvolvimento, uso e deploy). Ao adicionar um pacote NuGet ou npm, conferir a licença e registrar no [ADR 0003](docs/adr/0003-dependencias-licencas-projeto-gratuito.md), que lista as escolhas, as alternativas descartadas (MediatR, MassTransit e FluentAssertions viraram comerciais) e os limites dos planos gratuitos. Dependência paga ou com gratuidade condicionada só entra com um novo ADR.
 
 ## Skills do projeto
 `/sprint-planning N` · `/next-task [issue]` · `/daily` · `/sprint-review N` · `/adr <título>`
