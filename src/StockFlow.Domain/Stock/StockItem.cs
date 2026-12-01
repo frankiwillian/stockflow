@@ -45,12 +45,13 @@ public sealed class StockItem
 
     public StockMovement Issue(int quantity, string user, DateTimeOffset occurredAt, string? reason = null, string? sourceDocument = null)
     {
+        // Checks the on-hand balance. Once reservations exist (S2-02), decide whether to check Available instead.
         EnsurePositive(quantity);
         return Apply(StockMovementType.Outbound, -quantity, user, occurredAt, reason, sourceDocument);
     }
 
     /// <summary>Inventory adjustment by difference: a positive delta adds stock, a negative one removes it.</summary>
-    public StockMovement Adjust(int delta, string reason, string user, DateTimeOffset occurredAt, string? sourceDocument = null)
+    public StockMovement Adjust(int delta, string user, DateTimeOffset occurredAt, string reason, string? sourceDocument = null)
     {
         if (delta == 0)
         {
@@ -92,7 +93,7 @@ public sealed class StockItem
 
         if (newBalance > int.MaxValue)
         {
-            throw new DomainException("stock.invalid_quantity", "Resulting balance is too large.");
+            throw new DomainException("stock.balance_overflow", "Resulting balance is too large.");
         }
 
         // Builds (and validates) the audit record before touching the balance.

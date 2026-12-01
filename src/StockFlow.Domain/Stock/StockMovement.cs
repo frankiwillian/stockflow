@@ -68,6 +68,11 @@ public sealed class StockMovement
         string? reason,
         string? sourceDocument)
     {
+        if (occurredAt == default)
+        {
+            throw new DomainException("stock.invalid_occurred_at", "Movement date is required.");
+        }
+
         var normalizedUser = user?.Trim();
         if (string.IsNullOrEmpty(normalizedUser) || normalizedUser.Length > UserMaxLength)
         {

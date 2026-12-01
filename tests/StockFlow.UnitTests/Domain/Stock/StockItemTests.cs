@@ -41,6 +41,7 @@ public class StockItemTests
         exception.Code.ShouldBe("stock.invalid_product");
     }
 
+    // Reserved is always 0 until reservations exist; S2-02 extends this test with real reservations.
     [Fact]
     public void Available_ShouldBeOnHandMinusReserved()
     {
@@ -139,7 +140,7 @@ public class StockItemTests
     {
         var item = CreateWithBalance(10);
 
-        var movement = item.Adjust(3, "Sobra no inventário", User, Now);
+        var movement = item.Adjust(3, User, Now, "Sobra no inventário");
 
         item.OnHand.ShouldBe(13);
         movement.Type.ShouldBe(StockMovementType.Adjustment);
@@ -151,7 +152,7 @@ public class StockItemTests
     {
         var item = CreateWithBalance(10);
 
-        var movement = item.Adjust(-3, "Avaria", User, Now);
+        var movement = item.Adjust(-3, User, Now, "Avaria");
 
         item.OnHand.ShouldBe(7);
         movement.Quantity.ShouldBe(-3);
@@ -162,7 +163,7 @@ public class StockItemTests
     {
         var item = CreateWithBalance(10);
 
-        item.Adjust(-10, "Perda total", User, Now);
+        item.Adjust(-10, User, Now, "Perda total");
 
         item.OnHand.ShouldBe(0);
     }
@@ -172,7 +173,7 @@ public class StockItemTests
     {
         var item = CreateWithBalance(10);
 
-        var exception = Should.Throw<DomainException>(() => item.Adjust(-11, "Avaria", User, Now));
+        var exception = Should.Throw<DomainException>(() => item.Adjust(-11, User, Now, "Avaria"));
 
         exception.Code.ShouldBe("stock.insufficient_stock");
         item.OnHand.ShouldBe(10);
@@ -183,7 +184,7 @@ public class StockItemTests
     {
         var item = CreateWithBalance(10);
 
-        var exception = Should.Throw<DomainException>(() => item.Adjust(0, "Conferência", User, Now));
+        var exception = Should.Throw<DomainException>(() => item.Adjust(0, User, Now, "Conferência"));
 
         exception.Code.ShouldBe("stock.invalid_quantity");
     }
@@ -196,7 +197,7 @@ public class StockItemTests
     {
         var item = CreateWithBalance(10);
 
-        var exception = Should.Throw<DomainException>(() => item.Adjust(-1, reason!, User, Now));
+        var exception = Should.Throw<DomainException>(() => item.Adjust(-1, User, Now, reason!));
 
         exception.Code.ShouldBe("stock.reason_required");
         item.OnHand.ShouldBe(10);
@@ -207,7 +208,7 @@ public class StockItemTests
     {
         var item = CreateWithBalance(10);
 
-        var movement = item.Adjust(-2, "  Avaria no transporte  ", "  " + User + "  ", Now, "  INV-2026-12  ");
+        var movement = item.Adjust(-2, "  " + User + "  ", Now, "  Avaria no transporte  ", "  INV-2026-12  ");
 
         movement.Id.ShouldNotBe(Guid.Empty);
         movement.User.ShouldBe(User);
@@ -234,7 +235,7 @@ public class StockItemTests
 
         item.Receive(10, User, Now).BalanceAfter.ShouldBe(10);
         item.Issue(4, User, Now).BalanceAfter.ShouldBe(6);
-        item.Adjust(-1, "Avaria", User, Now).BalanceAfter.ShouldBe(5);
+        item.Adjust(-1, User, Now, "Avaria").BalanceAfter.ShouldBe(5);
     }
 
     [Theory]
@@ -268,7 +269,7 @@ public class StockItemTests
         var item = CreateWithBalance(10);
 
         var exception = Should.Throw<DomainException>(() =>
-            item.Adjust(-1, new string('r', StockMovement.ReasonMaxLength + 1), User, Now));
+            item.Adjust(-1, User, Now, new string('r', StockMovement.ReasonMaxLength + 1)));
 
         exception.Code.ShouldBe("stock.invalid_reason");
         item.OnHand.ShouldBe(10);
@@ -287,18 +288,43 @@ public class StockItemTests
     }
 
     [Fact]
+    public void Issue_RejectedByMovementValidation_ShouldKeepBalance()
+    {
+        var item = CreateWithBalance(10);
+
+        var exception = Should.Throw<DomainException>(() =>
+            item.Issue(3, User, Now, sourceDocument: new string('d', StockMovement.SourceDocumentMaxLength + 1)));
+
+        exception.Code.ShouldBe("stock.invalid_source_document");
+        item.OnHand.ShouldBe(10);
+    }
+
+    [Fact]
     public void Movement_AtMaxLengths_ShouldSucceed()
     {
         var item = CreateWithBalance(10);
 
         var movement = item.Adjust(
             -1,
-            new string('r', StockMovement.ReasonMaxLength),
             new string('u', StockMovement.UserMaxLength),
             Now,
+            new string('r', StockMovement.ReasonMaxLength),
             new string('d', StockMovement.SourceDocumentMaxLength));
 
+        movement.User.Length.ShouldBe(StockMovement.UserMaxLength);
         movement.Reason!.Length.ShouldBe(StockMovement.ReasonMaxLength);
+        movement.SourceDocument!.Length.ShouldBe(StockMovement.SourceDocumentMaxLength);
+    }
+
+    [Fact]
+    public void Movement_WithDefaultDate_ShouldThrowAndKeepBalance()
+    {
+        var item = CreateWithBalance(10);
+
+        var exception = Should.Throw<DomainException>(() => item.Issue(1, User, default));
+
+        exception.Code.ShouldBe("stock.invalid_occurred_at");
+        item.OnHand.ShouldBe(10);
     }
 
     [Fact]
@@ -308,7 +334,18 @@ public class StockItemTests
 
         var exception = Should.Throw<DomainException>(() => item.Receive(int.MaxValue, User, Now));
 
-        exception.Code.ShouldBe("stock.invalid_quantity");
+        exception.Code.ShouldBe("stock.balance_overflow");
+        item.OnHand.ShouldBe(10);
+    }
+
+    [Fact]
+    public void Adjust_AboveIntRange_ShouldThrowAndKeepBalance()
+    {
+        var item = CreateWithBalance(10);
+
+        var exception = Should.Throw<DomainException>(() => item.Adjust(int.MaxValue, User, Now, "Recontagem"));
+
+        exception.Code.ShouldBe("stock.balance_overflow");
         item.OnHand.ShouldBe(10);
     }
 }
