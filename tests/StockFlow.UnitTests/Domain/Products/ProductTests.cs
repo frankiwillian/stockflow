@@ -134,6 +134,40 @@ public class ProductTests
     }
 
     [Fact]
+    public void Create_WithUnitCostOver4Decimals_ShouldThrow()
+    {
+        var exception = Should.Throw<DomainException>(() =>
+            Product.Create(ValidSku, "Parafuso", 0.00001m, 1));
+
+        exception.Code.ShouldBe("product.invalid_unit_cost");
+    }
+
+    [Fact]
+    public void Create_WithManualDemandOver4Decimals_ShouldThrow()
+    {
+        var exception = Should.Throw<DomainException>(() =>
+            Product.Create(ValidSku, "Parafuso", 1m, 1, manualDailyDemand: 1.23456m));
+
+        exception.Code.ShouldBe("product.invalid_manual_demand");
+    }
+
+    [Fact]
+    public void Create_With4Decimals_ShouldSucceed()
+    {
+        var product = Product.Create(ValidSku, "Parafuso", 0.0001m, 1, manualDailyDemand: 1.2345m);
+
+        product.UnitCost.ShouldBe(0.0001m);
+        product.ManualDailyDemand.ShouldBe(1.2345m);
+    }
+
+    [Fact]
+    public void Create_WithTrailingZerosBeyond4Decimals_ShouldSucceed()
+    {
+        // 1.250000 has scale 6 but no significant digit past the 4th decimal place.
+        Product.Create(ValidSku, "Parafuso", 1.250000m, 1).UnitCost.ShouldBe(1.25m);
+    }
+
+    [Fact]
     public void Update_WithValidData_ShouldChangeValues()
     {
         var product = CreateValid();
