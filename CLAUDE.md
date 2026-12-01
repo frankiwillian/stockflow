@@ -14,7 +14,7 @@ Sistema de gestão de estoque com reposição inteligente: ponto de pedido, esto
 ## Stack
 - .NET 10 (LTS), ASP.NET Core Web API, C# com `Nullable` habilitado e warnings como erro
 - EF Core + SQL Server (escrita), Dapper (relatórios e consultas pesadas)
-- CQRS com MediatR ou mediator próprio (decidir em ADR por causa da licença), FluentValidation
+- CQRS com mediator próprio ou alternativa MIT (decidir no ADR da S2-01; MediatR descartado pelo ADR 0003), FluentValidation
 - RabbitMQ (`RabbitMQ.Client`), Redis, Hangfire
 - Angular (versão estável atual) em `web/`
 - Testes: xUnit, Moq, Shouldly, Testcontainers, `WebApplicationFactory`
