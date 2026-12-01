@@ -38,13 +38,13 @@ public sealed class StockService(IStockRepository stock, IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
         // Distinguishes "unknown product" (404) from "no movements yet" (empty page).
-        await GetItemAsync(productId, cancellationToken);
+        var item = await GetItemAsync(productId, cancellationToken);
 
-        var result = await stock.ListMovementsAsync(productId, page, cancellationToken);
+        var result = await stock.ListMovementsAsync(item.Id, page, cancellationToken);
         return result.Map(StockMovementResponse.From);
     }
 
     // Every product gets its stock item on creation, so a missing item means a missing product.
     private async Task<StockItem> GetItemAsync(Guid productId, CancellationToken cancellationToken) =>
-        await stock.GetByProductIdAsync(productId, cancellationToken) ?? throw ProductService.ProductNotFound(productId);
+        await stock.GetByProductIdAsync(productId, cancellationToken) ?? throw ProductErrors.NotFound(productId);
 }

@@ -33,6 +33,10 @@ public sealed record CreateProductRequest
     public decimal? ManualDailyDemand { get; init; }
 }
 
+/// <summary>
+/// Replaces the editable fields of a product (PUT semantics): an omitted optional field goes back
+/// to its default (service level 95, pack multiple 1, no manual demand). The SKU never changes.
+/// </summary>
 public sealed record UpdateProductRequest
 {
     /// <summary>Product name, up to 200 characters.</summary>

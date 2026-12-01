@@ -13,7 +13,7 @@ public sealed class ProductService(IProductRepository products, IStockRepository
         var sku = Sku.Create(request.Sku);
         if (await products.SkuExistsAsync(sku, cancellationToken))
         {
-            throw DuplicateSku(sku);
+            throw ProductErrors.DuplicateSku(sku);
         }
 
         var product = Product.Create(
@@ -62,12 +62,16 @@ public sealed class ProductService(IProductRepository products, IStockRepository
     {
         var product = await GetProductAsync(id, cancellationToken);
 
+        // Load the stock item before checking movements: a movement saved in between changes the
+        // item's rowversion, so the delete fails as a concurrency conflict (409) instead of slipping through.
+        var item = await stock.GetByProductIdAsync(id, cancellationToken);
+
         if (await stock.HasMovementsAsync(id, cancellationToken))
         {
-            throw new ConflictException("product.has_movements", "Products with stock movements cannot be deleted.");
+            throw ProductErrors.HasMovements();
         }
 
-        if (await stock.GetByProductIdAsync(id, cancellationToken) is { } item)
+        if (item is not null)
         {
             stock.Remove(item);
         }
@@ -76,15 +80,9 @@ public sealed class ProductService(IProductRepository products, IStockRepository
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    internal static NotFoundException ProductNotFound(Guid id) =>
-        new("product.not_found", $"Product '{id}' was not found.");
-
-    private static ConflictException DuplicateSku(Sku sku) =>
-        new("product.duplicate_sku", $"A product with SKU '{sku}' already exists.");
-
     private static ServiceLevel ToServiceLevel(decimal? percentage) =>
         percentage is { } value ? ServiceLevel.FromPercentage(value) : ServiceLevel.Default;
 
     private async Task<Product> GetProductAsync(Guid id, CancellationToken cancellationToken) =>
-        await products.GetByIdAsync(id, cancellationToken) ?? throw ProductNotFound(id);
+        await products.GetByIdAsync(id, cancellationToken) ?? throw ProductErrors.NotFound(id);
 }

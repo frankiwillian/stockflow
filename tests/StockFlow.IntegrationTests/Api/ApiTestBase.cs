@@ -32,6 +32,9 @@ public abstract class ApiTestBase(SqlServerFixture database) : IAsyncDisposable
 
     protected HttpClient Client => _client ??= _factory.CreateClient();
 
+    /// <summary>The Api's DI container, for tests that drive the Application layer directly.</summary>
+    protected IServiceProvider Services => _factory.Services;
+
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     protected static string UniqueSku() => $"API-{Guid.NewGuid():N}"[..16].ToUpperInvariant();

@@ -9,8 +9,8 @@ public interface IStockRepository
 
     Task<bool> HasMovementsAsync(Guid productId, CancellationToken cancellationToken);
 
-    /// <summary>Movements of one product, newest first.</summary>
-    Task<PagedResult<StockMovement>> ListMovementsAsync(Guid productId, PageRequest page, CancellationToken cancellationToken);
+    /// <summary>Movements of one stock item, newest first.</summary>
+    Task<PagedResult<StockMovement>> ListMovementsAsync(Guid stockItemId, PageRequest page, CancellationToken cancellationToken);
 
     void Add(StockItem item);
 

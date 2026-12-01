@@ -14,11 +14,12 @@ internal sealed class StockRepository(StockFlowDbContext context) : IStockReposi
         context.StockMovements.AnyAsync(m => m.ProductId == productId, cancellationToken);
 
     public async Task<PagedResult<StockMovement>> ListMovementsAsync(
-        Guid productId,
+        Guid stockItemId,
         PageRequest page,
         CancellationToken cancellationToken)
     {
-        var query = context.StockMovements.AsNoTracking().Where(m => m.ProductId == productId);
+        // Matches the (StockItemId, OccurredAt) index.
+        var query = context.StockMovements.AsNoTracking().Where(m => m.StockItemId == stockItemId);
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
