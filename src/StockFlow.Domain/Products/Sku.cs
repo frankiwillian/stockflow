@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using StockFlow.Domain.Common;
 
@@ -16,19 +17,25 @@ public sealed partial record Sku
 
     public string Value { get; }
 
-    public static Sku Create(string? value)
+    public const string FormatDescription =
+        "SKU must have 3 to 20 characters, using only A-Z, digits and single hyphens between them.";
+
+    public static Sku Create(string? value) =>
+        TryCreate(value, out var sku) ? sku : throw new DomainException("product.invalid_sku", FormatDescription);
+
+    public static bool TryCreate(string? value, [NotNullWhen(true)] out Sku? sku)
     {
         var trimmed = value?.Trim() ?? string.Empty;
 
         // Validate before upper-casing: some non-ASCII letters (such as 'ı') upper-case to A-Z.
         if (trimmed.Length is < MinLength or > MaxLength || !Format().IsMatch(trimmed))
         {
-            throw new DomainException(
-                "product.invalid_sku",
-                $"SKU must have {MinLength} to {MaxLength} characters, using only A-Z, digits and single hyphens between them.");
+            sku = null;
+            return false;
         }
 
-        return new Sku(trimmed.ToUpperInvariant());
+        sku = new Sku(trimmed.ToUpperInvariant());
+        return true;
     }
 
     public override string ToString() => Value;

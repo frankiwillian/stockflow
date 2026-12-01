@@ -8,7 +8,10 @@ public sealed class CreateProductRequestValidator : AbstractValidator<CreateProd
 {
     public CreateProductRequestValidator()
     {
-        RuleFor(r => r.Sku).NotEmpty().MaximumLength(Sku.MaxLength);
+        RuleFor(r => r.Sku)
+            .NotEmpty()
+            .Must(sku => Sku.TryCreate(sku, out _))
+            .WithMessage(Sku.FormatDescription);
         RuleFor(r => r.Name).NotEmpty().MaximumLength(Product.NameMaxLength);
         RuleFor(r => r.UnitCost).GreaterThan(0);
         RuleFor(r => r.LeadTimeDays).GreaterThanOrEqualTo(1);

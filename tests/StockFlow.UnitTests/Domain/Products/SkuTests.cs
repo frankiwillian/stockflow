@@ -58,4 +58,24 @@ public class SkuTests
     {
         Sku.Create("abc-123").ShouldBe(Sku.Create(" ABC-123 "));
     }
+
+    [Fact]
+    public void TryCreate_WithValidValue_ShouldReturnNormalizedSku()
+    {
+        Sku.TryCreate(" abc-123 ", out var sku).ShouldBeTrue();
+
+        sku.ShouldBe(Sku.Create("ABC-123"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("AB")]
+    [InlineData("AB--C")]
+    [InlineData("ıbc")]
+    public void TryCreate_WithInvalidValue_ShouldReturnFalse(string? value)
+    {
+        Sku.TryCreate(value, out var sku).ShouldBeFalse();
+
+        sku.ShouldBeNull();
+    }
 }
