@@ -18,20 +18,21 @@ public sealed partial record Sku
 
     public static Sku Create(string? value)
     {
-        var normalized = value?.Trim().ToUpperInvariant() ?? string.Empty;
+        var trimmed = value?.Trim() ?? string.Empty;
 
-        if (normalized.Length is < MinLength or > MaxLength || !Format().IsMatch(normalized))
+        // Validate before upper-casing: some non-ASCII letters (such as 'ı') upper-case to A-Z.
+        if (trimmed.Length is < MinLength or > MaxLength || !Format().IsMatch(trimmed))
         {
             throw new DomainException(
                 "product.invalid_sku",
                 $"SKU must have {MinLength} to {MaxLength} characters, using only A-Z, digits and single hyphens between them.");
         }
 
-        return new Sku(normalized);
+        return new Sku(trimmed.ToUpperInvariant());
     }
 
     public override string ToString() => Value;
 
-    [GeneratedRegex(@"^[A-Z0-9]+(-[A-Z0-9]+)*\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex Format();
 }

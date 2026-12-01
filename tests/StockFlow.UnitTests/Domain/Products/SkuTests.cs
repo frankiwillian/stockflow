@@ -44,6 +44,8 @@ public class SkuTests
     [InlineData("AB C")]
     [InlineData("AB_C")]
     [InlineData("ÁBC")]
+    [InlineData("ıbc")] // dotless i upper-cases to ASCII 'I'
+    [InlineData("ſku")] // long s upper-cases to ASCII 'S'
     public void Create_WithInvalidFormat_ShouldThrow(string? value)
     {
         var exception = Should.Throw<DomainException>(() => Sku.Create(value));
