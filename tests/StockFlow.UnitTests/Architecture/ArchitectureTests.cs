@@ -13,9 +13,10 @@ public class ArchitectureTests
     private const string ApiNamespace = "StockFlow.Api";
     private const string EntityFrameworkCoreNamespace = "Microsoft.EntityFrameworkCore";
 
-    private static readonly Assembly DomainAssembly = typeof(Domain.AssemblyMarker).Assembly;
-    private static readonly Assembly ApplicationAssembly = typeof(Application.AssemblyMarker).Assembly;
-    private static readonly Assembly InfrastructureAssembly = typeof(Infrastructure.AssemblyMarker).Assembly;
+    // global:: because StockFlow.UnitTests.Domain (test folder) would shadow StockFlow.Domain.
+    private static readonly Assembly DomainAssembly = typeof(global::StockFlow.Domain.AssemblyMarker).Assembly;
+    private static readonly Assembly ApplicationAssembly = typeof(global::StockFlow.Application.AssemblyMarker).Assembly;
+    private static readonly Assembly InfrastructureAssembly = typeof(global::StockFlow.Infrastructure.AssemblyMarker).Assembly;
 
     [Fact]
     public void Domain_ShouldNotDependOn_Application() =>
