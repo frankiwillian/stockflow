@@ -34,7 +34,7 @@ web/                          front-end Angular
 
 ## Comandos
 - Build: `dotnet build StockFlow.sln -warnaserror`
-- Testes: `dotnet test StockFlow.sln`
+- Testes: `dotnet test --solution StockFlow.sln`
 - Infra local: `docker compose up -d` (SQL Server, RabbitMQ, Redis)
 - Migration: `dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow.Api`
 - Front: `cd web && npm ci && npm test -- --watch=false && npm run build`

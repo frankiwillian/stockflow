@@ -37,7 +37,7 @@ O Franklin é o Product Owner e o revisor. Você é o dev par. Siga as etapas em
 - Não amplie o escopo. Se encontrar algo fora da história, anote para virar uma issue nova.
 
 ## 5. Verificar
-- `dotnet build StockFlow.sln -warnaserror` e `dotnet test StockFlow.sln` precisam passar.
+- `dotnet build StockFlow.sln -warnaserror` e `dotnet test --solution StockFlow.sln` precisam passar.
 - Se mexeu no front: `cd web && npm test -- --watch=false && npm run build`.
 - Se mexeu em infraestrutura: `docker compose up -d` e confira os health checks.
 - Confira cada critério de aceite da issue, um por um.
