@@ -30,7 +30,7 @@ Usar **Clean Architecture com DDD tático** (entidades, value objects, agregados
 
 Dentro da Application, os casos de uso ficam organizados por funcionalidade (pasta por feature). Isso traz parte do ganho do Vertical Slice sem perder as fronteiras.
 
-As fronteiras são garantidas por testes de arquitetura com NetArchTest (`tests/StockFlow.UnitTests/Architecture/ArchitectureTests.cs`): o Domain não depende de Application, Infrastructure, Api nem EF Core; a Application não depende de Infrastructure nem de Api; a Infrastructure não depende da Api. Uma violação quebra o build no CI.
+As fronteiras são garantidas por testes de arquitetura com NetArchTest (`tests/StockFlow.UnitTests/Architecture/ArchitectureTests.cs`): o Domain não depende de Application, Infrastructure, Api nem EF Core; a Application não depende de Infrastructure nem de Api; a Infrastructure não depende da Api. Uma violação faz o `dotnet test` falhar e, com ele, o CI. As regras contra a `StockFlow.Api` só passam a valer quando a Api tiver tipos no namespace `StockFlow.Api.*`. Até lá, o grafo de referências entre projetos já impede essas dependências.
 
 ## Consequências
 - Fica mais fácil: testar as regras de domínio sem banco (TDD nos cálculos), trocar ou somar infraestrutura (por exemplo, Redis por Valkey, ou Dapper ao lado do EF Core) e explicar o projeto numa entrevista.

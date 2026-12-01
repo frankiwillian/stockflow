@@ -27,7 +27,7 @@ Regras de negócio e fórmulas: [`docs/produto/visao.md`](docs/produto/visao.md)
 Todo o projeto usa só ferramentas e serviços gratuitos. As licenças e os limites estão no [ADR 0003](docs/adr/0003-dependencias-licencas-projeto-gratuito.md).
 
 ## Arquitetura
-Clean Architecture com DDD ([ADR 0001](docs/adr/0001-clean-architecture-ddd.md)): as dependências apontam para o domínio, e testes de arquitetura (NetArchTest) quebram o build se alguma camada violar essa regra.
+Clean Architecture com DDD ([ADR 0001](docs/adr/0001-clean-architecture-ddd.md)): as dependências apontam para o domínio, e testes de arquitetura (NetArchTest) fazem o CI falhar se alguma camada violar essa regra.
 
 ```mermaid
 flowchart LR
