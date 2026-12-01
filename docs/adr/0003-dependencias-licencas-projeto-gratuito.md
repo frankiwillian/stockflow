@@ -45,6 +45,7 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | ORM e consultas | EF Core, Dapper | MIT / Apache 2.0 | — |
 | Front-end | Angular | MIT | — |
 | CI | GitHub Actions | Grátis em repositório público | — |
+| Relatório de cobertura local | ReportGenerator (ferramenta `dotnet-reportgenerator-globaltool`) | Apache 2.0 | — |
 
 ### Banco de dados
 | Ambiente | Escolha | Limites |
