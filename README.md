@@ -121,6 +121,16 @@ dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<senh
 
 Sem a `ConnectionStrings:SqlServer`, a Api não sobe e diz o que falta.
 
+### Parâmetros de reposição (opcional)
+O lote econômico usa dois valores que valem para todos os produtos. Nada precisa ser configurado: sem eles, a Api usa o padrão.
+
+| Chave | Padrão | Significado |
+|---|---|---|
+| `Replenishment:OrderCost` | `50` | Custo de fazer um pedido de compra (R$) |
+| `Replenishment:AnnualHoldingRate` | `0.25` | Custo de manter o estoque por um ano, como fração do custo unitário (0.25 = 25%) |
+
+Para trocar, use o `appsettings.json` ou variáveis de ambiente (`Replenishment__OrderCost=80`), sempre com ponto decimal. Um valor inválido impede a Api de subir, com uma mensagem que diz qual chave conferir.
+
 ### Banco de dados
 Em Development, a Api aplica as migrations do EF Core sozinha ao subir (`dotnet run --project src/StockFlow.Api`). Para criar uma migration nova:
 
