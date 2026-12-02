@@ -10,6 +10,11 @@ internal sealed class StockRepository(StockFlowDbContext context) : IStockReposi
     public Task<StockItem?> GetByProductIdAsync(Guid productId, CancellationToken cancellationToken) =>
         context.StockItems.SingleOrDefaultAsync(i => i.ProductId == productId, cancellationToken);
 
+    public async Task<IReadOnlyList<StockItem>> ListByProductIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken) =>
+        await context.StockItems.Where(i => productIds.Contains(i.ProductId)).ToListAsync(cancellationToken);
+
     public Task<bool> HasMovementsAsync(Guid productId, CancellationToken cancellationToken) =>
         context.StockMovements.AnyAsync(m => m.ProductId == productId, cancellationToken);
 

@@ -1,7 +1,9 @@
 using FluentValidation.TestHelper;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
+using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
+using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 
 namespace StockFlow.UnitTests.Application;
@@ -19,6 +21,11 @@ public class ValidatorTests
 
     private static RegisterStockMovementCommand Movement(StockMovementType? type, int quantity, string? reason = "Inventário") =>
         new(Guid.NewGuid(), type, quantity, reason, SourceDocument: null);
+
+    private static SalesOrderLine Line(Guid productId, int quantity) => new() { ProductId = productId, Quantity = quantity };
+
+    private static CreateSalesOrderCommand ValidSalesOrder() =>
+        new("Loja Centro", [Line(Guid.NewGuid(), 3), Line(Guid.NewGuid(), 1)]);
 
     [Fact]
     public void CreateProduct_WithValidRequest_ShouldPass()
@@ -125,6 +132,85 @@ public class ValidatorTests
     public void RegisterMovement_WithUndefinedType_ShouldFail()
     {
         new RegisterStockMovementCommandValidator().TestValidate(Movement((StockMovementType)99, 1)).ShouldHaveValidationErrorFor(r => r.Type);
+    }
+
+    [Fact]
+    public void RegisterMovement_WithSaleType_ShouldFail()
+    {
+        new RegisterStockMovementCommandValidator().TestValidate(Movement(StockMovementType.Sale, 1))
+            .ShouldHaveValidationErrorFor(r => r.Type)
+            .WithErrorMessage("'Type' must be Inbound, Outbound or Adjustment. Sales leave stock by shipping a sales order.");
+    }
+
+    [Fact]
+    public void CreateSalesOrder_WithValidRequest_ShouldPass()
+    {
+        new CreateSalesOrderCommandValidator().TestValidate(ValidSalesOrder()).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void CreateSalesOrder_WithoutCustomer_ShouldFail(string? customer)
+    {
+        var command = ValidSalesOrder() with { CustomerName = customer! };
+
+        new CreateSalesOrderCommandValidator().TestValidate(command).ShouldHaveValidationErrorFor(r => r.CustomerName);
+    }
+
+    [Fact]
+    public void CreateSalesOrder_WithTooLongCustomer_ShouldFail()
+    {
+        var command = ValidSalesOrder() with { CustomerName = new string('c', SalesOrder.CustomerNameMaxLength + 1) };
+
+        new CreateSalesOrderCommandValidator().TestValidate(command).ShouldHaveValidationErrorFor(r => r.CustomerName);
+    }
+
+    [Fact]
+    public void CreateSalesOrder_WithoutItems_ShouldFail()
+    {
+        var validator = new CreateSalesOrderCommandValidator();
+
+        validator.TestValidate(ValidSalesOrder() with { Items = null }).ShouldHaveValidationErrorFor(r => r.Items);
+        validator.TestValidate(ValidSalesOrder() with { Items = [] }).ShouldHaveValidationErrorFor(r => r.Items);
+    }
+
+    [Fact]
+    public void CreateSalesOrder_WithInvalidItem_ShouldFailWithItemIndex()
+    {
+        var command = ValidSalesOrder() with
+        {
+            Items = [Line(Guid.NewGuid(), 1), Line(Guid.Empty, 0), null!],
+        };
+
+        var result = new CreateSalesOrderCommandValidator().TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor("Items[1].ProductId");
+        result.ShouldHaveValidationErrorFor("Items[1].Quantity");
+        result.ShouldHaveValidationErrorFor("Items[2]");
+        result.ShouldNotHaveValidationErrorFor("Items[0].ProductId");
+    }
+
+    [Fact]
+    public void CreateSalesOrder_WithDuplicateProduct_ShouldFail()
+    {
+        var product = Guid.NewGuid();
+        var command = ValidSalesOrder() with { Items = [Line(product, 1), Line(product, 2)] };
+
+        new CreateSalesOrderCommandValidator().TestValidate(command)
+            .ShouldHaveValidationErrorFor(r => r.Items)
+            .WithErrorMessage("Each product can appear only once in 'Items'.");
+    }
+
+    [Fact]
+    public void CreateSalesOrder_WithTooManyItems_ShouldFail()
+    {
+        var command = ValidSalesOrder() with
+        {
+            Items = [.. Enumerable.Range(0, SalesOrder.MaxItems + 1).Select(_ => Line(Guid.NewGuid(), 1))],
+        };
+
+        new CreateSalesOrderCommandValidator().TestValidate(command).ShouldHaveValidationErrorFor(r => r.Items);
     }
 
     [Theory]
