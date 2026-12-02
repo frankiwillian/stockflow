@@ -88,5 +88,6 @@ app.MapHealthChecks(RequestLogLevel.HealthPath, new HealthCheckOptions { Respons
 app.MapProductEndpoints();
 app.MapStockEndpoints();
 app.MapSalesOrderEndpoints();
+app.MapReportEndpoints();
 
 await app.RunAsync();

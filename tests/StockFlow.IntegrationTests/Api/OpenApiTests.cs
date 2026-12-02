@@ -26,6 +26,7 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
         paths.ShouldContain("/api/sales-orders/{id}/ship");
         paths.ShouldContain("/api/sales-orders/{id}/cancel");
         paths.ShouldContain("/api/sales-orders/{id}/reserve");
+        paths.ShouldContain("/api/reports/abc");
     }
 
     // Validation runs in the Application pipeline, so each endpoint has to declare its 400 itself.
@@ -36,6 +37,7 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
     [InlineData("/api/products/{productId}/stock/movements", "post")]
     [InlineData("/api/products/{productId}/stock/movements", "get")]
     [InlineData("/api/sales-orders", "post")]
+    [InlineData("/api/reports/abc", "get")]
     public async Task ValidatedOperations_ShouldDocumentTheValidationProblem(string path, string method)
     {
         var responses = (await GetDocumentAsync())["paths"]![path]![method]!["responses"]!.AsObject();
@@ -94,6 +96,17 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
         paths["/api/sales-orders"]!["post"]!["description"]!.GetValue<string>().ShouldContain("all or nothing");
         paths["/api/sales-orders/{id}/ship"]!["post"]!["description"]!.GetValue<string>().ShouldContain("Sale");
         paths["/api/sales-orders/{id}/ship"]!["post"]!["responses"]!.AsObject().ContainsKey("422").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_ShouldDescribeTheAbcReport()
+    {
+        var document = await GetDocumentAsync();
+
+        var values = document["components"]!["schemas"]!["AbcClass"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>());
+        values.ShouldBe(["A", "B", "C"]);
+        document["paths"]!["/api/reports/abc"]!["get"]!["description"]!.GetValue<string>()
+            .ShouldContain("the product that crosses a line stays in the higher class");
     }
 
     [Fact]
