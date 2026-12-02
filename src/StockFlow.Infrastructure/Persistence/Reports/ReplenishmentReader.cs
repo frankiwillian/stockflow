@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using StockFlow.Application.Replenishment;
 using StockFlow.Domain.Replenishment;
@@ -7,16 +8,20 @@ namespace StockFlow.Infrastructure.Persistence.Reports;
 
 internal sealed class ReplenishmentReader(StockFlowDbContext context) : IReplenishmentReader
 {
+    private const string ProductFilter = "AND ProductId IN (SELECT CAST([value] AS uniqueidentifier) FROM OPENJSON(@ProductIds))";
+
     // One row per product and day with sales, or a single row without a day when nothing sold in the window.
     // OccurredAt keeps its offset, so it goes to UTC before losing the time.
     // Sales are stored as negative quantities. The sum is a bigint because a day of sales can go over an int.
-    private const string SalesSql =
-        """
+    // The ids go as JSON because a query takes at most 2,100 parameters. The filter is only there when it is used,
+    // so reading everything keeps its own plan.
+    private static string SalesSql(string filter) =>
+        $"""
         WITH FirstSales AS
         (
             SELECT ProductId, MIN(OccurredAt) AS FirstSaleAt
             FROM StockMovements
-            WHERE [Type] = @SaleType
+            WHERE [Type] = @SaleType {filter}
             GROUP BY ProductId
         ),
         SalesByDay AS
@@ -24,7 +29,7 @@ internal sealed class ReplenishmentReader(StockFlowDbContext context) : IRepleni
             SELECT ProductId, utc.[Day], -SUM(CAST(Quantity AS bigint)) AS Quantity
             FROM StockMovements
             CROSS APPLY (SELECT CAST(SWITCHOFFSET(OccurredAt, '+00:00') AS date) AS [Day]) AS utc
-            WHERE [Type] = @SaleType AND OccurredAt >= @Start AND OccurredAt < @End
+            WHERE [Type] = @SaleType AND OccurredAt >= @Start AND OccurredAt < @End {filter}
             GROUP BY ProductId, utc.[Day]
         )
         SELECT f.ProductId, f.FirstSaleAt, d.[Day], d.Quantity
@@ -33,8 +38,10 @@ internal sealed class ReplenishmentReader(StockFlowDbContext context) : IRepleni
         """;
 
     // EF Core here: the formulas take the Product, with its value objects.
-    public async Task<IReadOnlyList<ProductAvailability>> ListProductsAsync(CancellationToken cancellationToken) =>
-        await context.Products
+    public async Task<IReadOnlyList<ProductAvailability>> ListProductsAsync(
+        IReadOnlyCollection<Guid>? productIds,
+        CancellationToken cancellationToken) =>
+        await (productIds is null ? context.Products : context.Products.Where(product => productIds.Contains(product.Id)))
             .AsNoTracking()
             .Join(
                 context.StockItems,
@@ -46,6 +53,7 @@ internal sealed class ReplenishmentReader(StockFlowDbContext context) : IRepleni
     public async Task<IReadOnlyList<ProductSalesHistory>> ListSalesAsync(
         DateOnly firstDay,
         DateOnly lastDay,
+        IReadOnlyCollection<Guid>? productIds,
         CancellationToken cancellationToken)
     {
         var parameters = new
@@ -53,9 +61,11 @@ internal sealed class ReplenishmentReader(StockFlowDbContext context) : IRepleni
             SaleType = (byte)StockMovementType.Sale,
             Start = StartOfDay(firstDay),
             End = StartOfDay(lastDay.AddDays(1)),
+            ProductIds = productIds is null ? null : JsonSerializer.Serialize(productIds),
         };
 
-        var rows = await context.QueryWithDapperAsync<SalesRow>(SalesSql, parameters, cancellationToken);
+        var sql = SalesSql(filter: productIds is null ? string.Empty : ProductFilter);
+        var rows = await context.QueryWithDapperAsync<SalesRow>(sql, parameters, cancellationToken);
 
         return [.. rows.GroupBy(row => (row.ProductId, row.FirstSaleAt), (key, days) => ToHistory(key.ProductId, key.FirstSaleAt, days))];
     }

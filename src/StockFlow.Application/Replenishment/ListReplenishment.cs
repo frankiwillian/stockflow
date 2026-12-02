@@ -23,16 +23,12 @@ internal sealed class ListReplenishmentHandler(
         ListReplenishmentQuery request,
         CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-
-        var products = await reader.ListProductsAsync(cancellationToken);
-        var sales = await reader.ListSalesAsync(today.AddDays(-DailyDemand.WindowDays), today.AddDays(-1), cancellationToken);
-        var salesByProduct = sales.ToDictionary(history => history.ProductId);
+        var products = await reader.CalculateAsync(productIds: null, parameters, clock, cancellationToken);
 
         // Paged here and not in the database: the order depends on the status, which is calculated.
         var page = request.ToPageRequest();
         var items = products
-            .Select(stock => ToResponse(stock, salesByProduct.GetValueOrDefault(stock.Product.Id), today))
+            .Select(ToResponse)
             .OrderBy(item => item.Status)
             .ThenBy(item => item.Sku, StringComparer.Ordinal)
             .Skip(page.Skip)
@@ -41,23 +37,16 @@ internal sealed class ListReplenishmentHandler(
         return new PagedResult<ReplenishmentResponse>([.. items], page.Page, page.PageSize, products.Count);
     }
 
-    private ReplenishmentResponse ToResponse(ProductAvailability stock, ProductSalesHistory? history, DateOnly today)
+    private static ReplenishmentResponse ToResponse(ProductReplenishment item) => new()
     {
-        var product = stock.Product;
-        var demand = DailyDemand.Estimate(history?.Sales ?? [], history?.FirstSaleOn, today, product.ManualDailyDemand);
-        var levels = ReplenishmentCalculator.Calculate(product, demand, parameters);
-
-        return new ReplenishmentResponse
-        {
-            ProductId = product.Id,
-            Sku = product.Sku.Value,
-            Name = product.Name,
-            Available = stock.Available,
-            SafetyStock = levels.SafetyStock,
-            ReorderPoint = levels.ReorderPoint,
-            EconomicOrderQuantity = levels.EconomicOrderQuantity,
-            Status = levels.StatusFor(stock.Available),
-            DemandSource = demand.Source,
-        };
-    }
+        ProductId = item.Product.Id,
+        Sku = item.Product.Sku.Value,
+        Name = item.Product.Name,
+        Available = item.Available,
+        SafetyStock = item.Levels.SafetyStock,
+        ReorderPoint = item.Levels.ReorderPoint,
+        EconomicOrderQuantity = item.Levels.EconomicOrderQuantity,
+        Status = item.Levels.StatusFor(item.Available),
+        DemandSource = item.DemandSource,
+    };
 }

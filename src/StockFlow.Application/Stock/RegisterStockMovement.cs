@@ -56,6 +56,7 @@ internal sealed class RegisterStockMovementHandler(
         var item = await stock.GetRequiredByProductIdAsync(request.ProductId, cancellationToken);
         var user = currentUser.Name;
         var now = clock.GetUtcNow();
+        var availableBefore = item.Available;
 
         var movement = request.Type switch
         {
@@ -69,6 +70,12 @@ internal sealed class RegisterStockMovementHandler(
         if (movement.Quantity > 0)
         {
             outbox.Add(new StockBecameAvailable(Guid.CreateVersion7(), now, [request.ProductId]));
+        }
+
+        if (movement.Quantity < 0 || movement.Type is StockMovementType.Inbound)
+        {
+            outbox.Add(new StockLevelChanged(
+                Guid.CreateVersion7(), now, [new StockLevelChange(request.ProductId, availableBefore, item.Available)]));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

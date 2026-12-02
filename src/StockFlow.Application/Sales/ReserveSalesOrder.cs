@@ -1,4 +1,5 @@
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Events;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Stock;
 
@@ -14,6 +15,7 @@ internal sealed class ReserveSalesOrderHandler(
     ISalesOrderRepository orders,
     IStockRepository stock,
     IUnitOfWork unitOfWork,
+    IEventOutbox outbox,
     ICurrentUser currentUser,
     TimeProvider clock) : ICommandHandler<ReserveSalesOrderCommand, SalesOrderResponse>
 {
@@ -22,7 +24,11 @@ internal sealed class ReserveSalesOrderHandler(
         var order = await orders.GetRequiredAsync(request.Id, cancellationToken);
         var stockItems = await stock.ListForAsync(order, cancellationToken);
 
-        order.Reserve(stockItems, currentUser.Name, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        var levels = new StockLevels(stockItems);
+
+        order.Reserve(stockItems, currentUser.Name, now);
+        levels.PublishChanges(outbox, now);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return SalesOrderResponse.From(order);

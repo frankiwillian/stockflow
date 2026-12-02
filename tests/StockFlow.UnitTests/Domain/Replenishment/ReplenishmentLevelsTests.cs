@@ -18,4 +18,21 @@ public class ReplenishmentLevelsTests
 
         levels.StatusFor(available).ShouldBe(expected);
     }
+
+    [Theory]
+    [InlineData(111, 110, true)] // reached the reorder point
+    [InlineData(200, 0, true)] // went past it at once
+    [InlineData(112, 111, false)] // still above
+    [InlineData(110, 109, false)] // was already there: the suggestion came when it crossed
+    [InlineData(0, 50, true)] // goods arrived and were not enough
+    [InlineData(0, 110, true)]
+    [InlineData(0, 111, false)] // goods arrived and were enough
+    [InlineData(50, 50, false)]
+    public void IsTimeToBuy_ShouldBeTrueWhenCrossingOrWhenAnArrivalIsNotEnough(int before, int after, bool expected) =>
+        new ReplenishmentLevels(SafetyStock: 20, ReorderPoint: 110, EconomicOrderQuantity: 276)
+            .IsTimeToBuy(before, after).ShouldBe(expected);
+
+    [Fact]
+    public void IsTimeToBuy_WithoutDemand_ShouldBeFalse() =>
+        new ReplenishmentLevels(SafetyStock: 0, ReorderPoint: 0, EconomicOrderQuantity: 0).IsTimeToBuy(5, 0).ShouldBeFalse();
 }

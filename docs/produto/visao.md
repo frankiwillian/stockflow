@@ -38,7 +38,7 @@ PP = d̄ × L + ES
 ```
 Usa o ES já arredondado, para a conta fechar com os números da tela, e também é arredondado para cima.
 
-Quando o saldo disponível (saldo físico − reservas) fica **menor ou igual** ao PP, o sistema gera um alerta e uma sugestão de compra.
+Quando o saldo disponível (saldo físico − reservas) fica **menor ou igual** ao PP, é hora de comprar, e o sistema gera um alerta e uma [sugestão de compra](#sugestão-de-compra).
 
 #### Situação de reposição
 | Situação | Na API | Quando |
@@ -66,7 +66,17 @@ Produto com custo de R$ 20,00, lead time de 9 dias, nível de serviço de 95% e 
 | PP | 10 × 9 + 20 | **110** |
 | EOQ | √(2 × 3.650 × 50 / 5) = 270,19 → 271 → 23 embalagens | **276** |
 
-Ou seja: quando o saldo disponível chegar a 110, comprar 276.
+Ou seja: quando o saldo disponível chegar a 110, o sistema sugere comprar 276.
+
+### Sugestão de compra
+- **Quando nasce:** quando o saldo disponível **chega** ao PP, por reserva, saída manual ou ajuste negativo. Também nasce quando uma entrada não basta para passar do PP. Continuar caindo abaixo do PP não gera outra, porque a compra pode estar a caminho ou o comprador pode não querer comprar.
+- **Quantidade:** o EOQ daquele momento. A sugestão guarda também o saldo disponível e o PP que a causaram. Sem demanda, o EOQ é zero e não há sugestão.
+- **Uma aberta por produto.** Enquanto o comprador não decide, o mesmo produto não gera outra.
+- **Decisão:** aberta → aprovada ou rejeitada, com quem decidiu e quando. É final: repetir a mesma decisão não faz nada, e trocá-la não é permitido.
+- **Aprovar não mexe no estoque.** A mercadoria entra depois, por uma entrada normal. Pedido ao fornecedor está fora do MVP.
+- **O que não gera sugestão:** um produto que fica abaixo do PP porque o PP subiu (a demanda cresceu ou o cadastro mudou) ou porque nunca teve saldo. As vendas seguintes também não geram, porque o saldo já estava abaixo: só um novo cruzamento ou uma entrada insuficiente. Até lá, ele aparece como Atenção ou Ruptura na situação de reposição.
+- **Produto já reabastecido:** se a mercadoria chega antes de o Worker avaliar a queda, não há sugestão.
+- **Quando pode repetir com a compra a caminho:** numa entrega parcial que não passa do PP, ou quando um cancelamento leva o saldo acima do PP e uma venda nova o cruza outra vez. O comprador pode rejeitar.
 
 ### Curva ABC
 1. Valor de consumo de cada produto nos últimos 12 meses = quantidade vendida × custo unitário.

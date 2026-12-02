@@ -123,14 +123,14 @@ dotnet user-secrets set "ConnectionStrings:Redis" "127.0.0.1:6379,password=<senh
 Sem a `ConnectionStrings:SqlServer`, a Api não sobe e diz o que falta. Se você já tinha configurado com `localhost`, rode os comandos de novo com `127.0.0.1`.
 
 ### Parâmetros de reposição (opcional)
-O lote econômico usa dois valores que valem para todos os produtos. Nada precisa ser configurado: sem eles, a Api usa o padrão.
+O lote econômico usa dois valores que valem para todos os produtos. Nada precisa ser configurado: sem eles, vale o padrão.
 
 | Chave | Padrão | Significado |
 |---|---|---|
 | `Replenishment:OrderCost` | `50` | Custo de fazer um pedido de compra (R$) |
 | `Replenishment:AnnualHoldingRate` | `0.25` | Custo de manter o estoque por um ano, como fração do custo unitário (0.25 = 25%) |
 
-Para trocar, use o `appsettings.json` ou variáveis de ambiente (`Replenishment__OrderCost=80`), sempre com ponto decimal. Um valor inválido impede a Api de subir, com uma mensagem que diz qual chave conferir.
+Para trocar, use o `appsettings.json` ou variáveis de ambiente (`Replenishment__OrderCost=80`), sempre com ponto decimal. **Use os mesmos valores na Api e no Worker:** a Api calcula a situação de reposição, e o Worker, as sugestões de compra. Um valor inválido impede os dois de subir, com uma mensagem que diz qual chave conferir.
 
 ### Banco de dados
 Em Development, a Api aplica as migrations do EF Core sozinha ao subir (`dotnet run --project src/StockFlow.Api`). Para criar uma migration nova:
@@ -149,7 +149,7 @@ O Worker publica os eventos gravados pela Api e consome os que chegam pelo Rabbi
 dotnet run --project src/StockFlow.Worker
 ```
 
-É ele que reserva o estoque dos pedidos: na criação e quando chega mercadoria. **Sem o Worker, o pedido fica em `Created`.** A ordem de subida não importa, porque, com o RabbitMQ ou o banco fora, ou antes de a Api criar as tabelas, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ` ou a `ConnectionStrings:SqlServer`, ele não sobe e diz o que falta.
+É ele que reserva o estoque dos pedidos, na criação e quando chega mercadoria, e que cria as sugestões de compra. **Sem o Worker, o pedido fica em `Created` e não há sugestões.** A ordem de subida não importa, porque, com o RabbitMQ ou o banco fora, ou antes de a Api criar as tabelas, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ` ou a `ConnectionStrings:SqlServer`, ele não sobe e diz o que falta.
 
 Os eventos são salvos na tabela `OutboxMessages`, na mesma transação da mudança que os causou, e publicados em até 2 s. Se o RabbitMQ estiver fora, eles esperam na tabela ([ADR 0007](docs/adr/0007-outbox-transacional.md)).
 
@@ -179,6 +179,8 @@ Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada 
 | `POST /api/sales-orders/{id}/reserve` | Tenta reservar na hora, sem esperar o Worker |
 | `GET /api/reports/abc?page=&pageSize=` | Curva ABC dos últimos 12 meses: totais por classe e produtos do maior para o menor valor de consumo |
 | `GET /api/replenishment?page=&pageSize=` | Situação de reposição: saldo disponível, ES, PP, EOQ e status (`Stockout`, `Attention`, `Ok`), do mais urgente para o menos |
+| `GET /api/purchase-suggestions?status=&page=&pageSize=` | Sugestões de compra, da mais nova para a mais antiga. `status`: `Open`, `Approved` ou `Rejected` |
+| `POST /api/purchase-suggestions/{id}/approve` e `/reject` | Aprova ou rejeita a sugestão. A decisão é final e não mexe no estoque |
 
 Para ver a reserva funcionando no Swagger, com a Api **e o Worker** rodando:
 
@@ -187,14 +189,20 @@ Para ver a reserva funcionando no Swagger, com a Api **e o Worker** rodando:
 3. Registre uma entrada de 10 e consulte de novo: o pedido passou a `Reserved` sozinho, e o saldo é físico 10, reservado 3, disponível 7.
 4. Expeça o pedido e veja a saída `Sale` no histórico.
 
-Para ver quando e quanto comprar sem esperar 30 dias de vendas: cadastre um produto com `manualDailyDemand` 10, `leadTimeDays` 9, `unitCost` 20 e `packMultiple` 12, registre uma entrada de 90 e consulte `GET /api/replenishment`. O ponto de pedido é 90, então o status é `Attention`, e o lote de compra é 276.
+Para ver a sugestão de compra, sem esperar 30 dias de vendas e também com o Worker rodando:
+
+1. Cadastre um produto com `manualDailyDemand` 10, `leadTimeDays` 9, `unitCost` 20 e `packMultiple` 12. O ponto de pedido dele é 90.
+2. Registre uma entrada de 100. Em `GET /api/replenishment`, o status é `Ok`.
+3. Crie um pedido de 10 unidades. A reserva leva o saldo disponível a 90, e o status passa a `Attention`.
+4. Cerca de 5 s depois, consulte `GET /api/purchase-suggestions`: há uma sugestão `Open` de 276 unidades.
+5. Aprove a sugestão. Quando a mercadoria chegar, registre a entrada de 276.
 
 Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 
 | Status | Quando |
 |---|---|
 | 400 | Campos inválidos (`request.validation`, com os erros por campo em `errors`) ou requisição malformada (`request.invalid`) |
-| 404 | Produto ou pedido não encontrado |
+| 404 | Produto, pedido ou sugestão de compra não encontrado |
 | 409 | SKU duplicado, produto com movimentação ou pedido, ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` ou `sales_order.invalid_status` |
 

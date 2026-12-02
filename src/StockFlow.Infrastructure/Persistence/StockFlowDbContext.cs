@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StockFlow.Domain.Products;
+using StockFlow.Domain.Purchasing;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 using StockFlow.Infrastructure.Messaging;
@@ -16,6 +17,8 @@ public sealed class StockFlowDbContext(DbContextOptions<StockFlowDbContext> opti
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+
+    public DbSet<PurchaseSuggestion> PurchaseSuggestions => Set<PurchaseSuggestion>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 

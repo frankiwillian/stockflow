@@ -8,6 +8,7 @@ namespace StockFlow.Application.Sales;
 public sealed class ReserveCreatedOrder(
     ISalesOrderRepository orders,
     IStockRepository stock,
+    IEventOutbox outbox,
     ICurrentUser currentUser,
     TimeProvider clock) : IEventConsumer<SalesOrderCreated>
 {
@@ -21,6 +22,11 @@ public sealed class ReserveCreatedOrder(
             return;
         }
 
-        order.Reserve(await stock.ListForAsync(order, cancellationToken), currentUser.Name, clock.GetUtcNow());
+        var stockItems = await stock.ListForAsync(order, cancellationToken);
+        var now = clock.GetUtcNow();
+        var levels = new StockLevels(stockItems);
+
+        order.Reserve(stockItems, currentUser.Name, now);
+        levels.PublishChanges(outbox, now);
     }
 }

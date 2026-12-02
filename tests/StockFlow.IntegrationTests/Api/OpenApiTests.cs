@@ -28,6 +28,9 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
         paths.ShouldContain("/api/sales-orders/{id}/reserve");
         paths.ShouldContain("/api/reports/abc");
         paths.ShouldContain("/api/replenishment");
+        paths.ShouldContain("/api/purchase-suggestions");
+        paths.ShouldContain("/api/purchase-suggestions/{id}/approve");
+        paths.ShouldContain("/api/purchase-suggestions/{id}/reject");
     }
 
     // Validation runs in the Application pipeline, so each endpoint has to declare its 400 itself.
@@ -40,6 +43,7 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
     [InlineData("/api/sales-orders", "post")]
     [InlineData("/api/reports/abc", "get")]
     [InlineData("/api/replenishment", "get")]
+    [InlineData("/api/purchase-suggestions", "get")]
     public async Task ValidatedOperations_ShouldDocumentTheValidationProblem(string path, string method)
     {
         var responses = (await GetDocumentAsync())["paths"]![path]![method]!["responses"]!.AsObject();

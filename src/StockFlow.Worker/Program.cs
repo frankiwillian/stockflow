@@ -1,5 +1,6 @@
 using StockFlow.Application;
 using StockFlow.Application.Common;
+using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure;
 using StockFlow.Infrastructure.Messaging;
 using StockFlow.Worker;
@@ -11,6 +12,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddSingleton<ICurrentUser, SystemCurrentUser>();
 
 builder.Services.AddReservationConsumers();
+builder.Services.AddPurchasingConsumers();
 builder.Services.AddEventConsumers();
 builder.Services.AddOutboxPublisher();
 
@@ -19,9 +21,10 @@ builder.Services.Configure<HostOptions>(options => options.ServicesStopConcurren
 
 var host = builder.Build();
 
-// Fail fast on a missing setting. A broker or database that is only down is different: the Worker waits.
+// Fail fast on a missing or invalid setting. A broker or database that is only down is different: the Worker waits.
 var configuration = host.Services.GetRequiredService<IConfiguration>();
 configuration.ValidateRabbitMqConnectionString();
 StockFlow.Infrastructure.DependencyInjection.GetConnectionString(configuration);
+host.Services.GetRequiredService<ReplenishmentParameters>();
 
 await host.RunAsync();
