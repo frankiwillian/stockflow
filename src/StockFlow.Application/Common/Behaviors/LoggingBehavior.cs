@@ -1,13 +1,15 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using StockFlow.Application.Common.Messaging;
+using StockFlow.Domain.Common;
 
 namespace StockFlow.Application.Common.Behaviors;
 
 /// <summary>
 /// Logs the name of each request and how long it took. Never the request content, which may carry
-/// personal data. Failures are logged as warnings and rethrown: the Api decides the HTTP answer and
-/// logs unexpected errors.
+/// personal data. Expected rejections (validation, not found, conflict, business rule, cancellation)
+/// are logged as information, anything else as a warning; both are rethrown, because the Api decides
+/// the HTTP answer and logs unexpected errors.
 /// </summary>
 internal sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior<TRequest, TResponse>> logger)
     : IPipelineBehavior<TRequest, TResponse>
@@ -28,16 +30,35 @@ internal sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavi
         {
             var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             var exceptionType = exception.GetType().Name;
-            RequestLog.Failed(logger, requestName, elapsed, exceptionType);
+            if (IsExpected(exception))
+            {
+                RequestLog.Rejected(logger, requestName, elapsed, exceptionType);
+            }
+            else
+            {
+                RequestLog.Failed(logger, requestName, elapsed, exceptionType);
+            }
+
             throw;
         }
     }
+
+    // Answers the Api turns into 4xx, and clients that gave up: part of normal traffic, not worth a warning.
+    private static bool IsExpected(Exception exception) => exception
+        is RequestValidationException
+        or NotFoundException
+        or ConflictException
+        or DomainException
+        or OperationCanceledException;
 }
 
 internal static partial class RequestLog
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "Handled {RequestName} in {ElapsedMilliseconds:0.0} ms")]
     public static partial void Handled(ILogger logger, string requestName, double elapsedMilliseconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{RequestName} rejected after {ElapsedMilliseconds:0.0} ms with {ExceptionType}")]
+    public static partial void Rejected(ILogger logger, string requestName, double elapsedMilliseconds, string exceptionType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{RequestName} failed after {ElapsedMilliseconds:0.0} ms with {ExceptionType}")]
     public static partial void Failed(ILogger logger, string requestName, double elapsedMilliseconds, string exceptionType);

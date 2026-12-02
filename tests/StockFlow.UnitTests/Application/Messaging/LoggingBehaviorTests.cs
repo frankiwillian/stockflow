@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using StockFlow.Application.Common;
 using StockFlow.Application.Common.Behaviors;
 using StockFlow.Application.Common.Messaging;
 
@@ -36,6 +37,20 @@ public class LoggingBehaviorTests
         entry.Level.ShouldBe(LogLevel.Warning);
         entry.Message.ShouldContain(nameof(Sample));
         entry.Message.ShouldContain(nameof(InvalidOperationException));
+    }
+
+    [Fact]
+    public async Task Handle_WhenRequestIsRejected_ShouldLogInformationAndRethrow()
+    {
+        var logger = new ListLogger<LoggingBehavior<Sample, string>>();
+        var behavior = new LoggingBehavior<Sample, string>(logger);
+
+        await Should.ThrowAsync<NotFoundException>(() =>
+            behavior.HandleAsync(new Sample("abc"), () => throw new NotFoundException("product.not_found", "Not found."), Ct));
+
+        var entry = logger.Entries.ShouldHaveSingleItem();
+        entry.Level.ShouldBe(LogLevel.Information);
+        entry.Message.ShouldContain(nameof(NotFoundException));
     }
 
     [Fact]
