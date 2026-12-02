@@ -90,7 +90,7 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 
 ### S2-01 · CQRS na camada Application
 `type:chore` `area:api` `sp:3`
-- [ ] ADR escolhendo entre MediatR (licença Community) e mediator próprio
+- [ ] ADR escolhendo entre mediator próprio e alternativa MIT (MediatR descartado pelo ADR 0003)
 - [ ] Commands e queries separados, com pipeline de validação e de logging
 - [ ] Endpoints do Sprint 1 migrados para o padrão
 
