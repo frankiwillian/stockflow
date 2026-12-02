@@ -37,7 +37,7 @@ O StockFlow foi desenvolvido por **Franklin Ribeiro** usando o **Claude Code** c
 | Sprint | Onde a IA mais ajudou | Onde eu precisei corrigir ou decidir | O que mudei no processo |
 |---|---|---|---|
 | 0 | Estrutura da solução, testes de arquitetura, Docker Compose, CI com cobertura e revisões que acharam falhas (senha nos argumentos do healthcheck) | Regras "100% gratuito" e "feito para o avaliador"; descarte de MediatR, MassTransit e FluentAssertions ([ADR 0003](adr/0003-dependencias-licencas-projeto-gratuito.md)) | A checagem das duas regras entrou nas skills de planning e review |
-| 1 | | | |
+| 1 | Domínio com testes, persistência, API e observabilidade, e revisões que acharam falhas (health checks sem respeitar o tempo limite) | Formato do SKU, exclusão só sem movimentação, 422 para regra de negócio, Swagger UI e health checks próprios | PR que depende de outro sempre usa a `main` como base, depois que o [#19](https://github.com/frankiwillian/stockflow/pull/19) foi mergeado na branch errada |
 | 2 | | | |
 | 3 | | | |
 | 4 | | | |
