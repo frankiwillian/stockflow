@@ -100,6 +100,7 @@ stateDiagram-v2
 - Dia sem venda conta como demanda zero.
 - `σd` é o desvio padrão amostral (n − 1), porque o período é uma amostra usada para prever a demanda futura.
 - Produto com menos de 30 dias de histórico usa a demanda informada manualmente no cadastro. Ela não tem desvio, então ES = 0 e PP = d̄ × L.
+- Produto com 30 dias ou mais de histórico que não vendeu nada na janela tem demanda zero, mesmo com demanda manual no cadastro: o histórico vale mais. Isso inclui o produto que não vendeu porque estava em ruptura.
 - Com menos de 30 dias de histórico e sem demanda manual, não há dados para calcular: ES, PP e EOQ ficam em zero e a origem da demanda é `None`.
 
 ## Glossário
