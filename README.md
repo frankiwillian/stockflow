@@ -73,7 +73,7 @@ flowchart LR
 |---|---|---|
 | 0 | Fundação: solução .NET 10, Docker Compose, CI, README e ADRs | ✅ Concluído (10/10 pontos) |
 | 1 | Catálogo de produtos e movimentação de estoque | ✅ Concluído (20/20 pontos) |
-| 2 | Pedidos de venda, CQRS, cálculos de reposição e curva ABC | 🚧 Em andamento |
+| 2 | Pedidos de venda, CQRS, cálculos de reposição e curva ABC | ✅ Concluído (18/18 pontos) |
 | 3+ | Mensageria, segurança e multiempresa, painel Angular e deploy | ⏳ No [backlog](docs/scrum/backlog.md) |
 
 ## Como rodar
