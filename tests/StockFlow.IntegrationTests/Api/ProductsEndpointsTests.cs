@@ -68,6 +68,8 @@ public class ProductsEndpointsTests(SqlServerFixture database) : ApiTestBase(dat
         var response = await Client.GetAsync($"/api/products?search={new string('a', 201)}", Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Json, Ct))!;
+        problem.Errors.Keys.ShouldBe(["Search"]);
     }
 
     [Fact]

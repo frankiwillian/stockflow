@@ -23,6 +23,20 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
         paths.ShouldContain("/api/products/{productId}/stock/movements");
     }
 
+    // Validation runs in the Application pipeline, so each endpoint has to declare its 400 itself.
+    [Theory]
+    [InlineData("/api/products", "post")]
+    [InlineData("/api/products", "get")]
+    [InlineData("/api/products/{id}", "put")]
+    [InlineData("/api/products/{productId}/stock/movements", "post")]
+    [InlineData("/api/products/{productId}/stock/movements", "get")]
+    public async Task ValidatedOperations_ShouldDocumentTheValidationProblem(string path, string method)
+    {
+        var responses = (await GetDocumentAsync())["paths"]![path]![method]!["responses"]!.AsObject();
+
+        responses.ContainsKey("400").ShouldBeTrue($"{method.ToUpperInvariant()} {path} does not document 400.");
+    }
+
     [Fact]
     public async Task OpenApiDocument_ShouldHaveExamplesAndDescriptions()
     {
