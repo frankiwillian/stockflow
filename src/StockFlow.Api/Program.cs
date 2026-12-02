@@ -1,6 +1,11 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Serilog;
+using Serilog.Formatting.Compact;
 using StockFlow.Api.Endpoints;
 using StockFlow.Api.Errors;
+using StockFlow.Api.Observability;
 using StockFlow.Api.Users;
 using StockFlow.Application;
 using StockFlow.Application.Common;
@@ -8,8 +13,38 @@ using StockFlow.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Levels come from configuration; the format depends on the environment:
+// readable text locally, compact JSON (one event per line) everywhere else.
+builder.Services.AddSerilog((services, logger) =>
+{
+    logger
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext();
+
+    if (builder.Environment.IsDevelopment())
+    {
+        logger.WriteTo.Console(
+            outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {{CorrelationId={CorrelationId}}}{NewLine}{Exception}",
+            formatProvider: CultureInfo.InvariantCulture);
+    }
+    else
+    {
+        logger.WriteTo.Console(new RenderedCompactJsonFormatter());
+    }
+},
+// Keep the static Log.Logger untouched: each host (and each test host) uses its own logger from DI.
+preserveStaticLogger: true);
+
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context =>
+    {
+        if (context.HttpContext.GetCorrelationId() is { } correlationId)
+        {
+            context.ProblemDetails.Extensions["correlationId"] = correlationId;
+        }
+    });
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -23,6 +58,8 @@ var app = builder.Build();
 // Fail fast with a clear message instead of on the first request.
 StockFlow.Infrastructure.DependencyInjection.GetConnectionString(app.Configuration);
 
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -40,6 +77,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
 app.MapProductEndpoints();
 app.MapStockEndpoints();
 
