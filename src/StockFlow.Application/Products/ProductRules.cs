@@ -14,7 +14,4 @@ internal static class ProductRules
 
     public static ServiceLevel ToServiceLevel(decimal? percentage) =>
         percentage is { } value ? ServiceLevel.FromPercentage(value) : ServiceLevel.Default;
-
-    public static async Task<Product> GetRequiredAsync(this IProductRepository products, Guid id, CancellationToken cancellationToken) =>
-        await products.GetByIdAsync(id, cancellationToken) ?? throw ProductErrors.NotFound(id);
 }

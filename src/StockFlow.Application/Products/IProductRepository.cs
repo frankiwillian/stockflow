@@ -9,10 +9,16 @@ public interface IProductRepository
 
     Task<bool> SkuExistsAsync(Sku sku, CancellationToken cancellationToken);
 
-    /// <summary>Products ordered by SKU, optionally filtered by a text contained in the SKU or the name.</summary>
+    /// <summary>Products ordered by SKU, optionally filtered by part of the name or the exact SKU.</summary>
     Task<PagedResult<Product>> ListAsync(string? search, PageRequest page, CancellationToken cancellationToken);
 
     void Add(Product product);
 
     void Remove(Product product);
+}
+
+internal static class ProductRepositoryExtensions
+{
+    public static async Task<Product> GetRequiredAsync(this IProductRepository products, Guid id, CancellationToken cancellationToken) =>
+        await products.GetByIdAsync(id, cancellationToken) ?? throw ProductErrors.NotFound(id);
 }

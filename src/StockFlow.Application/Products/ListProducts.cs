@@ -4,7 +4,7 @@ using StockFlow.Application.Common.Messaging;
 
 namespace StockFlow.Application.Products;
 
-/// <summary>Products ordered by SKU, optionally filtered by a text contained in the SKU or the name.</summary>
+/// <summary>Products ordered by SKU, optionally filtered by part of the name or the exact SKU.</summary>
 public sealed record ListProductsQuery(string? Search, int Page, int PageSize)
     : IQuery<PagedResult<ProductResponse>>, IPagedRequest
 {

@@ -153,7 +153,7 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 
 | Status | Quando |
 |---|---|
-| 400 | Requisição malformada ou inválida |
+| 400 | Campos inválidos (`request.validation`, com os erros por campo em `errors`) ou requisição malformada (`request.invalid`) |
 | 404 | Produto não encontrado |
 | 409 | SKU duplicado, produto com movimentação ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` |
@@ -173,7 +173,7 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 }
 ```
 
-- **Logs estruturados (Serilog):** texto legível no console em Development e JSON compacto nos outros ambientes. Cada requisição gera uma linha com método, rota, status e tempo.
+- **Logs estruturados (Serilog):** texto legível no console em Development e JSON compacto nos outros ambientes. Cada requisição gera uma linha com método, rota, status e tempo, e outra com o caso de uso executado (`Handled CreateProductCommand in 12.3 ms`). Essa segunda linha traz só o nome do caso de uso, nunca os dados enviados.
 - **Correlation id:** envie `X-Correlation-Id` (até 64 caracteres: letras, dígitos, `-`, `_` e `.`) ou deixe a Api gerar um. O id volta no header da resposta, aparece em todos os logs da requisição e vem no campo `correlationId` dos erros. Assim dá para achar no log o que aconteceu com uma resposta específica. O `traceId` que também aparece nos erros é outra coisa: é o id técnico do rastreamento do ASP.NET Core, enquanto o `correlationId` é o que o cliente envia e acompanha.
 
 ### Build e testes
