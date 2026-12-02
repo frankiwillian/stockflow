@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
-    <UserSecretsId>dotnet-StockFlow.Worker-3f9e1222-8b04-4c64-97e5-f1ac25d7d80f</UserSecretsId>
+    <!-- Same id as the Api, so the connection strings are set only once. -->
+    <UserSecretsId>stockflow-api</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
