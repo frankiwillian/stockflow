@@ -21,6 +21,11 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
         paths.ShouldContain("/api/products/{id}");
         paths.ShouldContain("/api/products/{productId}/stock");
         paths.ShouldContain("/api/products/{productId}/stock/movements");
+        paths.ShouldContain("/api/sales-orders");
+        paths.ShouldContain("/api/sales-orders/{id}");
+        paths.ShouldContain("/api/sales-orders/{id}/ship");
+        paths.ShouldContain("/api/sales-orders/{id}/cancel");
+        paths.ShouldContain("/api/sales-orders/{id}/reserve");
     }
 
     // Validation runs in the Application pipeline, so each endpoint has to declare its 400 itself.
@@ -30,6 +35,7 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
     [InlineData("/api/products/{id}", "put")]
     [InlineData("/api/products/{productId}/stock/movements", "post")]
     [InlineData("/api/products/{productId}/stock/movements", "get")]
+    [InlineData("/api/sales-orders", "post")]
     public async Task ValidatedOperations_ShouldDocumentTheValidationProblem(string path, string method)
     {
         var responses = (await GetDocumentAsync())["paths"]![path]![method]!["responses"]!.AsObject();
@@ -67,7 +73,27 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
 
         var values = schemas["StockMovementType"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>());
 
-        values.ShouldBe(["Inbound", "Outbound", "Adjustment"]);
+        values.ShouldBe(["Inbound", "Outbound", "Adjustment", "Sale"]);
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_ShouldDescribeSalesOrderStatusAsString()
+    {
+        var schemas = (await GetDocumentAsync())["components"]!["schemas"]!;
+
+        var values = schemas["SalesOrderStatus"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>());
+
+        values.ShouldBe(["Created", "AwaitingStock", "Reserved", "Shipped", "Cancelled"]);
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_ShouldDescribeSalesOrderOperations()
+    {
+        var paths = (await GetDocumentAsync())["paths"]!;
+
+        paths["/api/sales-orders"]!["post"]!["description"]!.GetValue<string>().ShouldContain("all or nothing");
+        paths["/api/sales-orders/{id}/ship"]!["post"]!["description"]!.GetValue<string>().ShouldContain("Sale");
+        paths["/api/sales-orders/{id}/ship"]!["post"]!["responses"]!.AsObject().ContainsKey("422").ShouldBeTrue();
     }
 
     [Fact]
