@@ -134,9 +134,10 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 - [ ] Teste provando que não se perde evento se o RabbitMQ estiver fora no momento do commit
 
 ### S3-03 · Fluxo PedidoCriado → reserva de estoque
-`type:feature` `area:messaging` `sp:3`
+`type:feature` `area:messaging` `sp:5`
 - [ ] Evento `SalesOrderCreated` publicado. O consumidor de estoque reserva os itens
 - [ ] Consumidor idempotente (tabela de mensagens processadas)
+- [ ] Quando entra estoque, os pedidos em AguardandoEstoque com aquele produto tentam reservar de novo, sem ação manual
 - [ ] Teste de integração com Testcontainers (RabbitMQ + SQL Server)
 
 ### S3-04 · Alerta de estoque mínimo e sugestão de compra
