@@ -8,6 +8,9 @@ public interface IStockRepository
 {
     Task<StockItem?> GetByProductIdAsync(Guid productId, CancellationToken cancellationToken);
 
+    /// <summary>Stock items of the given products, tracked for changes. Unknown products are left out.</summary>
+    Task<IReadOnlyList<StockItem>> ListByProductIdsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
+
     Task<bool> HasMovementsAsync(Guid productId, CancellationToken cancellationToken);
 
     /// <summary>Movements of one stock item, newest first.</summary>

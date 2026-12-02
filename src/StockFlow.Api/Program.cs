@@ -85,5 +85,6 @@ app.UseWhen(context => !context.Request.Path.StartsWithSegments(RequestLogLevel.
 app.MapHealthChecks(RequestLogLevel.HealthPath, new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
 app.MapProductEndpoints();
 app.MapStockEndpoints();
+app.MapSalesOrderEndpoints();
 
 await app.RunAsync();

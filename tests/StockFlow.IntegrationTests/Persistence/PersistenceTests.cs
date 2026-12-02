@@ -1,7 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using StockFlow.Domain.Products;
+using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
+using StockFlow.Infrastructure.Persistence;
 
 namespace StockFlow.IntegrationTests.Persistence;
 
@@ -161,6 +163,159 @@ public class PersistenceTests(SqlServerFixture database)
 
         await using var readContext = database.CreateContext();
         (await readContext.StockItems.SingleAsync(i => i.Id == item.Id, Ct)).OnHand.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(4)]
+    public async Task StockItem_ReservedOutsideOnHand_ShouldBeRejectedByDatabase(int reserved)
+    {
+        var item = await SaveStockItemAsync(onHand: 3);
+
+        await using var context = database.CreateContext();
+
+        var exception = await Should.ThrowAsync<SqlException>(() =>
+            context.StockItems.Where(i => i.Id == item.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Reserved, reserved), Ct));
+
+        exception.Message.ShouldContain("CK_StockItems_Reserved_WithinOnHand");
+    }
+
+    [Fact]
+    public async Task SalesOrder_RoundTrip_ShouldPersistItemsStatusAndReservation()
+    {
+        var itemA = await SaveStockItemAsync(onHand: 10);
+        var itemB = await SaveStockItemAsync(onHand: 4);
+        SalesOrder order;
+
+        await using (var context = database.CreateContext())
+        {
+            var stock = await context.StockItems.Where(i => i.Id == itemA.Id || i.Id == itemB.Id).ToListAsync(Ct);
+            order = SalesOrder.Create(
+                await NextOrderNumberAsync(context),
+                "Loja Centro",
+                [(itemA.ProductId, 3), (itemB.ProductId, 4)],
+                User,
+                Now);
+            order.Reserve(stock, User, Now);
+            context.SalesOrders.Add(order);
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await using var readContext = database.CreateContext();
+        var loaded = await readContext.SalesOrders.SingleAsync(o => o.Id == order.Id, Ct);
+        var reserved = await readContext.StockItems
+            .Where(i => i.Id == itemA.Id || i.Id == itemB.Id)
+            .ToDictionaryAsync(i => i.ProductId, i => i.Reserved, Ct);
+
+        loaded.Number.ShouldBe(order.Number);
+        loaded.CustomerName.ShouldBe("Loja Centro");
+        loaded.Status.ShouldBe(SalesOrderStatus.Reserved);
+        loaded.CreatedAt.ShouldBe(Now);
+        loaded.CreatedBy.ShouldBe(User);
+        loaded.Items.Select(i => (i.ProductId, i.Quantity)).OrderBy(i => i.Quantity)
+            .ShouldBe([(itemA.ProductId, 3), (itemB.ProductId, 4)]);
+        reserved[itemA.ProductId].ShouldBe(3);
+        reserved[itemB.ProductId].ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task SalesOrder_NumberSequence_ShouldGiveIncreasingNumbers()
+    {
+        await using var context = database.CreateContext();
+
+        var first = await NextOrderNumberAsync(context);
+        var second = await NextOrderNumberAsync(context);
+
+        first.ShouldBeGreaterThan(0);
+        second.ShouldBeGreaterThan(first);
+    }
+
+    [Fact]
+    public async Task SalesOrder_WithDuplicateNumber_ShouldBeRejected()
+    {
+        var item = await SaveStockItemAsync(onHand: 0);
+        await using var context = database.CreateContext();
+        var number = await NextOrderNumberAsync(context);
+        context.SalesOrders.Add(SalesOrder.Create(number, "Loja A", [(item.ProductId, 1)], User, Now));
+        await context.SaveChangesAsync(Ct);
+
+        context.SalesOrders.Add(SalesOrder.Create(number, "Loja B", [(item.ProductId, 1)], User, Now));
+
+        ShouldBeUniqueIndexViolation(await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task SalesOrder_ConcurrentUpdate_ShouldThrowConcurrencyException()
+    {
+        var item = await SaveStockItemAsync(onHand: 0);
+        var orderId = await SaveAwaitingOrderAsync(item);
+
+        await using var first = database.CreateContext();
+        await using var second = database.CreateContext();
+        var firstCopy = await first.SalesOrders.SingleAsync(o => o.Id == orderId, Ct);
+        var secondCopy = await second.SalesOrders.SingleAsync(o => o.Id == orderId, Ct);
+
+        firstCopy.Cancel([], User, Now);
+        await first.SaveChangesAsync(Ct);
+
+        // The second copy still sees AwaitingStock, so the domain allows it; the rowversion must not.
+        secondCopy.Cancel([], "outro", Now.AddMinutes(1));
+        await Should.ThrowAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task SalesOrderItem_WithUnknownProduct_ShouldBeRejected()
+    {
+        await using var context = database.CreateContext();
+        var number = await NextOrderNumberAsync(context);
+        context.SalesOrders.Add(SalesOrder.Create(number, "Loja Centro", [(Guid.NewGuid(), 1)], User, Now));
+
+        var exception = await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(Ct));
+
+        exception.InnerException.ShouldBeOfType<SqlException>().Message.ShouldContain("FK_SalesOrderItems_Products_ProductId");
+    }
+
+    [Fact]
+    public async Task SaleMovement_ShouldPersistItsType()
+    {
+        var item = await SaveStockItemAsync(onHand: 0);
+        var orderId = await SaveAwaitingOrderAsync(item);
+
+        await using (var context = database.CreateContext())
+        {
+            var stock = await context.StockItems.SingleAsync(i => i.Id == item.Id, Ct);
+            var order = await context.SalesOrders.SingleAsync(o => o.Id == orderId, Ct);
+            context.StockMovements.Add(stock.Receive(5, User, Now));
+            order.Reserve([stock], User, Now);
+            context.StockMovements.AddRange(order.Ship([stock], User, Now.AddMinutes(1)));
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await using var readContext = database.CreateContext();
+        var sale = await readContext.StockMovements.SingleAsync(m => m.StockItemId == item.Id && m.Type == StockMovementType.Sale, Ct);
+        var balance = await readContext.StockItems.SingleAsync(i => i.Id == item.Id, Ct);
+
+        sale.Quantity.ShouldBe(-1);
+        sale.SourceDocument.ShouldStartWith("SO-");
+        balance.OnHand.ShouldBe(4);
+        balance.Reserved.ShouldBe(0);
+    }
+
+    /// <summary>Same query as the repository; also proves the migration created the sequence.</summary>
+    private static async Task<int> NextOrderNumberAsync(StockFlowDbContext context) =>
+        (await context.Database.SqlQueryRaw<int>("SELECT NEXT VALUE FOR [SalesOrderNumbers] AS [Value]").ToListAsync(Ct)).Single();
+
+    /// <summary>Saves an order of one unit of the item's product. With no stock, it waits for stock.</summary>
+    private async Task<Guid> SaveAwaitingOrderAsync(StockItem item)
+    {
+        await using var context = database.CreateContext();
+        var stock = await context.StockItems.SingleAsync(i => i.Id == item.Id, Ct);
+        var order = SalesOrder.Create(await NextOrderNumberAsync(context), "Loja Centro", [(item.ProductId, 1)], User, Now);
+        order.Reserve([stock], User, Now);
+        order.Status.ShouldBe(SalesOrderStatus.AwaitingStock);
+        context.SalesOrders.Add(order);
+        await context.SaveChangesAsync(Ct);
+        return order.Id;
     }
 
     [Fact]

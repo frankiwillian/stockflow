@@ -4,7 +4,10 @@ namespace StockFlow.Application.Stock;
 
 public sealed record RegisterMovementRequest
 {
-    /// <summary>Inbound (adds stock), Outbound (removes stock) or Adjustment (inventory correction by difference).</summary>
+    /// <summary>
+    /// Inbound (adds stock), Outbound (removes available stock) or Adjustment (inventory correction by difference).
+    /// Sale is not accepted here: sales leave stock by shipping a sales order.
+    /// </summary>
     /// <example>Inbound</example>
     public StockMovementType? Type { get; init; }
 

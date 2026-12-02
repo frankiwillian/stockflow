@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
+using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Products;
+using StockFlow.Domain.Sales;
 using StockFlow.IntegrationTests.Persistence;
 
 namespace StockFlow.IntegrationTests.Api;
@@ -35,6 +37,84 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
             second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
 
         exception.Code.ShouldBe("stock.concurrency_conflict");
+    }
+
+    [Fact]
+    public async Task OrdersRacingForTheLastUnits_ShouldReserveOnlyOnce()
+    {
+        // Both requests see 5 available, so the domain lets each reserve; only one can win.
+        var product = await CreateProductAsync();
+        await ReceiveAsync(product.Id, 5);
+        await using var first = Services.CreateAsyncScope();
+        await using var second = Services.CreateAsyncScope();
+        var firstOrder = await NewReservedOrderAsync(first, product.Id, 4);
+        var secondOrder = await NewReservedOrderAsync(second, product.Id, 3);
+        firstOrder.Status.ShouldBe(SalesOrderStatus.Reserved);
+        secondOrder.Status.ShouldBe(SalesOrderStatus.Reserved);
+
+        await first.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+        var exception = await Should.ThrowAsync<ConflictException>(() =>
+            second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
+
+        exception.Code.ShouldBe("stock.concurrency_conflict");
+        await using var read = Services.CreateAsyncScope();
+        var item = (await read.ServiceProvider.GetRequiredService<IStockRepository>().GetByProductIdAsync(product.Id, Ct))!;
+        item.Reserved.ShouldBe(4);
+        (await read.ServiceProvider.GetRequiredService<ISalesOrderRepository>().GetByIdAsync(secondOrder.Id, Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ReserveRacingWithCancel_ShouldBecomeSalesOrderConflictAndReserveNothing()
+    {
+        var product = await CreateProductAsync();
+        Guid orderId;
+        await using (var setup = Services.CreateAsyncScope())
+        {
+            var order = await NewReservedOrderAsync(setup, product.Id, 3);
+            order.Status.ShouldBe(SalesOrderStatus.AwaitingStock);
+            await setup.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+            orderId = order.Id;
+        }
+
+        await ReceiveAsync(product.Id, 5);
+        await using var reserving = Services.CreateAsyncScope();
+        await using var cancelling = Services.CreateAsyncScope();
+        var reservingOrder = (await reserving.ServiceProvider.GetRequiredService<ISalesOrderRepository>().GetByIdAsync(orderId, Ct))!;
+        var reservingStock = (await reserving.ServiceProvider.GetRequiredService<IStockRepository>().GetByProductIdAsync(product.Id, Ct))!;
+        var cancellingOrder = (await cancelling.ServiceProvider.GetRequiredService<ISalesOrderRepository>().GetByIdAsync(orderId, Ct))!;
+
+        // The cancel only touches the order, so the stock rowversion cannot catch this race: the order's must.
+        cancellingOrder.Cancel([], User, Now);
+        await cancelling.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+
+        reservingOrder.Reserve([reservingStock], User, Now);
+        var exception = await Should.ThrowAsync<ConflictException>(() =>
+            reserving.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
+
+        exception.Code.ShouldBe("sales_order.concurrency_conflict");
+        await using var read = Services.CreateAsyncScope();
+        (await read.ServiceProvider.GetRequiredService<IStockRepository>().GetByProductIdAsync(product.Id, Ct))!.Reserved.ShouldBe(0);
+    }
+
+    /// <summary>Creates an order in the scope (not saved) and tries to reserve it, as the create handler does.</summary>
+    private static async Task<SalesOrder> NewReservedOrderAsync(AsyncServiceScope scope, Guid productId, int quantity)
+    {
+        var orders = scope.ServiceProvider.GetRequiredService<ISalesOrderRepository>();
+        var stock = scope.ServiceProvider.GetRequiredService<IStockRepository>();
+        var item = (await stock.GetByProductIdAsync(productId, Ct))!;
+        var order = SalesOrder.Create(await orders.NextNumberAsync(Ct), "Loja Centro", [(productId, quantity)], User, Now);
+        order.Reserve([item], User, Now);
+        orders.Add(order);
+        return order;
+    }
+
+    private async Task ReceiveAsync(Guid productId, int quantity)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var stock = scope.ServiceProvider.GetRequiredService<IStockRepository>();
+        var item = (await stock.GetByProductIdAsync(productId, Ct))!;
+        stock.AddMovement(item.Receive(quantity, User, Now));
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
     }
 
     [Fact]

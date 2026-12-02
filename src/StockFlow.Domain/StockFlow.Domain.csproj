@@ -1,3 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <!-- Reservations are changed only through a sales order; the unit tests also exercise them directly. -->
+    <InternalsVisibleTo Include="StockFlow.UnitTests" />
+  </ItemGroup>
+
 </Project>

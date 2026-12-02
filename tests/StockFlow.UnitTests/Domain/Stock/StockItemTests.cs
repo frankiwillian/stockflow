@@ -41,14 +41,193 @@ public class StockItemTests
         exception.Code.ShouldBe("stock.invalid_product");
     }
 
-    // Reserved is always 0 until reservations exist; S2-02 extends this test with real reservations.
     [Fact]
     public void Available_ShouldBeOnHandMinusReserved()
     {
         var item = CreateWithBalance(10);
 
+        item.Reserve(4);
+
         item.Available.ShouldBe(item.OnHand - item.Reserved);
-        item.Available.ShouldBe(10);
+        item.Available.ShouldBe(6);
+    }
+
+    [Fact]
+    public void Reserve_ShouldIncreaseReservedAndKeepOnHand()
+    {
+        var item = CreateWithBalance(10);
+
+        item.Reserve(3);
+        item.Reserve(2);
+
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(5);
+        item.Available.ShouldBe(5);
+    }
+
+    [Fact]
+    public void Reserve_WholeAvailable_ShouldLeaveZeroAvailable()
+    {
+        var item = CreateWithBalance(10);
+
+        item.Reserve(10);
+
+        item.Reserved.ShouldBe(10);
+        item.Available.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Reserve_MoreThanAvailable_ShouldThrowAndKeepBalances()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(6);
+
+        var exception = Should.Throw<DomainException>(() => item.Reserve(5));
+
+        exception.Code.ShouldBe("stock.insufficient_stock");
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(6);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Reserve_WithNonPositiveQuantity_ShouldThrow(int quantity)
+    {
+        var item = CreateWithBalance(10);
+
+        var exception = Should.Throw<DomainException>(() => item.Reserve(quantity));
+
+        exception.Code.ShouldBe("stock.invalid_quantity");
+        item.Reserved.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Release_ShouldDecreaseReserved()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(6);
+
+        item.Release(4);
+
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(2);
+        item.Available.ShouldBe(8);
+    }
+
+    [Fact]
+    public void Release_MoreThanReserved_ShouldThrowAndKeepBalances()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(3);
+
+        var exception = Should.Throw<DomainException>(() => item.Release(4));
+
+        exception.Code.ShouldBe("stock.insufficient_reserved");
+        item.Reserved.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Release_WithNonPositiveQuantity_ShouldThrow(int quantity)
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(3);
+
+        var exception = Should.Throw<DomainException>(() => item.Release(quantity));
+
+        exception.Code.ShouldBe("stock.invalid_quantity");
+        item.Reserved.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ShipReserved_ShouldDecreaseOnHandAndReservedAndReturnSaleMovement()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(4);
+
+        var movement = item.ShipReserved(4, User, Now, "SO-000001");
+
+        item.OnHand.ShouldBe(6);
+        item.Reserved.ShouldBe(0);
+        item.Available.ShouldBe(6);
+        movement.Type.ShouldBe(StockMovementType.Sale);
+        movement.Quantity.ShouldBe(-4);
+        movement.BalanceAfter.ShouldBe(6);
+        movement.SourceDocument.ShouldBe("SO-000001");
+        movement.User.ShouldBe(User);
+        movement.OccurredAt.ShouldBe(Now);
+    }
+
+    [Fact]
+    public void ShipReserved_ShouldKeepOtherReservations()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(4);
+        item.Reserve(3);
+
+        item.ShipReserved(4, User, Now, "SO-000001");
+
+        item.OnHand.ShouldBe(6);
+        item.Reserved.ShouldBe(3);
+        item.Available.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ShipReserved_MoreThanReserved_ShouldThrowAndKeepBalances()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(3);
+
+        var exception = Should.Throw<DomainException>(() => item.ShipReserved(4, User, Now, "SO-000001"));
+
+        exception.Code.ShouldBe("stock.insufficient_reserved");
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ShipReserved_WithNonPositiveQuantity_ShouldThrow(int quantity)
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(3);
+
+        var exception = Should.Throw<DomainException>(() => item.ShipReserved(quantity, User, Now, "SO-000001"));
+
+        exception.Code.ShouldBe("stock.invalid_quantity");
+        item.Reserved.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ShipReserved_WithoutSourceDocument_ShouldThrowAndKeepBalances(string? sourceDocument)
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(3);
+
+        var exception = Should.Throw<DomainException>(() => item.ShipReserved(3, User, Now, sourceDocument!));
+
+        exception.Code.ShouldBe("stock.source_document_required");
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ShipReserved_RejectedByMovementValidation_ShouldKeepBalances()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(3);
+
+        var exception = Should.Throw<DomainException>(() => item.ShipReserved(3, " ", Now, "SO-000001"));
+
+        exception.Code.ShouldBe("stock.invalid_user");
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(3);
     }
 
     [Fact]
@@ -122,6 +301,32 @@ public class StockItemTests
         exception.Code.ShouldBe("stock.insufficient_stock");
     }
 
+    [Fact]
+    public void Issue_AboveAvailable_WithReservations_ShouldThrowAndKeepBalances()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(7);
+
+        var exception = Should.Throw<DomainException>(() => item.Issue(4, User, Now));
+
+        exception.Code.ShouldBe("stock.insufficient_stock");
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(7);
+    }
+
+    [Fact]
+    public void Issue_UpToAvailable_WithReservations_ShouldSucceed()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(7);
+
+        item.Issue(3, User, Now);
+
+        item.OnHand.ShouldBe(7);
+        item.Reserved.ShouldBe(7);
+        item.Available.ShouldBe(0);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-3)]
@@ -174,6 +379,30 @@ public class StockItemTests
         var item = CreateWithBalance(10);
 
         var exception = Should.Throw<DomainException>(() => item.Adjust(-11, User, Now, "Avaria"));
+
+        exception.Code.ShouldBe("stock.insufficient_stock");
+        item.OnHand.ShouldBe(10);
+    }
+
+    [Fact]
+    public void Adjust_NegativeBelowReserved_ShouldThrowAndKeepBalances()
+    {
+        var item = CreateWithBalance(10);
+        item.Reserve(7);
+
+        var exception = Should.Throw<DomainException>(() => item.Adjust(-4, User, Now, "Avaria"));
+
+        exception.Code.ShouldBe("stock.insufficient_stock");
+        item.OnHand.ShouldBe(10);
+        item.Reserved.ShouldBe(7);
+    }
+
+    [Fact]
+    public void Adjust_WithIntMinValue_ShouldThrowInsufficientStock()
+    {
+        var item = CreateWithBalance(10);
+
+        var exception = Should.Throw<DomainException>(() => item.Adjust(int.MinValue, User, Now, "Avaria"));
 
         exception.Code.ShouldBe("stock.insufficient_stock");
         item.OnHand.ShouldBe(10);

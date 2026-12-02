@@ -17,7 +17,11 @@ public sealed class RegisterStockMovementCommandValidator : AbstractValidator<Re
 {
     public RegisterStockMovementCommandValidator()
     {
-        RuleFor(c => c.Type).NotNull().IsInEnum();
+        RuleFor(c => c.Type)
+            .NotNull()
+            .IsInEnum()
+            .NotEqual(StockMovementType.Sale)
+            .WithMessage("'Type' must be Inbound, Outbound or Adjustment. Sales leave stock by shipping a sales order.");
 
         RuleFor(c => c.Quantity)
             .GreaterThan(0)
