@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StockFlow.Application.Common;
@@ -30,14 +31,24 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddHealthChecks()
-            .AddDbContextCheck<StockFlowDbContext>("sqlserver")
-            .AddCheck<RabbitMqHealthCheck>("rabbitmq", timeout: HealthCheckTimeout)
-            .AddCheck<RedisHealthCheck>("redis", timeout: HealthCheckTimeout);
+            .AddDbContextCheck<StockFlowDbContext>("sqlserver", customTestQuery: SqlServerHealthCheck.CanConnectAsync)
+            .AddCheck<RabbitMqHealthCheck>("rabbitmq")
+            .AddCheck<RedisHealthCheck>("redis");
+
+        // Every check (including the EF one, whose registration takes no timeout) gets the same limit.
+        // The checks also cap their own connection timeouts below it, because a timeout only cancels the token.
+        services.Configure<HealthCheckServiceOptions>(options =>
+        {
+            foreach (var registration in options.Registrations)
+            {
+                registration.Timeout = HealthCheckTimeout;
+            }
+        });
 
         return services;
     }
 
-    private static readonly TimeSpan HealthCheckTimeout = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan HealthCheckTimeout = TimeSpan.FromSeconds(3);
 
     /// <exception cref="InvalidOperationException">The connection string is not set.</exception>
     public static string GetConnectionString(IConfiguration configuration)

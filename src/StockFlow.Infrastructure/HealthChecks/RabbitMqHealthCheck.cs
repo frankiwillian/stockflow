@@ -22,15 +22,16 @@ internal sealed class RabbitMqHealthCheck(IConfiguration configuration) : IHealt
             var factory = new ConnectionFactory
             {
                 Uri = new Uri(connectionString),
-                RequestedConnectionTimeout = TimeSpan.FromSeconds(3),
+                RequestedConnectionTimeout = TimeSpan.FromSeconds(2),
                 AutomaticRecoveryEnabled = false,
                 ClientProvidedName = "stockflow-health",
             };
 
             await using var connection = await factory.CreateConnectionAsync(cancellationToken);
-            return connection.IsOpen
-                ? HealthCheckResult.Healthy()
-                : HealthCheckResult.Unhealthy("Connection opened but is not open.");
+
+            // Close cleanly so the broker does not log an abrupt disconnect for every probe.
+            await connection.CloseAsync(cancellationToken);
+            return HealthCheckResult.Healthy();
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
