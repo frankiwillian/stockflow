@@ -56,14 +56,19 @@ public sealed class InMemoryLogSink : ILogEventSink
     public void Emit(LogEvent logEvent) => _events.Enqueue(logEvent);
 }
 
-public abstract class ApiTestBase(SqlServerFixture database) : IAsyncDisposable
+public abstract class ApiTestBase(string connectionString) : IAsyncDisposable
 {
+    /// <summary>For most tests: they share one database, so each one uses its own data.</summary>
+    protected ApiTestBase(SqlServerFixture database) : this(database.ConnectionString)
+    {
+    }
+
     protected static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private readonly ApiFactory _factory = new(database.ConnectionString);
+    private readonly ApiFactory _factory = new(connectionString);
     private HttpClient? _client;
 
     protected HttpClient Client => _client ??= _factory.CreateClient();

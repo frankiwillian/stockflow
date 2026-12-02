@@ -187,6 +187,10 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StockItemId", "OccurredAt");
 
+                    b.HasIndex("Type", "OccurredAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Type", "OccurredAt"), new[] { "ProductId", "Quantity" });
+
                     b.ToTable("StockMovements", (string)null);
                 });
 

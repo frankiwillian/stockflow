@@ -219,9 +219,4 @@ public class SalesOrderHandlersTests
         exception.Code.ShouldBe("sales_order.not_found");
         unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

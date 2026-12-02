@@ -16,6 +16,7 @@ public class ArchitectureTests
     private const string InfrastructureNamespace = "StockFlow.Infrastructure";
     private const string ApiNamespace = "StockFlow.Api";
     private const string EntityFrameworkCoreNamespace = "Microsoft.EntityFrameworkCore";
+    private const string DapperNamespace = "Dapper";
 
     // global:: because StockFlow.UnitTests.Domain (test folder) would shadow StockFlow.Domain.
     private static readonly Assembly DomainAssembly = typeof(global::StockFlow.Domain.AssemblyMarker).Assembly;
@@ -37,6 +38,14 @@ public class ArchitectureTests
     [Fact]
     public void Domain_ShouldNotDependOn_EntityFrameworkCore() =>
         AssertNoDependency(DomainAssembly, EntityFrameworkCoreNamespace);
+
+    [Fact]
+    public void Domain_ShouldNotDependOn_Dapper() =>
+        AssertNoDependency(DomainAssembly, DapperNamespace);
+
+    [Fact]
+    public void Application_ShouldNotDependOn_Dapper() =>
+        AssertNoDependency(ApplicationAssembly, DapperNamespace);
 
     [Fact]
     public void Application_ShouldNotDependOn_Infrastructure() =>

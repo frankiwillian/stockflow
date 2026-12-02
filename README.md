@@ -163,6 +163,7 @@ Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada 
 | `POST /api/sales-orders/{id}/ship` | Expede: baixa o físico e a reserva, com uma saída `Sale` por item (documento `SO-000123`) |
 | `POST /api/sales-orders/{id}/cancel` | Cancela um pedido não expedido e devolve a reserva |
 | `POST /api/sales-orders/{id}/reserve` | Tenta de novo reservar um pedido que aguarda estoque |
+| `GET /api/reports/abc?page=&pageSize=` | Curva ABC dos últimos 12 meses: totais por classe e produtos do maior para o menor valor de consumo |
 
 Para ver a reserva funcionando no Swagger: cadastre um produto, registre uma entrada de 10, crie um pedido de 3 e consulte o saldo (físico 10, reservado 3, disponível 7). Depois expeça o pedido e veja a saída `Sale` no histórico.
 

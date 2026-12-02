@@ -58,9 +58,4 @@ public class StockHandlersTests
 
         exception.Code.ShouldBe("product.not_found");
     }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

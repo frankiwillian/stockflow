@@ -9,6 +9,7 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) como plataforma | Proposto |
 | [0003](0003-dependencias-licencas-projeto-gratuito.md) | Dependências, licenças e a regra "projeto 100% gratuito" | Proposto |
 | [0004](0004-cqrs-com-mediator-proprio.md) | CQRS com mediator próprio na camada Application | Proposto |
+| [0005](0005-leituras-com-dapper.md) | Leituras com Dapper na conexão do DbContext | Proposto |
 
 ## Modelo
 
