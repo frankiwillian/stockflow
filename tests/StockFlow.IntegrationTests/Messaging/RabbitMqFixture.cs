@@ -32,13 +32,13 @@ public sealed class RabbitMqFixture : IAsyncLifetime
     }
 
     /// <summary>Waits until a consumer is listening: events published before that have no queue to go to.</summary>
-    public async Task WaitForConsumerAsync(string queue, CancellationToken cancellationToken)
+    public async Task WaitForConsumerAsync(string queue, CancellationToken cancellationToken, uint count = 1)
     {
         await using var connection = await ConnectAsync(cancellationToken);
-        await WaitForConsumerAsync(connection, queue, cancellationToken);
+        await WaitForConsumerAsync(connection, queue, cancellationToken, count);
     }
 
-    public static async Task WaitForConsumerAsync(IConnection connection, string queue, CancellationToken cancellationToken)
+    public static async Task WaitForConsumerAsync(IConnection connection, string queue, CancellationToken cancellationToken, uint count = 1)
     {
         var deadline = DateTime.UtcNow + Timeout;
         while (DateTime.UtcNow < deadline)
@@ -47,7 +47,7 @@ public sealed class RabbitMqFixture : IAsyncLifetime
             await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
             try
             {
-                if (await channel.ConsumerCountAsync(queue, cancellationToken) > 0)
+                if (await channel.ConsumerCountAsync(queue, cancellationToken) >= count)
                 {
                     return;
                 }

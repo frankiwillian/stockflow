@@ -8,7 +8,7 @@ namespace StockFlow.Api.Endpoints;
 internal static class SalesOrderEndpoints
 {
     private const string ConcurrencyNote =
-        "When two requests change the same order or stock at once, the second gets 409.";
+        "When another request or the Worker changes the same order or stock at once, the answer is 409: try again.";
 
     public static IEndpointRouteBuilder MapSalesOrderEndpoints(this IEndpointRouteBuilder app)
     {
@@ -16,10 +16,11 @@ internal static class SalesOrderEndpoints
 
         group.MapPost("/", CreateAsync)
             .WithName("CreateSalesOrder")
-            .WithSummary("Creates a sales order and reserves its stock.")
+            .WithSummary("Creates a sales order. Its stock is reserved right after.")
             .WithDescription(
+                "The order is answered as `Created`. The Worker reserves it right after, usually within 2 seconds: get the order to see the result. " +
                 "Reservation is all or nothing: when every item has available stock the order is `Reserved`; " +
-                "otherwise nothing is reserved and the order is `AwaitingStock`. " +
+                "otherwise nothing is reserved and the order is `AwaitingStock` until stock arrives. " +
                 "An unknown product answers 404 `product.not_found`. " + ConcurrencyNote)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -54,7 +55,7 @@ internal static class SalesOrderEndpoints
 
         group.MapPost("/{id:guid}/reserve", ReserveAsync)
             .WithName("ReserveSalesOrder")
-            .WithSummary("Tries again to reserve an order that is waiting for stock.")
+            .WithSummary("Tries to reserve an order now, without waiting for the Worker.")
             .WithDescription(
                 "The order stays `AwaitingStock` while any item is short; a reserved order is left as it is. " +
                 "Shipped and cancelled orders answer 422 `sales_order.invalid_status`. " + ConcurrencyNote)

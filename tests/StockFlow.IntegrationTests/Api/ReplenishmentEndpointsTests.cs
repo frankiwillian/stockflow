@@ -46,6 +46,10 @@ public class ReplenishmentEndpointsTests(IsolatedDatabaseFixture database)
             Json,
             Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        // Only the Api runs here, so the reservation that the Worker would do is asked for by hand.
+        var order = (await response.Content.ReadFromJsonAsync<SalesOrderResponse>(Json, Ct))!;
+        (await Client.PostAsync($"/api/sales-orders/{order.Id}/reserve", content: null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

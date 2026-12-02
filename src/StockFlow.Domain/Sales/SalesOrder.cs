@@ -50,6 +50,9 @@ public sealed class SalesOrder
 
     public SalesOrderStatus Status { get; private set; }
 
+    /// <summary>No stock is reserved yet, and <see cref="Reserve"/> can still do it.</summary>
+    public bool IsPendingReservation => Status is SalesOrderStatus.Created or SalesOrderStatus.AwaitingStock;
+
     public IReadOnlyList<SalesOrderItem> Items => _items;
 
     public DateTimeOffset CreatedAt { get; }

@@ -12,6 +12,7 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0005](0005-leituras-com-dapper.md) | Leituras com Dapper na conexão do DbContext | Proposto |
 | [0006](0006-mensageria-retry-e-dead-letter.md) | Mensageria: topologia do RabbitMQ, retry e dead-letter | Proposto |
 | [0007](0007-outbox-transacional.md) | Outbox transacional e publicação pelo Worker | Proposto |
+| [0008](0008-consumidores-idempotentes-reserva-assincrona.md) | Consumidores idempotentes e reserva de estoque assíncrona | Proposto |
 
 ## Modelo
 

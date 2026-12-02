@@ -36,18 +36,27 @@ internal sealed class OutboxProcessor(
     public Task<OutboxResult> PublishPendingAsync(CancellationToken stoppingToken) =>
         context.Database.CreateExecutionStrategy().ExecuteAsync(() => PublishBatchAsync(stoppingToken));
 
-    /// <summary>Deletes the events published before the retention time. Pending events are never deleted.</summary>
+    /// <summary>
+    /// Deletes the events published, and the records of events handled, before their retention times.
+    /// Pending events are never deleted.
+    /// </summary>
     public async Task DeleteOldAsync(CancellationToken cancellationToken)
     {
-        var limit = clock.GetUtcNow() - options.Retention;
+        var published = clock.GetUtcNow() - options.Retention;
+        await DeleteInBatchesAsync(
+            context.OutboxMessages.Where(m => m.PublishedAt < published).OrderBy(m => m.PublishedAt), cancellationToken);
+
+        var processed = clock.GetUtcNow() - options.ProcessedRetention;
+        await DeleteInBatchesAsync(
+            context.ProcessedMessages.Where(m => m.ProcessedAt < processed).OrderBy(m => m.ProcessedAt), cancellationToken);
+    }
+
+    private static async Task DeleteInBatchesAsync<T>(IQueryable<T> old, CancellationToken cancellationToken)
+    {
         int deleted;
         do
         {
-            deleted = await context.OutboxMessages
-                .Where(m => m.PublishedAt < limit)
-                .OrderBy(m => m.PublishedAt)
-                .Take(DeleteBatchSize)
-                .ExecuteDeleteAsync(cancellationToken);
+            deleted = await old.Take(DeleteBatchSize).ExecuteDeleteAsync(cancellationToken);
         }
         while (deleted == DeleteBatchSize);
     }

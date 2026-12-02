@@ -48,6 +48,10 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
         return (await response.Content.ReadFromJsonAsync<SalesOrderResponse>(Json, Ct))!;
     }
 
+    /// <summary>Only the Api runs in these tests, so the reservation that the Worker would do is asked for by hand.</summary>
+    private async Task<SalesOrderResponse> CreateAndReserveOrderAsync(params (Guid ProductId, int Quantity)[] items) =>
+        await ActOkAsync((await CreateOrderAsync(items)).Id, "reserve");
+
     private Task<HttpResponseMessage> ActAsync(Guid orderId, string action) =>
         Client.PostAsync($"/api/sales-orders/{orderId}/{action}", content: null, Ct);
 
@@ -65,7 +69,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
         (await Client.GetFromJsonAsync<PagedResult<StockMovementResponse>>($"/api/products/{productId}/stock/movements", Json, Ct))!.Items;
 
     [Fact]
-    public async Task Create_WithStock_ShouldReserveAndReturn201()
+    public async Task Create_ShouldReturn201WithoutReserving()
     {
         var productId = await CreateProductWithStockAsync(10);
 
@@ -74,7 +78,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var order = (await response.Content.ReadFromJsonAsync<SalesOrderResponse>(Json, Ct))!;
         response.Headers.Location!.OriginalString.ShouldBe($"/api/sales-orders/{order.Id}");
-        order.Status.ShouldBe(SalesOrderStatus.Reserved);
+        order.Status.ShouldBe(SalesOrderStatus.Created);
         order.DocumentNumber.ShouldBe($"SO-{order.Number:D6}");
         order.CustomerName.ShouldBe("Loja Centro");
         order.CreatedBy.ShouldBe("anonymous");
@@ -82,17 +86,17 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
 
         var balance = await BalanceAsync(productId);
         balance.OnHand.ShouldBe(10);
-        balance.Reserved.ShouldBe(3);
-        balance.Available.ShouldBe(7);
+        balance.Reserved.ShouldBe(0);
+        balance.Available.ShouldBe(10);
     }
 
     [Fact]
-    public async Task Create_WhenAnyItemIsShort_ShouldReserveNothingAndAwaitStock()
+    public async Task Reserve_WhenAnyItemIsShort_ShouldReserveNothingAndAwaitStock()
     {
         var withStock = await CreateProductWithStockAsync(10);
         var scarce = await CreateProductWithStockAsync(1);
 
-        var order = await CreateOrderAsync((withStock, 3), (scarce, 2));
+        var order = await CreateAndReserveOrderAsync((withStock, 3), (scarce, 2));
 
         order.Status.ShouldBe(SalesOrderStatus.AwaitingStock);
         (await BalanceAsync(withStock)).Reserved.ShouldBe(0);
@@ -138,7 +142,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
 
         order.ShouldNotBeNull();
         order.Number.ShouldBe(created.Number);
-        order.Status.ShouldBe(SalesOrderStatus.Reserved);
+        order.Status.ShouldBe(SalesOrderStatus.Created);
         order.Items.ShouldHaveSingleItem().Quantity.ShouldBe(2);
     }
 
@@ -160,7 +164,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Ship_ShouldTakeTheStockWithASaleMovementReferencingTheOrder()
     {
         var productId = await CreateProductWithStockAsync(10);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
 
         var order = await ActOkAsync(created.Id, "ship");
 
@@ -181,7 +185,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Ship_Twice_ShouldNotTakeTheStockTwice()
     {
         var productId = await CreateProductWithStockAsync(10);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
 
         await ActOkAsync(created.Id, "ship");
         var again = await ActOkAsync(created.Id, "ship");
@@ -195,7 +199,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Ship_WhenAwaitingStock_ShouldReturn422()
     {
         var productId = await CreateProductWithStockAsync(0);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
 
         var response = await ActAsync(created.Id, "ship");
 
@@ -206,7 +210,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Cancel_WhenReserved_ShouldGiveTheReservationBack()
     {
         var productId = await CreateProductWithStockAsync(10);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
 
         var order = await ActOkAsync(created.Id, "cancel");
 
@@ -221,7 +225,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Cancel_Twice_ShouldSucceedBothTimes()
     {
         var productId = await CreateProductWithStockAsync(10);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
 
         await ActOkAsync(created.Id, "cancel");
         var again = await ActOkAsync(created.Id, "cancel");
@@ -234,7 +238,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Cancel_WhenShipped_ShouldReturn422()
     {
         var productId = await CreateProductWithStockAsync(10);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
         await ActOkAsync(created.Id, "ship");
 
         var response = await ActAsync(created.Id, "cancel");
@@ -247,7 +251,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Reserve_AfterInbound_ShouldReserveTheWaitingOrder()
     {
         var productId = await CreateProductWithStockAsync(0);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
         await RegisterAsync(productId, StockMovementType.Inbound, 5);
 
         var order = await ActOkAsync(created.Id, "reserve");
@@ -260,7 +264,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task Reserve_StillShort_ShouldKeepTheOrderWaiting()
     {
         var productId = await CreateProductWithStockAsync(0);
-        var created = await CreateOrderAsync((productId, 3));
+        var created = await CreateAndReserveOrderAsync((productId, 3));
         await RegisterAsync(productId, StockMovementType.Inbound, 2);
 
         var order = await ActOkAsync(created.Id, "reserve");
@@ -273,7 +277,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     public async Task ManualOutbound_ShouldOnlyTakeTheAvailableStock()
     {
         var productId = await CreateProductWithStockAsync(10);
-        await CreateOrderAsync((productId, 8));
+        await CreateAndReserveOrderAsync((productId, 8));
 
         var tooMuch = await RegisterAsync(productId, StockMovementType.Outbound, 3);
         var available = await RegisterAsync(productId, StockMovementType.Outbound, 2);
@@ -291,7 +295,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     {
         // No movements yet, so only the order (AwaitingStock) refers to the product.
         var productId = await CreateProductWithStockAsync(0);
-        await CreateOrderAsync((productId, 1));
+        await CreateAndReserveOrderAsync((productId, 1));
 
         var response = await Client.DeleteAsync($"/api/products/{productId}", Ct);
 

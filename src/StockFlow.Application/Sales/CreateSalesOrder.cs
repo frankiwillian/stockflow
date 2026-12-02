@@ -1,5 +1,6 @@
 using FluentValidation;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Events;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Products;
 using StockFlow.Application.Stock;
@@ -8,8 +9,8 @@ using StockFlow.Domain.Sales;
 namespace StockFlow.Application.Sales;
 
 /// <summary>
-/// Creates a sales order and reserves its stock in the same save: every item is reserved, or none is
-/// and the order waits for stock (AwaitingStock).
+/// Creates a sales order without a reservation: the Worker reserves the stock right after, when it
+/// receives <see cref="SalesOrderCreated"/>.
 /// </summary>
 public sealed record CreateSalesOrderCommand(string CustomerName, IReadOnlyList<SalesOrderLine>? Items)
     : ICommand<SalesOrderResponse>;
@@ -49,6 +50,7 @@ internal sealed class CreateSalesOrderHandler(
     ISalesOrderRepository orders,
     IStockRepository stock,
     IUnitOfWork unitOfWork,
+    IEventOutbox outbox,
     ICurrentUser currentUser,
     TimeProvider clock) : ICommandHandler<CreateSalesOrderCommand, SalesOrderResponse>
 {
@@ -64,14 +66,13 @@ internal sealed class CreateSalesOrderHandler(
             throw ProductErrors.NotFound(unknownProducts[0]);
         }
 
-        var user = currentUser.Name;
         var now = clock.GetUtcNow();
         var number = await orders.NextNumberAsync(cancellationToken);
 
-        var order = SalesOrder.Create(number, request.CustomerName, lines, user, now);
-        order.Reserve(stockItems, user, now);
+        var order = SalesOrder.Create(number, request.CustomerName, lines, currentUser.Name, now);
 
         orders.Add(order);
+        outbox.Add(new SalesOrderCreated(Guid.CreateVersion7(), now, order.Id));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return SalesOrderResponse.From(order);

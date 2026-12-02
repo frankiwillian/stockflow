@@ -110,6 +110,9 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
+                    b.HasIndex("Status")
+                        .HasFilter("[Status] IN (1, 2)");
+
                     b.ToTable("SalesOrders", (string)null);
                 });
 
@@ -232,6 +235,25 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("PublishedAt");
 
                     b.ToTable("OutboxMessages", (string)null);
+                });
+
+            modelBuilder.Entity("StockFlow.Infrastructure.Messaging.ProcessedMessage", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("EventId", "Consumer");
+
+                    b.HasIndex("ProcessedAt");
+
+                    b.ToTable("ProcessedMessages", (string)null);
                 });
 
             modelBuilder.Entity("StockFlow.Domain.Sales.SalesOrder", b =>
