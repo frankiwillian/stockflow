@@ -164,8 +164,11 @@ Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada 
 | `POST /api/sales-orders/{id}/cancel` | Cancela um pedido não expedido e devolve a reserva |
 | `POST /api/sales-orders/{id}/reserve` | Tenta de novo reservar um pedido que aguarda estoque |
 | `GET /api/reports/abc?page=&pageSize=` | Curva ABC dos últimos 12 meses: totais por classe e produtos do maior para o menor valor de consumo |
+| `GET /api/replenishment?page=&pageSize=` | Situação de reposição: saldo disponível, ES, PP, EOQ e status (`Stockout`, `Attention`, `Ok`), do mais urgente para o menos |
 
 Para ver a reserva funcionando no Swagger: cadastre um produto, registre uma entrada de 10, crie um pedido de 3 e consulte o saldo (físico 10, reservado 3, disponível 7). Depois expeça o pedido e veja a saída `Sale` no histórico.
+
+Para ver quando e quanto comprar sem esperar 30 dias de vendas: cadastre um produto com `manualDailyDemand` 10, `leadTimeDays` 9, `unitCost` 20 e `packMultiple` 12, registre uma entrada de 90 e consulte `GET /api/replenishment`. O ponto de pedido é 90, então o status é `Attention`, e o lote de compra é 276.
 
 Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 

@@ -40,6 +40,15 @@ Usa o ES já arredondado, para a conta fechar com os números da tela, e também
 
 Quando o saldo disponível (saldo físico − reservas) fica **menor ou igual** ao PP, o sistema gera um alerta e uma sugestão de compra.
 
+#### Situação de reposição
+| Situação | Na API | Quando |
+|---|---|---|
+| **Ruptura** | `Stockout` | Saldo disponível menor ou igual a zero |
+| **Atenção** | `Attention` | Saldo disponível menor ou igual ao PP: hora de comprar |
+| **OK** | `Ok` | Saldo disponível acima do PP |
+
+As regras valem nessa ordem. Um produto zerado é Ruptura mesmo sem demanda calculada: ele pode não ter vendido justamente porque estava em falta. A lista mostra primeiro as rupturas, depois as atenções e por fim os OK, cada grupo em ordem de SKU.
+
 ### Lote econômico de compra (EOQ)
 ```
 EOQ = √( (2 × D × S) / H )
@@ -114,6 +123,6 @@ stateDiagram-v2
 | Saldo físico | Quantidade que existe no estoque |
 | Reserva | Quantidade comprometida com pedidos ainda não expedidos |
 | Saldo disponível | Saldo físico − reservas |
-| Ruptura | Falta do produto quando há demanda |
+| Ruptura | Produto sem saldo disponível, mesmo sem demanda calculada |
 | Lead time | Dias entre fazer o pedido ao fornecedor e o produto chegar |
 | Giro | Quantas vezes o estoque se renova em um período |
