@@ -9,6 +9,7 @@ using RabbitMQ.Client;
 using StockFlow.Application.Common.Events;
 using StockFlow.Infrastructure;
 using StockFlow.Infrastructure.Messaging;
+using StockFlow.IntegrationTests.Persistence;
 using Testcontainers.RabbitMq;
 
 namespace StockFlow.IntegrationTests.Messaging;
@@ -34,6 +35,8 @@ public sealed class Inbox
 
     public ConcurrentQueue<DateTimeOffset> AttemptTimes { get; } = new();
 
+    public ConcurrentQueue<Guid> Received { get; } = new();
+
     public int Attempts(string consumer) => _attempts.GetValueOrDefault(consumer);
 
     public Task<SomethingHappened> ConsumedBy(string consumer) =>
@@ -42,6 +45,7 @@ public sealed class Inbox
     public void Receive(string consumer, SomethingHappened integrationEvent)
     {
         AttemptTimes.Enqueue(DateTimeOffset.UtcNow);
+        Received.Enqueue(integrationEvent.EventId);
         var attempt = _attempts.AddOrUpdate(consumer, 1, (_, count) => count + 1);
         if (attempt <= FailuresBeforeSuccess)
         {
@@ -73,17 +77,21 @@ public sealed class SecondConsumer(Inbox inbox) : IEventConsumer<SomethingHappen
     }
 }
 
-public sealed class MessagingTests(RabbitMqFixture broker) : IClassFixture<RabbitMqFixture>
+public sealed class MessagingTests(SqlServerFixture database, RabbitMqFixture broker) : IClassFixture<RabbitMqFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // Each test has its own queues, so leftovers of one never reach another.
     private readonly string _queue = $"test-{Guid.NewGuid():N}";
 
-    private static IHost BuildHost(string connectionString, Inbox inbox, Action<IServiceCollection> addConsumers)
+    private IHost BuildHost(string connectionString, Inbox inbox, Action<IServiceCollection> addConsumers)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Testing" });
-        builder.Configuration.AddInMemoryCollection([new("ConnectionStrings:RabbitMQ", connectionString)]);
+        builder.Configuration.AddInMemoryCollection(
+        [
+            new("ConnectionStrings:RabbitMQ", connectionString),
+            new("ConnectionStrings:SqlServer", database.ConnectionString),
+        ]);
 
         builder.Services.AddSingleton(inbox);
         builder.Services.AddSingleton(new RabbitMqOptions
@@ -120,6 +128,29 @@ public sealed class MessagingTests(RabbitMqFixture broker) : IClassFixture<Rabbi
 
         (await inbox.ConsumedBy(nameof(FirstConsumer))).ShouldBe(sent);
         await host.StopAsync(Ct);
+        (await broker.CountAsync(_queue, Ct)).ShouldBe(0u);
+    }
+
+    [Fact]
+    public async Task Event_DeliveredTwice_ShouldBeConsumedOnce()
+    {
+        var inbox = new Inbox();
+        using var host = await StartHostAsync(inbox);
+        var repeated = SomethingHappened.New();
+        var last = SomethingHappened.New();
+
+        await PublishAsync(host, repeated);
+        await PublishAsync(host, repeated);
+        await PublishAsync(host, last);
+
+        // The queue is handled in order, so the repeated event is settled when the last one arrives.
+        while (inbox.Attempts(nameof(FirstConsumer)) < 2)
+        {
+            await Task.Delay(20, Ct);
+        }
+
+        await host.StopAsync(Ct);
+        inbox.Received.ShouldBe([repeated.EventId, last.EventId]);
         (await broker.CountAsync(_queue, Ct)).ShouldBe(0u);
     }
 

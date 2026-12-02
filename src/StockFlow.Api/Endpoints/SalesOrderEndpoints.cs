@@ -16,10 +16,11 @@ internal static class SalesOrderEndpoints
 
         group.MapPost("/", CreateAsync)
             .WithName("CreateSalesOrder")
-            .WithSummary("Creates a sales order and reserves its stock.")
+            .WithSummary("Creates a sales order. Its stock is reserved right after.")
             .WithDescription(
+                "The order is answered as `Created`. The Worker reserves it about 2 seconds later: get the order to see the result. " +
                 "Reservation is all or nothing: when every item has available stock the order is `Reserved`; " +
-                "otherwise nothing is reserved and the order is `AwaitingStock`. " +
+                "otherwise nothing is reserved and the order is `AwaitingStock` until stock arrives. " +
                 "An unknown product answers 404 `product.not_found`. " + ConcurrencyNote)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -54,7 +55,7 @@ internal static class SalesOrderEndpoints
 
         group.MapPost("/{id:guid}/reserve", ReserveAsync)
             .WithName("ReserveSalesOrder")
-            .WithSummary("Tries again to reserve an order that is waiting for stock.")
+            .WithSummary("Tries to reserve an order now, without waiting for the Worker.")
             .WithDescription(
                 "The order stays `AwaitingStock` while any item is short; a reserved order is left as it is. " +
                 "Shipped and cancelled orders answer 422 `sales_order.invalid_status`. " + ConcurrencyNote)

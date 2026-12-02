@@ -28,7 +28,7 @@ public class ReportsEndpointsTests(IsolatedDatabaseFixture database)
             $"/api/products/{productId}/stock/movements",
             new RegisterMovementRequest { Type = StockMovementType.Inbound, Quantity = quantity });
 
-    private async Task<Guid> CreateOrderAsync(params (Guid ProductId, int Quantity)[] items)
+    private async Task<Guid> CreateReservedOrderAsync(params (Guid ProductId, int Quantity)[] items)
     {
         var response = await Client.PostAsJsonAsync(
             "/api/sales-orders",
@@ -40,7 +40,11 @@ public class ReportsEndpointsTests(IsolatedDatabaseFixture database)
             Json,
             Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<SalesOrderResponse>(Json, Ct))!.Id;
+
+        // Only the Api runs here, so the reservation that the Worker would do is asked for by hand.
+        var order = (await response.Content.ReadFromJsonAsync<SalesOrderResponse>(Json, Ct))!;
+        (await Client.PostAsync($"/api/sales-orders/{order.Id}/reserve", content: null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        return order.Id;
     }
 
     [Fact]
@@ -56,11 +60,11 @@ public class ReportsEndpointsTests(IsolatedDatabaseFixture database)
         }
 
         // 9 × 100 = 900, 40 × 2 = 80 and 20 × 1 = 20: 90%, 8% and 2%.
-        var shipped = await CreateOrderAsync((drill, 9), (bolt, 40), (nut, 20));
+        var shipped = await CreateReservedOrderAsync((drill, 9), (bolt, 40), (nut, 20));
         (await Client.PostAsync($"/api/sales-orders/{shipped}/ship", content: null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // Reserved but not shipped: it is not a sale yet.
-        await CreateOrderAsync((idle, 1));
+        await CreateReservedOrderAsync((idle, 1));
 
         var report = (await Client.GetFromJsonAsync<AbcReportResponse>("/api/reports/abc", Json, Ct))!;
 

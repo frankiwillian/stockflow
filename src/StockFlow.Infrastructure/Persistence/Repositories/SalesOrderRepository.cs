@@ -14,6 +14,15 @@ internal sealed class SalesOrderRepository(StockFlowDbContext context) : ISalesO
     public Task<SalesOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.SalesOrders.SingleOrDefaultAsync(o => o.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<SalesOrder>> ListPendingReservationAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken) =>
+        await context.SalesOrders
+            .Where(o => o.Status == SalesOrderStatus.Created || o.Status == SalesOrderStatus.AwaitingStock)
+            .Where(o => o.Items.Any(i => productIds.Contains(i.ProductId)))
+            .OrderBy(o => o.Number)
+            .ToListAsync(cancellationToken);
+
     public async Task<int> NextNumberAsync(CancellationToken cancellationToken)
     {
         var values = await context.Database.SqlQueryRaw<int>(NextNumberSql).ToListAsync(cancellationToken);

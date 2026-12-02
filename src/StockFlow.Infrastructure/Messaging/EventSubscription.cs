@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Events;
+using StockFlow.Infrastructure.Persistence;
 
 namespace StockFlow.Infrastructure.Messaging;
 
@@ -19,7 +21,23 @@ internal sealed record EventSubscription(
 
             // One scope per attempt, like a request: a retry never sees a dirty DbContext.
             await using var scope = services.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<CorrelationContext>().CorrelationId = correlationId;
-            await scope.ServiceProvider.GetRequiredService<TConsumer>().ConsumeAsync(integrationEvent, cancellationToken);
+            var provider = scope.ServiceProvider;
+            provider.GetRequiredService<CorrelationContext>().CorrelationId = correlationId;
+
+            var context = provider.GetRequiredService<StockFlowDbContext>();
+            if (await context.ProcessedMessages.AnyAsync(
+                m => m.EventId == integrationEvent.EventId && m.Consumer == queue, cancellationToken))
+            {
+                return;
+            }
+
+            await provider.GetRequiredService<TConsumer>().ConsumeAsync(integrationEvent, cancellationToken);
+
+            // One save for the mark and the consumer's changes: both stay or neither does. If another Worker
+            // handled the same event meanwhile, the key fails the save and the retry finds the mark.
+            // A stop does not cancel it: the work is done, and would be repeated.
+            context.ProcessedMessages.Add(
+                new ProcessedMessage(queue, integrationEvent.EventId, provider.GetRequiredService<TimeProvider>().GetUtcNow()));
+            await provider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
         });
 }

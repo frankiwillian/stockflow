@@ -24,6 +24,7 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
         builder.Property(o => o.Number).ValueGeneratedNever();
         builder.HasIndex(o => o.Number).IsUnique();
         builder.Ignore(o => o.DocumentNumber);
+        builder.Ignore(o => o.IsPendingReservation);
 
         builder.Property(o => o.CustomerName).HasMaxLength(SalesOrder.CustomerNameMaxLength).IsRequired();
         builder.Property(o => o.Status).HasConversion<byte>();
@@ -31,6 +32,9 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
         builder.Property(o => o.CreatedBy).HasMaxLength(SalesOrder.UserMaxLength).IsRequired();
         builder.Property(o => o.StatusChangedAt);
         builder.Property(o => o.StatusChangedBy).HasMaxLength(SalesOrder.UserMaxLength).IsRequired();
+
+        // The few orders still without a reservation (Created and AwaitingStock). Read every time stock arrives.
+        builder.HasIndex(o => o.Status).HasFilter("[Status] IN (1, 2)");
 
         // Two requests changing the same order (ship and cancel, say) cannot both win.
         builder.Property<byte[]>(RowVersion).IsRowVersion();

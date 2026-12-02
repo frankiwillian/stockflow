@@ -12,13 +12,31 @@ public class StockHandlersTests
     private readonly Mock<IStockRepository> stock = new();
     private readonly Mock<IUnitOfWork> unitOfWork = new();
     private readonly Mock<ICurrentUser> currentUser = new();
+    private readonly RecordingOutbox outbox = new();
 
     public StockHandlersTests() => currentUser.Setup(u => u.Name).Returns("maria");
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private RegisterStockMovementHandler NewRegisterHandler() =>
-        new(stock.Object, unitOfWork.Object, currentUser.Object, new FixedTimeProvider(Now));
+        new(stock.Object, unitOfWork.Object, outbox, currentUser.Object, new FixedTimeProvider(Now));
+
+    [Theory]
+    [InlineData(StockMovementType.Inbound, 5, true)]
+    [InlineData(StockMovementType.Adjustment, 5, true)]
+    [InlineData(StockMovementType.Adjustment, -5, false)]
+    [InlineData(StockMovementType.Outbound, 5, false)]
+    public async Task RegisterStockMovement_ShouldAnnounceStockOnlyWhenItIncreases(StockMovementType type, int quantity, bool announced)
+    {
+        var item = StockItem.Create(Guid.NewGuid());
+        item.Receive(10, "joao", Now);
+        stock.Setup(s => s.GetByProductIdAsync(item.ProductId, It.IsAny<CancellationToken>())).ReturnsAsync(item);
+
+        await NewRegisterHandler().HandleAsync(new RegisterStockMovementCommand(item.ProductId, type, quantity, "Contagem", null), Ct);
+
+        outbox.Events.OfType<StockBecameAvailable>().SelectMany(e => e.ProductIds)
+            .ShouldBe(announced ? [item.ProductId] : []);
+    }
 
     [Fact]
     public async Task RegisterStockMovement_WithUnknownProduct_ShouldThrowNotFound()

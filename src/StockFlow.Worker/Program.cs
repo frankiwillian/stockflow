@@ -10,7 +10,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 builder.Services.AddSingleton<ICurrentUser, SystemCurrentUser>();
 
-// Each consumer is registered here with AddEventConsumer<TEvent, TConsumer>("queue-name").
+builder.Services.AddReservationConsumers();
 builder.Services.AddEventConsumers();
 builder.Services.AddOutboxPublisher();
 

@@ -1,5 +1,6 @@
 using FluentValidation;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Events;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Domain.Stock;
 
@@ -46,6 +47,7 @@ public sealed class RegisterStockMovementCommandValidator : AbstractValidator<Re
 internal sealed class RegisterStockMovementHandler(
     IStockRepository stock,
     IUnitOfWork unitOfWork,
+    IEventOutbox outbox,
     ICurrentUser currentUser,
     TimeProvider clock) : ICommandHandler<RegisterStockMovementCommand, MovementRegisteredResponse>
 {
@@ -64,6 +66,11 @@ internal sealed class RegisterStockMovementHandler(
         };
 
         stock.AddMovement(movement);
+        if (movement.Quantity > 0)
+        {
+            outbox.Add(new StockBecameAvailable(Guid.CreateVersion7(), now, [request.ProductId]));
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new MovementRegisteredResponse(StockMovementResponse.From(movement), StockBalanceResponse.From(item));

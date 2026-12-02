@@ -17,6 +17,7 @@ public class SalesOrderHandlersTests
     private readonly Mock<IUnitOfWork> unitOfWork = new();
     private readonly Mock<ICurrentUser> currentUser = new();
     private readonly FixedTimeProvider clock = new(Now);
+    private readonly RecordingOutbox outbox = new();
 
     public SalesOrderHandlersTests() => currentUser.Setup(u => u.Name).Returns("maria");
 
@@ -52,13 +53,13 @@ public class SalesOrderHandlersTests
     }
 
     private CreateSalesOrderHandler NewCreateHandler() =>
-        new(orders.Object, stock.Object, unitOfWork.Object, currentUser.Object, clock);
+        new(orders.Object, stock.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
 
     private ShipSalesOrderHandler NewShipHandler() =>
         new(orders.Object, stock.Object, unitOfWork.Object, currentUser.Object, clock);
 
     private CancelSalesOrderHandler NewCancelHandler() =>
-        new(orders.Object, stock.Object, unitOfWork.Object, currentUser.Object, clock);
+        new(orders.Object, stock.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
 
     private ReserveSalesOrderHandler NewReserveHandler() =>
         new(orders.Object, stock.Object, unitOfWork.Object, currentUser.Object, clock);
@@ -67,7 +68,7 @@ public class SalesOrderHandlersTests
         new("Loja Centro", [.. items.Select(i => new SalesOrderLine { ProductId = i.ProductId, Quantity = i.Quantity })]);
 
     [Fact]
-    public async Task CreateSalesOrder_WithStock_ShouldReserveAndSaveAsReserved()
+    public async Task CreateSalesOrder_ShouldSaveAsCreatedWithTheEventAndReserveNothing()
     {
         var item = StockWith(10);
         GivenStock(item);
@@ -75,34 +76,20 @@ public class SalesOrderHandlersTests
 
         var response = await NewCreateHandler().HandleAsync(CreateCommand((item.ProductId, 3)), Ct);
 
-        response.Status.ShouldBe(SalesOrderStatus.Reserved);
+        response.Status.ShouldBe(SalesOrderStatus.Created);
         response.Number.ShouldBe(7);
         response.DocumentNumber.ShouldBe("SO-000007");
         response.CustomerName.ShouldBe("Loja Centro");
         response.CreatedBy.ShouldBe("maria");
         response.CreatedAt.ShouldBe(Now);
         response.Items.ShouldHaveSingleItem().ShouldBe(new SalesOrderLine { ProductId = item.ProductId, Quantity = 3 });
-        item.Reserved.ShouldBe(3);
+        item.Reserved.ShouldBe(0);
         orders.Verify(o => o.Add(It.Is<SalesOrder>(s => s.Id == response.Id)), Times.Once);
         unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task CreateSalesOrder_WithoutStock_ShouldSaveAsAwaitingStock()
-    {
-        var withStock = StockWith(10);
-        var withoutStock = StockWith(1);
-        GivenStock(withStock, withoutStock);
-        orders.Setup(o => o.NextNumberAsync(It.IsAny<CancellationToken>())).ReturnsAsync(8);
-
-        var response = await NewCreateHandler().HandleAsync(
-            CreateCommand((withStock.ProductId, 3), (withoutStock.ProductId, 2)), Ct);
-
-        response.Status.ShouldBe(SalesOrderStatus.AwaitingStock);
-        withStock.Reserved.ShouldBe(0);
-        withoutStock.Reserved.ShouldBe(0);
-        orders.Verify(o => o.Add(It.IsAny<SalesOrder>()), Times.Once);
-        unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        var created = outbox.Events.ShouldHaveSingleItem().ShouldBeOfType<SalesOrderCreated>();
+        created.OrderId.ShouldBe(response.Id);
+        created.OccurredAt.ShouldBe(Now);
+        created.EventId.ShouldNotBe(Guid.Empty);
     }
 
     [Fact]
@@ -169,6 +156,28 @@ public class SalesOrderHandlersTests
         item.OnHand.ShouldBe(10);
         stock.Verify(s => s.AddMovement(It.IsAny<StockMovement>()), Times.Never);
         unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CancelSalesOrder_WhenReserved_ShouldAnnounceTheStockGivenBackOnce()
+    {
+        var item = StockWith(10);
+        var order = GivenOrder(item);
+
+        await NewCancelHandler().HandleAsync(new CancelSalesOrderCommand(order.Id), Ct);
+        await NewCancelHandler().HandleAsync(new CancelSalesOrderCommand(order.Id), Ct);
+
+        outbox.Events.ShouldHaveSingleItem().ShouldBeOfType<StockBecameAvailable>().ProductIds.ShouldBe([item.ProductId]);
+    }
+
+    [Fact]
+    public async Task CancelSalesOrder_WhenNothingWasReserved_ShouldAnnounceNothing()
+    {
+        var order = GivenOrder(StockWith(0));
+
+        await NewCancelHandler().HandleAsync(new CancelSalesOrderCommand(order.Id), Ct);
+
+        outbox.Events.ShouldBeEmpty();
     }
 
     [Fact]

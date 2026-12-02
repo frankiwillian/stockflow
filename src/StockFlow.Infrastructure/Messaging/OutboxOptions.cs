@@ -12,5 +12,8 @@ internal sealed record OutboxOptions
     /// <summary>How long a published event stays in the table.</summary>
     public TimeSpan Retention { get; init; } = TimeSpan.FromDays(7);
 
+    /// <summary>How long a consumer remembers an event. A copy that arrives later than this would be handled again.</summary>
+    public TimeSpan ProcessedRetention { get; init; } = TimeSpan.FromDays(30);
+
     public TimeSpan CleanupInterval { get; init; } = TimeSpan.FromHours(1);
 }

@@ -19,6 +19,8 @@ public sealed class StockFlowDbContext(DbContextOptions<StockFlowDbContext> opti
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         EnsureMovementsAreAppendOnly();

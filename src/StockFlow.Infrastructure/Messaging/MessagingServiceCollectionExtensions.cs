@@ -18,7 +18,6 @@ public static class MessagingServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddOutboxPublisher(this IServiceCollection services)
     {
-        services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(new OutboxOptions());
         services.TryAddScoped<OutboxProcessor>();
         return services.AddHostedService<OutboxPublisherService>();
@@ -55,6 +54,7 @@ public static class MessagingServiceCollectionExtensions
         services.AddConnection(RabbitMqConnection.Consuming);
         services.TryAddSingleton<RabbitMqSender>();
         services.TryAddSingleton<RabbitMqEventPublisher>();
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<CorrelationContext>();
         services.TryAddScoped<IEventOutbox, EventOutbox>();
         return services;

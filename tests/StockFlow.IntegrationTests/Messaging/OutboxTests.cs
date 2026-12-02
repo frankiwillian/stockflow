@@ -144,6 +144,12 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
         return builder.Build();
     }
 
+    private static IServiceCollection WithoutConsumers(IServiceCollection services)
+    {
+        services.Remove(services.Single(s => s.ImplementationType == typeof(EventConsumerService)));
+        return services;
+    }
+
     private static Product NewProduct(string sku) => Product.Create(Sku.Create(sku), "Parafuso", 1.25m, 7);
 
     /// <summary>Saves a product and an event in one use case, without any broker.</summary>
@@ -247,8 +253,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     public async Task EventSavedBeforeTheQueueExists_ShouldReachTheConsumer()
     {
         // Only the publisher runs, so nobody but it can create the queue.
-        using (var publisherOnly = BuildWorker(configure: services =>
-            services.Remove(services.Single(s => s.ImplementationType == typeof(EventConsumerService)))))
+        using (var publisherOnly = BuildWorker(configure: services => WithoutConsumers(services)))
         {
             await SaveProductWithEventAsync(publisherOnly, "OUTBOX-1");
             await publisherOnly.StartAsync(Ct);
@@ -267,17 +272,17 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     {
         // One instance for every context: a new one each time would fail every commit.
         var failFirstCommit = new FailFirstCommit(transient ? new TimeoutException("Planned crash.") : new InvalidOperationException("Planned crash."));
-        using var host = BuildWorker(configure: services =>
-            services.ConfigureDbContext<StockFlowDbContext>(options => options.AddInterceptors(failFirstCommit)));
+        // Without the consumer, which would ignore the repeated event, both copies stay in the queue.
+        using var host = BuildWorker(configure: services => WithoutConsumers(services)
+            .ConfigureDbContext<StockFlowDbContext>(options => options.AddInterceptors(failFirstCommit)));
         using var api = BuildWorker();
-        var sent = await SaveProductWithEventAsync(api, "OUTBOX-1");
+        await SaveProductWithEventAsync(api, "OUTBOX-1");
 
         await host.StartAsync(Ct);
 
-        await WaitUntilAsync(() => Task.FromResult(_received.All.Count >= 2));
         await WaitUntilPublishedAsync();
-        _received.All.Select(e => e.EventId).ShouldBe([sent.EventId, sent.EventId]);
         await host.StopAsync(Ct);
+        (await broker.CountAsync(_queue, Ct)).ShouldBe(2u);
     }
 
     [Fact]
@@ -387,16 +392,19 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     }
 
     [Fact]
-    public async Task Cleanup_ShouldDeleteOnlyEventsPublishedBeforeTheRetention()
+    public async Task Cleanup_ShouldDeleteOnlyWhatIsPastTheRetention()
     {
         var now = DateTimeOffset.UtcNow;
         // More than one batch.
-        var old = Enumerable.Range(0, 1001).Select(_ => NewMessage(now.AddDays(-30), publishedAt: now.AddDays(-8)));
+        var old = Enumerable.Range(0, 1001).Select(_ => NewMessage(now.AddDays(-30), publishedAt: now.AddDays(-8))).ToList();
         var recent = NewMessage(now.AddDays(-30), publishedAt: now.AddDays(-6));
         var pending = NewMessage(now.AddDays(-30), publishedAt: null);
         await using (var context = _database.CreateContext())
         {
             context.OutboxMessages.AddRange([.. old, recent, pending]);
+            context.ProcessedMessages.AddRange(
+                new ProcessedMessage("stock", old[0].EventId, now.AddDays(-31)),
+                new ProcessedMessage("stock", recent.EventId, now.AddDays(-29)));
             await context.SaveChangesAsync(Ct);
         }
 
@@ -407,6 +415,8 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
         }
 
         (await ReadOutboxAsync()).Select(m => m.EventId).ShouldBe([recent.EventId, pending.EventId]);
+        await using var check = _database.CreateContext();
+        (await check.ProcessedMessages.Select(m => m.EventId).ToListAsync(Ct)).ShouldBe([recent.EventId]);
     }
 
     private static OutboxMessage NewMessage(DateTimeOffset occurredAt, DateTimeOffset? publishedAt)
