@@ -45,7 +45,7 @@ public sealed record SalesOrderResponse
     /// Created, AwaitingStock (some item had no available stock, so nothing is reserved),
     /// Reserved, Shipped or Cancelled.
     /// </summary>
-    /// <example>Reserved</example>
+    /// <example>Created</example>
     public SalesOrderStatus Status { get; init; }
 
     public required IReadOnlyList<SalesOrderLine> Items { get; init; }

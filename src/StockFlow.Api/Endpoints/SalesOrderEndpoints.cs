@@ -8,7 +8,7 @@ namespace StockFlow.Api.Endpoints;
 internal static class SalesOrderEndpoints
 {
     private const string ConcurrencyNote =
-        "When two requests change the same order or stock at once, the second gets 409.";
+        "When another request or the Worker changes the same order or stock at once, the answer is 409: try again.";
 
     public static IEndpointRouteBuilder MapSalesOrderEndpoints(this IEndpointRouteBuilder app)
     {
@@ -18,7 +18,7 @@ internal static class SalesOrderEndpoints
             .WithName("CreateSalesOrder")
             .WithSummary("Creates a sales order. Its stock is reserved right after.")
             .WithDescription(
-                "The order is answered as `Created`. The Worker reserves it about 2 seconds later: get the order to see the result. " +
+                "The order is answered as `Created`. The Worker reserves it right after, usually within 2 seconds: get the order to see the result. " +
                 "Reservation is all or nothing: when every item has available stock the order is `Reserved`; " +
                 "otherwise nothing is reserved and the order is `AwaitingStock` until stock arrives. " +
                 "An unknown product answers 404 `product.not_found`. " + ConcurrencyNote)

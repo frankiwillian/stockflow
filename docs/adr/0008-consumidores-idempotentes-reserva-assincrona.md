@@ -59,6 +59,7 @@ sequenceDiagram
 - Fica mais difícil: a resposta da criação não diz mais se há estoque. Quem integra precisa consultar o pedido depois. **Sem o Worker, o pedido fica em `Created`**, e só o endpoint `reserve` o reserva.
 - **Efeitos fora do banco não estão protegidos.** Um consumidor que envie e-mail, por exemplo, pode enviar duas vezes se cair antes de gravar a marca.
 - **Um pedido novo pode passar na frente de um mais antigo** que não cabe no saldo.
-- **Tudo é gravado junto:** a chegada de um produto com muitos pedidos pendentes vira uma transação grande. Um conflito em um deles refaz todos, e depois de três novas tentativas a mensagem vai para a `.dead`.
+- **Tudo é gravado junto:** a chegada de um produto com muitos pedidos pendentes vira uma transação grande. Um conflito em um deles refaz todos, e depois de três novas tentativas a mensagem vai para a `.dead`. Nesse caso, os pedidos ficam em espera mesmo com saldo, até o próximo aumento de saldo, o `reserve` manual ou a devolução da mensagem à fila.
+- **Pedidos anteriores a esta versão não têm evento.** Um que já esperava, com saldo disponível, só é reservado no próximo aumento de saldo ou pelo `reserve`.
 - A reserva fica registrada com o usuário `system`.
 - Revisitar se: pedidos grandes ficarem presos na espera, as transações de chegada de estoque ficarem lentas, ou surgir um consumidor com efeito fora do banco.

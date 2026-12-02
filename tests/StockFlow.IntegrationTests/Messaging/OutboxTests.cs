@@ -332,8 +332,9 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     public async Task TwoPublishers_ShouldNotSendTheSameEventTwice()
     {
         const int count = 200;
-        using var first = BuildWorker();
-        using var second = BuildWorker();
+        // Without the consumers, which would ignore a repeated event, every copy stays in the queue.
+        using var first = BuildWorker(configure: services => WithoutConsumers(services));
+        using var second = BuildWorker(configure: services => WithoutConsumers(services));
         await using (var scope = first.Services.CreateAsyncScope())
         {
             var outbox = scope.ServiceProvider.GetRequiredService<IEventOutbox>();
@@ -347,12 +348,9 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
 
         await Task.WhenAll(first.StartAsync(Ct), second.StartAsync(Ct));
         await WaitUntilPublishedAsync();
-        await WaitUntilAsync(() => Task.FromResult(_received.All.Count >= count));
         await Task.WhenAll(first.StopAsync(Ct), second.StopAsync(Ct));
 
-        _received.All.Count.ShouldBe(count);
-        _received.All.Select(e => e.EventId).Distinct().Count().ShouldBe(count);
-        (await broker.CountAsync(_queue, Ct)).ShouldBe(0u);
+        (await broker.CountAsync(_queue, Ct)).ShouldBe((uint)count);
     }
 
     [Fact]

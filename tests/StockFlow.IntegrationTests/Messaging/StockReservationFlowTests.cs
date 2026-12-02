@@ -133,15 +133,19 @@ public sealed class StockReservationFlowTests(IsolatedDatabaseFixture database, 
         var first = await CreateOrderAsync(product.Id, 5);
         var tooBig = await CreateOrderAsync(product.Id, 10);
         var small = await CreateOrderAsync(product.Id, 3);
+        var last = await CreateOrderAsync(product.Id, 5);
         await WaitForStatusAsync(first.Id, SalesOrderStatus.AwaitingStock);
         await WaitForStatusAsync(tooBig.Id, SalesOrderStatus.AwaitingStock);
         await WaitForStatusAsync(small.Id, SalesOrderStatus.AwaitingStock);
+        await WaitForStatusAsync(last.Id, SalesOrderStatus.AwaitingStock);
 
+        // Enough for the first and the small one. Newest first, the last one would take it from the first.
         await ReceiveAsync(product.Id, 8, type);
 
         await WaitForStatusAsync(first.Id, SalesOrderStatus.Reserved);
         await WaitForStatusAsync(small.Id, SalesOrderStatus.Reserved);
         (await GetOrderAsync(tooBig.Id)).Status.ShouldBe(SalesOrderStatus.AwaitingStock);
+        (await GetOrderAsync(last.Id)).Status.ShouldBe(SalesOrderStatus.AwaitingStock);
         (await BalanceAsync(product.Id)).Available.ShouldBe(0);
         await worker.StopAsync(Ct);
     }
@@ -202,7 +206,7 @@ public sealed class StockReservationFlowTests(IsolatedDatabaseFixture database, 
     }
 
     [Fact]
-    public async Task EventsDeliveredTwice_ShouldReserveOnce()
+    public async Task OrderCreatedDeliveredTwice_ShouldReserveOnce()
     {
         using var worker = await StartWorkerAsync();
         var product = await CreateProductAsync();
@@ -213,11 +217,11 @@ public sealed class StockReservationFlowTests(IsolatedDatabaseFixture database, 
 
         await using (var context = database.CreateContext())
         {
-            await context.OutboxMessages.ExecuteUpdateAsync(
+            await context.OutboxMessages.Where(m => m.EventType == SalesOrderCreated.EventType).ExecuteUpdateAsync(
                 update => update.SetProperty(m => m.PublishedAt, (DateTimeOffset?)null), Ct);
         }
 
-        // Sent after the repeated ones, to the same queue: when it is done, so are they.
+        // Sent after the repeated one, to the same queue: when it is done, so is the other.
         var last = await CreateOrderAsync(product.Id, 1);
         await WaitForStatusAsync(last.Id, SalesOrderStatus.Reserved);
 

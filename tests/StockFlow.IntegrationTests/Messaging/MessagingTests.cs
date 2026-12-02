@@ -2,13 +2,18 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using RabbitMQ.Client;
 using StockFlow.Application.Common.Events;
+using StockFlow.Application.Products;
+using StockFlow.Domain.Products;
 using StockFlow.Infrastructure;
 using StockFlow.Infrastructure.Messaging;
+using StockFlow.Infrastructure.Persistence;
 using StockFlow.IntegrationTests.Persistence;
 using Testcontainers.RabbitMq;
 
@@ -75,6 +80,50 @@ public sealed class SecondConsumer(Inbox inbox) : IEventConsumer<SomethingHappen
         inbox.Receive(nameof(SecondConsumer), integrationEvent);
         return Task.CompletedTask;
     }
+}
+
+/// <summary>Holds the consumers until all the expected ones have arrived.</summary>
+public sealed class Gate(int expected)
+{
+    private readonly TaskCompletionSource _open = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private int _arrived;
+
+    public int Arrived => Volatile.Read(ref _arrived);
+
+    public Task ArriveAsync()
+    {
+        if (Interlocked.Increment(ref _arrived) >= expected)
+        {
+            _open.TrySetResult();
+        }
+
+        return _open.Task.WaitAsync(TimeSpan.FromSeconds(20));
+    }
+}
+
+/// <summary>Not idempotent by itself: each time it runs, there is one more product with the name of the event.</summary>
+public sealed class ProductCreator(IProductRepository products, Gate gate) : IEventConsumer<SomethingHappened>
+{
+    public async Task ConsumeAsync(SomethingHappened integrationEvent, CancellationToken cancellationToken)
+    {
+        products.Add(Product.Create(Sku.Create($"MSG-{Guid.NewGuid():N}"[..20]), integrationEvent.EventId.ToString(), 1.25m, 7));
+        await gate.ArriveAsync();
+    }
+}
+
+/// <summary>Fails one save, counted among all the contexts of the host.</summary>
+public sealed class FailSave(int number) : SaveChangesInterceptor
+{
+    private int _saves;
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default) =>
+        Interlocked.Increment(ref _saves) == number
+            ? throw new InvalidOperationException("Planned failure.")
+            : ValueTask.FromResult(result);
 }
 
 public sealed class MessagingTests(SqlServerFixture database, RabbitMqFixture broker) : IClassFixture<RabbitMqFixture>
@@ -144,14 +193,81 @@ public sealed class MessagingTests(SqlServerFixture database, RabbitMqFixture br
         await PublishAsync(host, last);
 
         // The queue is handled in order, so the repeated event is settled when the last one arrives.
-        while (inbox.Attempts(nameof(FirstConsumer)) < 2)
-        {
-            await Task.Delay(20, Ct);
-        }
+        await WaitUntilAsync(() => Task.FromResult(inbox.Attempts(nameof(FirstConsumer)) >= 2));
 
         await host.StopAsync(Ct);
         inbox.Received.ShouldBe([repeated.EventId, last.EventId]);
         (await broker.CountAsync(_queue, Ct)).ShouldBe(0u);
+    }
+
+    /// <param name="failedSave">The second one only exists if the effect and the mark are saved apart.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task FailedSave_ShouldKeepTheEffectAndTheMarkTogether(int failedSave)
+    {
+        var failSave = new FailSave(failedSave);
+        using var host = BuildHost(broker.ConnectionString, new Inbox(), services => services
+            .AddSingleton(new Gate(expected: 1))
+            .ConfigureDbContext<StockFlowDbContext>(options => options.AddInterceptors(failSave))
+            .AddEventConsumer<SomethingHappened, ProductCreator>(_queue));
+        await host.StartAsync(Ct);
+        await broker.WaitForConsumerAsync(_queue, Ct);
+        var sent = SomethingHappened.New();
+
+        await PublishAsync(host, sent);
+
+        await WaitUntilAsync(async () => await CountMarksAsync(sent) == 1);
+        await host.StopAsync(Ct);
+        (await CountProductsAsync(sent)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task SameEvent_HandledByTwoWorkersAtOnce_ShouldTakeEffectOnce()
+    {
+        // Two listeners get one copy each, and the gate only opens when both are past the check
+        // for a repeated event.
+        var gate = new Gate(expected: 2);
+        using var first = BuildProductCreator();
+        using var second = BuildProductCreator();
+        await Task.WhenAll(first.StartAsync(Ct), second.StartAsync(Ct));
+        await broker.WaitForConsumerAsync(_queue, Ct, count: 2);
+        var sent = SomethingHappened.New();
+
+        await PublishAsync(first, sent);
+        await PublishAsync(first, sent);
+
+        await WaitUntilAsync(async () => await CountMarksAsync(sent) == 1);
+        await Task.WhenAll(first.StopAsync(Ct), second.StopAsync(Ct));
+        gate.Arrived.ShouldBe(2);
+        (await CountProductsAsync(sent)).ShouldBe(1);
+
+        IHost BuildProductCreator() => BuildHost(broker.ConnectionString, new Inbox(), services => services
+            .AddSingleton(gate)
+            .AddEventConsumer<SomethingHappened, ProductCreator>(_queue));
+    }
+
+    private async Task<int> CountMarksAsync(SomethingHappened integrationEvent)
+    {
+        await using var context = database.CreateContext();
+        return await context.ProcessedMessages.CountAsync(m => m.EventId == integrationEvent.EventId && m.Consumer == _queue, Ct);
+    }
+
+    private async Task<int> CountProductsAsync(SomethingHappened integrationEvent)
+    {
+        await using var context = database.CreateContext();
+        var name = integrationEvent.EventId.ToString();
+        return await context.Products.CountAsync(p => p.Name == name, Ct);
+    }
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!await condition())
+        {
+            (DateTime.UtcNow < deadline).ShouldBeTrue("The condition was not met in time.");
+            await Task.Delay(50, Ct);
+        }
     }
 
     [Fact]

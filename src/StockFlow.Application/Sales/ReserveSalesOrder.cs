@@ -5,7 +5,7 @@ using StockFlow.Application.Stock;
 namespace StockFlow.Application.Sales;
 
 /// <summary>
-/// Tries again to reserve an order that is waiting for stock. It stays AwaitingStock while any item is short;
+/// Tries to reserve a new or waiting order now, without the Worker. It is AwaitingStock while any item is short;
 /// a reserved order is left as it is.
 /// </summary>
 public sealed record ReserveSalesOrderCommand(Guid Id) : ICommand<SalesOrderResponse>;

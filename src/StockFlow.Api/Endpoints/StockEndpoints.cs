@@ -23,7 +23,7 @@ internal static class StockEndpoints
             .WithDescription(
                 "Outbound and negative adjustments can only take the available balance, since reserved stock belongs " +
                 "to sales orders (422 `stock.insufficient_stock`). `Sale` is not accepted: sales leave stock by shipping a sales order. " +
-                "When two requests change the same balance at once, the second gets 409 `stock.concurrency_conflict`. " +
+                "When another request or the Worker changes the same balance at once, the answer is 409 `stock.concurrency_conflict`: try again. " +
                 "The Location header points to the movement history.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
