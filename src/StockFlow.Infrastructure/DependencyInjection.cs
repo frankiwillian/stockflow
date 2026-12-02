@@ -43,7 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IAbcReportReader, AbcReportReader>();
         services.AddScoped<IReplenishmentReader, ReplenishmentReader>();
-        services.AddEventPublisher();
+        services.AddMessaging();
 
         services.AddSingleton(provider => GetReplenishmentParameters(provider.GetRequiredService<IConfiguration>()));
 

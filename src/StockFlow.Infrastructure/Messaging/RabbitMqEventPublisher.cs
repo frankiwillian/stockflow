@@ -1,30 +1,33 @@
+using System.Text;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
-using StockFlow.Application.Common.Events;
 
 namespace StockFlow.Infrastructure.Messaging;
 
-internal sealed class RabbitMqEventPublisher(RabbitMqSender sender) : IEventPublisher
+internal sealed class RabbitMqEventPublisher(RabbitMqSender sender, ILogger<RabbitMqEventPublisher> logger)
 {
-    public Task PublishAsync<TEvent>(TEvent integrationEvent, string? correlationId, CancellationToken cancellationToken)
-        where TEvent : IIntegrationEvent
+    /// <summary>Returns only after the broker confirms the event, and throws otherwise.</summary>
+    public async Task PublishAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         var properties = new BasicProperties
         {
-            MessageId = integrationEvent.EventId.ToString(),
-            Type = TEvent.EventType,
-            Timestamp = new AmqpTimestamp(integrationEvent.OccurredAt.ToUnixTimeSeconds()),
-            CorrelationId = correlationId,
+            MessageId = message.EventId.ToString(),
+            Type = message.EventType,
+            Timestamp = new AmqpTimestamp(message.OccurredAt.ToUnixTimeSeconds()),
+            CorrelationId = message.CorrelationId,
             ContentType = "application/json",
             DeliveryMode = DeliveryModes.Persistent,
         };
 
         // Not mandatory: an event that nobody listens to is normal in publish/subscribe.
-        return sender.SendAsync(
+        await sender.SendAsync(
             RabbitMqTopology.EventsExchange,
-            TEvent.EventType,
+            message.EventType,
             mandatory: false,
             properties,
-            EventSerializer.Serialize(integrationEvent),
+            Encoding.UTF8.GetBytes(message.Payload),
             cancellationToken);
+
+        OutboxLog.Published(logger, message.EventType, message.EventId, message.CorrelationId);
     }
 }

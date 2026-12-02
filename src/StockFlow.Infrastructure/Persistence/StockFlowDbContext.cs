@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using StockFlow.Domain.Products;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
+using StockFlow.Infrastructure.Messaging;
 using StockFlow.Infrastructure.Persistence.Configurations;
 
 namespace StockFlow.Infrastructure.Persistence;
@@ -15,6 +16,8 @@ public sealed class StockFlowDbContext(DbContextOptions<StockFlowDbContext> opti
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

@@ -5,7 +5,9 @@ namespace StockFlow.Infrastructure.Messaging;
 
 /// <summary>Sends messages and waits for the broker to confirm each one.</summary>
 internal sealed class RabbitMqSender(
-    [FromKeyedServices(RabbitMqConnection.Publishing)] RabbitMqConnection connection) : IAsyncDisposable
+    [FromKeyedServices(RabbitMqConnection.Publishing)] RabbitMqConnection connection,
+    IEnumerable<EventSubscription> subscriptions,
+    RabbitMqOptions options) : IAsyncDisposable
 {
     // A broker under a resource alarm accepts the connection and never confirms.
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
@@ -71,8 +73,13 @@ internal sealed class RabbitMqSender(
         var channel = await current.CreateChannelAsync(WithConfirmations, cancellationToken);
         try
         {
-            // The Api may publish before the Worker ever ran, and publishing to a missing exchange fails.
+            // An event sent before the queue of its consumer exists is lost, so they are declared first.
+            // The broker may also have lost them since the last connection.
             await RabbitMqTopology.DeclareExchangeAsync(channel, cancellationToken);
+            foreach (var subscription in subscriptions)
+            {
+                await RabbitMqTopology.DeclareQueuesAsync(channel, subscription, options.RetryDelays, cancellationToken);
+            }
         }
         catch
         {

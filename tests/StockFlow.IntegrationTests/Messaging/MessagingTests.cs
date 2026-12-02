@@ -107,7 +107,7 @@ public sealed class MessagingTests(RabbitMqFixture broker) : IClassFixture<Rabbi
     }
 
     private static Task PublishAsync(IHost host, SomethingHappened integrationEvent, string? correlationId = null) =>
-        host.Services.GetRequiredService<IEventPublisher>().PublishAsync(integrationEvent, correlationId, Ct);
+        host.Services.GetRequiredService<RabbitMqEventPublisher>().PublishAsync(OutboxMessage.From(integrationEvent, correlationId), Ct);
 
     [Fact]
     public async Task Publish_ShouldDeliverTheEventToTheConsumer()
