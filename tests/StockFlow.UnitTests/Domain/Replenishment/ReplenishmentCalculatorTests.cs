@@ -111,8 +111,21 @@ public class ReplenishmentCalculatorTests
         var levels = ReplenishmentCalculator.Calculate(product, demand, Default);
 
         levels.SafetyStock.ShouldBe(15); // 1.65 × 3 × √9 = 14.85
-        levels.ReorderPoint.ShouldBe(20); // 0.5 × 9 + 15 = 19.5 (it uses the rounded safety stock)
+        levels.ReorderPoint.ShouldBe(20); // 0.5 × 9 + 15 = 19.5
         levels.EconomicOrderQuantity.ShouldBe(72); // √(2 × 182.5 × 50 / 5) = 60.42 → 61 → 6 packs of 12
+    }
+
+    [Fact]
+    public void Calculate_ShouldUseTheRoundedSafetyStockInTheReorderPoint()
+    {
+        var product = Product.Create(Sku.Create("ABC-123"), "Parafuso", unitCost: 20m, leadTimeDays: 1, packMultiple: 12);
+        var demand = OneSale(historyDays: 64, quantity: 16); // d̄ = 0.25 and σd = 2
+
+        var levels = ReplenishmentCalculator.Calculate(product, demand, Default);
+
+        levels.SafetyStock.ShouldBe(4); // 1.65 × 2 × √1 = 3.3
+        levels.ReorderPoint.ShouldBe(5); // 0.25 × 1 + 4 = 4.25 (with the raw 3.3 it would be 3.55 → 4)
+        levels.EconomicOrderQuantity.ShouldBe(48); // √(2 × 91.25 × 50 / 5) = 42.72 → 43 → 4 packs of 12
     }
 
     [Fact]
