@@ -144,7 +144,7 @@ Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada 
 |---|---|
 | `POST /api/products` | Cadastra o produto (e o saldo zerado) |
 | `GET /api/products?search=&page=&pageSize=` | Lista paginada. A busca aceita parte do nome ou o SKU exato |
-| `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação) |
+| `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação e sem pedido de venda) |
 | `POST /api/products/{id}/stock/movements` | Entrada (`Inbound`), saída (`Outbound`, só do disponível) ou ajuste (`Adjustment`, com motivo) |
 | `GET /api/products/{id}/stock` | Saldo físico, reservado e disponível |
 | `GET /api/products/{id}/stock/movements` | Histórico paginado, do mais recente para o mais antigo |
@@ -162,7 +162,7 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 |---|---|
 | 400 | Campos inválidos (`request.validation`, com os erros por campo em `errors`) ou requisição malformada (`request.invalid`) |
 | 404 | Produto ou pedido não encontrado |
-| 409 | SKU duplicado, produto com movimentação ou atualização concorrente |
+| 409 | SKU duplicado, produto com movimentação ou pedido, ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` ou `sales_order.invalid_status` |
 
 ### Saúde e logs

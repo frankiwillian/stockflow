@@ -287,6 +287,19 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
     }
 
     [Fact]
+    public async Task DeleteProduct_WithASalesOrder_ShouldReturn409()
+    {
+        // No movements yet, so only the order (AwaitingStock) refers to the product.
+        var productId = await CreateProductWithStockAsync(0);
+        await CreateOrderAsync((productId, 1));
+
+        var response = await Client.DeleteAsync($"/api/products/{productId}", Ct);
+
+        CodeOf(await ReadProblemAsync(response, HttpStatusCode.Conflict)).ShouldBe("conflict.related_records");
+        (await Client.GetAsync($"/api/products/{productId}", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task RegisterMovement_WithSaleType_ShouldReturn400()
     {
         var productId = await CreateProductWithStockAsync(10);
