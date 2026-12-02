@@ -1,0 +1,39 @@
+using StockFlow.Domain.Replenishment;
+
+namespace StockFlow.Application.Replenishment;
+
+public sealed record ReplenishmentResponse
+{
+    /// <example>0193a8f2-6c1e-7a4b-9d3e-2f6b8c0a1e57</example>
+    public Guid ProductId { get; init; }
+
+    /// <example>PAR-M8-50</example>
+    public required string Sku { get; init; }
+
+    /// <example>Parafuso sextavado M8 x 50 mm</example>
+    public required string Name { get; init; }
+
+    /// <summary>On-hand balance minus reservations.</summary>
+    /// <example>95</example>
+    public int Available { get; init; }
+
+    /// <summary>Extra stock that covers demand above the average during the lead time.</summary>
+    /// <example>20</example>
+    public int SafetyStock { get; init; }
+
+    /// <summary>Buy when the available balance is at or below this quantity.</summary>
+    /// <example>110</example>
+    public int ReorderPoint { get; init; }
+
+    /// <summary>How much to buy, a multiple of the product's pack. Zero when there is no demand.</summary>
+    /// <example>276</example>
+    public int EconomicOrderQuantity { get; init; }
+
+    /// <summary>Stockout, Attention or Ok.</summary>
+    /// <example>Attention</example>
+    public ReplenishmentStatus Status { get; init; }
+
+    /// <summary>Where the demand came from. With None there is no data to calculate from, so the levels are zero.</summary>
+    /// <example>SalesHistory</example>
+    public DemandSource DemandSource { get; init; }
+}
