@@ -18,13 +18,10 @@ internal sealed class RabbitMqHealthCheck(IConfiguration configuration) : IHealt
 
         try
         {
-            var factory = new ConnectionFactory
-            {
-                Uri = new Uri(connectionString),
-                RequestedConnectionTimeout = TimeSpan.FromSeconds(2),
-                AutomaticRecoveryEnabled = false,
-                ClientProvidedName = "stockflow-health",
-            };
+            var factory = RabbitMqConnection.CreateFactory(configuration);
+            factory.RequestedConnectionTimeout = TimeSpan.FromSeconds(2);
+            factory.AutomaticRecoveryEnabled = false;
+            factory.ClientProvidedName = "stockflow-health";
 
             await using var connection = await factory.CreateConnectionAsync(cancellationToken);
 

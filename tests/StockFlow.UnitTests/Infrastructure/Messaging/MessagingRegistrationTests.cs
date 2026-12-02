@@ -37,6 +37,7 @@ public class MessagingRegistrationTests
     [Theory]
     [InlineData("amqp://user:hunter2@127.0.0.1:5672/")]
     [InlineData("amqps://user:hunter2@broker.example/vhost")]
+    [InlineData("amqp://user:with:colon@127.0.0.1:5672/")]
     public void ValidateRabbitMqConnectionString_WithAnAmqpAddress_ShouldPass(string connectionString) =>
         Should.NotThrow(() => Configuration(connectionString).ValidateRabbitMqConnectionString());
 
@@ -45,6 +46,7 @@ public class MessagingRegistrationTests
     [InlineData("")]
     [InlineData("127.0.0.1:5672")]
     [InlineData("http://user:hunter2@127.0.0.1:5672/")]
+    [InlineData("amqp://user:hunter2@127.0.0.1:5672/two/segments")]
     public void ValidateRabbitMqConnectionString_WithAnythingElse_ShouldNameTheKeyAndHideTheValue(string? connectionString)
     {
         var message = Should.Throw<InvalidOperationException>(

@@ -1,10 +1,15 @@
+using Microsoft.Extensions.DependencyInjection;
 using RabbitMQ.Client;
 
 namespace StockFlow.Infrastructure.Messaging;
 
 /// <summary>Sends messages and waits for the broker to confirm each one.</summary>
-internal sealed class RabbitMqSender(RabbitMqConnection connection) : IAsyncDisposable
+internal sealed class RabbitMqSender(
+    [FromKeyedServices(RabbitMqConnection.Publishing)] RabbitMqConnection connection) : IAsyncDisposable
 {
+    // A broker under a resource alarm accepts the connection and never confirms.
+    private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
+
     private static readonly CreateChannelOptions WithConfirmations =
         new(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true);
 
@@ -18,6 +23,7 @@ internal sealed class RabbitMqSender(RabbitMqConnection connection) : IAsyncDisp
     /// <param name="properties">Metadata of the message.</param>
     /// <param name="body">Content of the message.</param>
     /// <param name="cancellationToken">Cancels the wait for the confirmation.</param>
+    /// <exception cref="TimeoutException">The broker did not confirm in time. It may have received the message.</exception>
     public async Task SendAsync(
         string exchange,
         string routingKey,
@@ -26,15 +32,25 @@ internal sealed class RabbitMqSender(RabbitMqConnection connection) : IAsyncDisp
         ReadOnlyMemory<byte> body,
         CancellationToken cancellationToken)
     {
-        await _lock.WaitAsync(cancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(SendTimeout);
+
         try
         {
-            var channel = await GetChannelAsync(cancellationToken);
-            await channel.BasicPublishAsync(exchange, routingKey, mandatory, properties, body, cancellationToken);
+            await _lock.WaitAsync(timeout.Token);
+            try
+            {
+                var channel = await GetChannelAsync(timeout.Token);
+                await channel.BasicPublishAsync(exchange, routingKey, mandatory, properties, body, timeout.Token);
+            }
+            finally
+            {
+                _lock.Release();
+            }
         }
-        finally
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            _lock.Release();
+            throw new TimeoutException($"RabbitMQ did not confirm the message within {SendTimeout.TotalSeconds} s.", exception);
         }
     }
 
@@ -52,11 +68,20 @@ internal sealed class RabbitMqSender(RabbitMqConnection connection) : IAsyncDisp
         }
 
         var current = await connection.GetAsync(cancellationToken);
-        _channel = await current.CreateChannelAsync(WithConfirmations, cancellationToken);
+        var channel = await current.CreateChannelAsync(WithConfirmations, cancellationToken);
+        try
+        {
+            // The Api may publish before the Worker ever ran, and publishing to a missing exchange fails.
+            await RabbitMqTopology.DeclareExchangeAsync(channel, cancellationToken);
+        }
+        catch
+        {
+            await channel.DisposeAsync();
+            throw;
+        }
 
-        // The Api may publish before the Worker ever ran, and publishing to a missing exchange fails.
-        await RabbitMqTopology.DeclareExchangeAsync(_channel, cancellationToken);
-        return _channel;
+        _channel = channel;
+        return channel;
     }
 
     public async ValueTask DisposeAsync()

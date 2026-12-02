@@ -33,14 +33,19 @@ public static class MessagingServiceCollectionExtensions
     /// <summary>For hosts that cannot work without the broker: fail on startup with a clear message.</summary>
     /// <exception cref="InvalidOperationException">The connection string is not set or is not an AMQP address.</exception>
     public static void ValidateRabbitMqConnectionString(this IConfiguration configuration) =>
-        RabbitMqConnection.GetUri(configuration);
+        RabbitMqConnection.CreateFactory(configuration);
 
     internal static IServiceCollection AddEventPublisher(this IServiceCollection services)
     {
         services.TryAddSingleton(new RabbitMqOptions());
-        services.TryAddSingleton<RabbitMqConnection>();
+        services.AddConnection(RabbitMqConnection.Publishing);
+        services.AddConnection(RabbitMqConnection.Consuming);
         services.TryAddSingleton<RabbitMqSender>();
         services.TryAddSingleton<IEventPublisher, RabbitMqEventPublisher>();
         return services;
     }
+
+    private static void AddConnection(this IServiceCollection services, string name) =>
+        services.TryAddKeyedSingleton(name, (provider, _) =>
+            new RabbitMqConnection(provider.GetRequiredService<IConfiguration>(), name));
 }

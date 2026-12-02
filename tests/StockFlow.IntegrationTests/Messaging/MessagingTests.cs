@@ -29,6 +29,11 @@ public sealed class Inbox
 
     public int FailuresBeforeSuccess { get; init; }
 
+    /// <summary>Keeps the consumer busy, ignoring cancellation, until the test completes it.</summary>
+    public Task Hold { get; init; } = Task.CompletedTask;
+
+    public ConcurrentQueue<DateTimeOffset> AttemptTimes { get; } = new();
+
     public int Attempts(string consumer) => _attempts.GetValueOrDefault(consumer);
 
     public Task<SomethingHappened> ConsumedBy(string consumer) =>
@@ -36,6 +41,7 @@ public sealed class Inbox
 
     public void Receive(string consumer, SomethingHappened integrationEvent)
     {
+        AttemptTimes.Enqueue(DateTimeOffset.UtcNow);
         var attempt = _attempts.AddOrUpdate(consumer, 1, (_, count) => count + 1);
         if (attempt <= FailuresBeforeSuccess)
         {
@@ -51,10 +57,10 @@ public sealed class Inbox
 
 public sealed class FirstConsumer(Inbox inbox) : IEventConsumer<SomethingHappened>
 {
-    public Task ConsumeAsync(SomethingHappened integrationEvent, CancellationToken cancellationToken)
+    public async Task ConsumeAsync(SomethingHappened integrationEvent, CancellationToken cancellationToken)
     {
         inbox.Receive(nameof(FirstConsumer), integrationEvent);
-        return Task.CompletedTask;
+        await inbox.Hold;
     }
 }
 
@@ -148,6 +154,11 @@ public sealed class MessagingTests(RabbitMqFixture broker) : IClassFixture<Rabbi
 
         (await inbox.ConsumedBy(nameof(FirstConsumer))).ShouldBe(sent);
         inbox.Attempts(nameof(FirstConsumer)).ShouldBe(3);
+
+        // The broker held the message for each delay. The margin covers the precision of its timer.
+        var times = inbox.AttemptTimes.ToArray();
+        (times[1] - times[0]).ShouldBeGreaterThan(TimeSpan.FromMilliseconds(90));
+        (times[2] - times[1]).ShouldBeGreaterThan(TimeSpan.FromMilliseconds(190));
         await host.StopAsync(Ct);
         (await broker.CountAsync(RabbitMqTopology.DeadLetterQueue(_queue), Ct)).ShouldBe(0u);
     }
@@ -169,6 +180,9 @@ public sealed class MessagingTests(RabbitMqFixture broker) : IClassFixture<Rabbi
         dead.BasicProperties.CorrelationId.ShouldBe("request-42");
         var error = dead.BasicProperties.Headers!["x-stockflow-error"].ShouldBeOfType<byte[]>();
         Encoding.UTF8.GetString(error).ShouldBe(nameof(InvalidOperationException));
+
+        // Moved back by hand, it gets every attempt again.
+        dead.BasicProperties.Headers["x-stockflow-retries"].ShouldBe(0);
         await host.StopAsync(Ct);
     }
 
@@ -192,12 +206,38 @@ public sealed class MessagingTests(RabbitMqFixture broker) : IClassFixture<Rabbi
     }
 
     [Fact]
+    public async Task Stop_WithAConsumerAtWork_ShouldLetItFinishAndNotRepeatTheMessage()
+    {
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inbox = new Inbox { Hold = hold.Task };
+        using var host = await StartHostAsync(inbox);
+        await PublishAsync(host, SomethingHappened.New());
+        await inbox.ConsumedBy(nameof(FirstConsumer));
+
+        // Waiting behind the first one: it must stay in the queue, untouched.
+        await PublishAsync(host, SomethingHappened.New());
+
+        var stopping = host.StopAsync(Ct);
+        await Task.Delay(300, Ct);
+        hold.SetResult();
+        await stopping;
+
+        inbox.Attempts(nameof(FirstConsumer)).ShouldBe(1);
+        (await broker.CountAsync(_queue, Ct)).ShouldBe(1u);
+    }
+
+    [Fact]
     public async Task LostConnection_ShouldReconnectAndKeepConsuming()
     {
         var inbox = new Inbox();
         using var host = await StartHostAsync(inbox);
+        var before = await host.Services.GetRequiredKeyedService<RabbitMqConnection>(RabbitMqConnection.Consuming).GetAsync(Ct);
 
         await broker.DropConnectionsAsync(Ct);
+        while (before.IsOpen)
+        {
+            await Task.Delay(20, Ct);
+        }
 
         // The queue keeps the events of a consumer that is away, so there is no need to wait for it.
         var sent = SomethingHappened.New();

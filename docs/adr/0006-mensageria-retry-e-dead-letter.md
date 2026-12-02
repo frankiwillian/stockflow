@@ -45,12 +45,15 @@ flowchart LR
 - **A entrega é "pelo menos uma vez".** O publisher espera a confirmação do broker, e o consumidor só confirma a mensagem depois de tratá-la ou de copiá-la para outra fila. Uma queda no meio repete a mensagem, mas não a perde. Por isso os consumidores precisam ser idempotentes (S3-03).
 - **A mensagem** é o evento em JSON, com id, tipo, data e correlation id também nas propriedades AMQP. Campos novos são ignorados por quem não os conhece. Campos obrigatórios ausentes tornam a mensagem ilegível.
 - **A reconexão é do projeto**, e não a automática do cliente. Assim há um caminho só para "o broker ainda não subiu" e "a conexão caiu": declarar tudo e consumir de novo.
+- **Publicar e consumir usam conexões separadas.** Com pouco disco ou memória, o broker bloqueia quem publica, e os consumidores precisam continuar esvaziando as filas.
+- **Ao parar, o Worker termina a mensagem em andamento** (até 20 s) e a confirma. As que só estavam esperando voltam para a fila.
 - **O tipo do erro vai no cabeçalho** da mensagem que falhou, sem o texto da exceção, que pode ter dados pessoais. O detalhe fica no log.
 
 ## Consequências
 - Fica mais fácil: criar um consumidor novo (uma classe e uma linha de registro) e ver no painel do RabbitMQ o que está esperando e o que falhou de vez.
 - Fica mais difícil: cada consumidor cria cinco filas. A ordem entre eventos não é garantida quando há retry, então nenhum consumidor pode depender dela.
 - **Limite conhecido:** um evento publicado antes de a fila do consumidor existir não chega a ele. As filas são criadas quando o Worker conecta pela primeira vez e depois permanecem. O outbox (S3-02) precisa levar isso em conta.
-- **Sem reprocessamento automático:** tirar uma mensagem da `.dead` é manual, pelo painel.
+- **Sem reprocessamento automático:** tirar uma mensagem da `.dead` é manual, pelo painel. A contagem é zerada, então ela volta com todas as tentativas.
+- **Plano gratuito da demo:** o CloudAMQP apaga filas paradas em 28 dias ([ADR 0003](0003-dependencias-licencas-projeto-gratuito.md)), e a `.dead` não tem consumidor. O que cair nela precisa ser olhado antes disso. O limite de 100 filas comporta cerca de 20 consumidores.
 - Mudar os intervalos cria filas de espera novas, porque o TTL de uma fila não pode ser alterado. As antigas precisam ser apagadas à mão, depois de vazias.
 - Revisitar se: a ordem dos eventos virar requisito, o volume pedir mais de um Worker com filas particionadas, ou a operação precisar reprocessar a `.dead` com frequência.
