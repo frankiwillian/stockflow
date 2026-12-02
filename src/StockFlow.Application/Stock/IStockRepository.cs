@@ -1,4 +1,5 @@
 using StockFlow.Application.Common;
+using StockFlow.Application.Products;
 using StockFlow.Domain.Stock;
 
 namespace StockFlow.Application.Stock;
@@ -17,4 +18,14 @@ public interface IStockRepository
     void Remove(StockItem item);
 
     void AddMovement(StockMovement movement);
+}
+
+internal static class StockRepositoryExtensions
+{
+    // Every product gets its stock item on creation, so a missing item means a missing product.
+    public static async Task<StockItem> GetRequiredByProductIdAsync(
+        this IStockRepository stock,
+        Guid productId,
+        CancellationToken cancellationToken) =>
+        await stock.GetByProductIdAsync(productId, cancellationToken) ?? throw ProductErrors.NotFound(productId);
 }

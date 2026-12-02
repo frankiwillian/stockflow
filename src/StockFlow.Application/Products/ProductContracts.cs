@@ -31,6 +31,9 @@ public sealed record CreateProductRequest
     /// <summary>Daily demand used while the product has less than 30 days of sales history.</summary>
     /// <example>12.5</example>
     public decimal? ManualDailyDemand { get; init; }
+
+    public CreateProductCommand ToCommand() =>
+        new(Sku, Name, UnitCost, LeadTimeDays, ServiceLevel, PackMultiple, ManualDailyDemand);
 }
 
 /// <summary>
@@ -62,6 +65,9 @@ public sealed record UpdateProductRequest
     /// <summary>Daily demand used while the product has less than 30 days of sales history.</summary>
     /// <example>12.5</example>
     public decimal? ManualDailyDemand { get; init; }
+
+    public UpdateProductCommand ToCommand(Guid id) =>
+        new(id, Name, UnitCost, LeadTimeDays, ServiceLevel, PackMultiple, ManualDailyDemand);
 }
 
 public sealed record ProductResponse

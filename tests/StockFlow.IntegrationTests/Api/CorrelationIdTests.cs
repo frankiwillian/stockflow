@@ -78,6 +78,20 @@ public sealed class CorrelationIdTests(SqlServerFixture database) : IAsyncDispos
     }
 
     [Fact]
+    public async Task ValidationProblem_ShouldCarryCodeAndCorrelationId()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.SendAsync(Get("/api/products?page=0", "validacao-7"), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct))!;
+        problem.Errors.Keys.ShouldBe(["Page"]);
+        problem.Extensions["code"]!.ToString().ShouldBe("request.validation");
+        problem.Extensions["correlationId"]!.ToString().ShouldBe("validacao-7");
+    }
+
+    [Fact]
     public async Task Logs_ShouldCarryCorrelationId()
     {
         _loggingFactory = new ApiFactory(database.ConnectionString, logSink: _logs);
