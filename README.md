@@ -72,8 +72,9 @@ flowchart LR
 | Sprint | Objetivo | Situação |
 |---|---|---|
 | 0 | Fundação: solução .NET 10, Docker Compose, CI, README e ADRs | ✅ Concluído (10/10 pontos) |
-| 1 | Catálogo de produtos e movimentação de estoque | 🚧 Em andamento |
-| 2+ | Reposição inteligente, pedidos, curva ABC, multiempresa e painel Angular | ⏳ No [backlog](docs/scrum/backlog.md) |
+| 1 | Catálogo de produtos e movimentação de estoque | ✅ Concluído (20/20 pontos) |
+| 2 | Pedidos de venda, CQRS, cálculos de reposição e curva ABC | 🚧 Em andamento |
+| 3+ | Mensageria, segurança e multiempresa, painel Angular e deploy | ⏳ No [backlog](docs/scrum/backlog.md) |
 
 ## Como rodar
 
