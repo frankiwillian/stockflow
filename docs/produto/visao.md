@@ -74,8 +74,9 @@ Ou seja: quando o saldo disponível chegar a 110, o sistema sugere comprar 276.
 - **Uma aberta por produto.** Enquanto o comprador não decide, o mesmo produto não gera outra.
 - **Decisão:** aberta → aprovada ou rejeitada, com quem decidiu e quando. É final: repetir a mesma decisão não faz nada, e trocá-la não é permitido.
 - **Aprovar não mexe no estoque.** A mercadoria entra depois, por uma entrada normal. Pedido ao fornecedor está fora do MVP.
-- **O que não gera sugestão:** um produto que fica abaixo do PP sem movimentação, porque a demanda subiu, o cadastro mudou ou ele nunca teve saldo. Ele aparece como Atenção ou Ruptura na situação de reposição.
-- **Entrega parcial:** se ela não passa do PP, gera uma sugestão nova, que o comprador pode rejeitar.
+- **O que não gera sugestão:** um produto que fica abaixo do PP porque o PP subiu (a demanda cresceu ou o cadastro mudou) ou porque nunca teve saldo. As vendas seguintes também não geram, porque o saldo já estava abaixo: só um novo cruzamento ou uma entrada insuficiente. Até lá, ele aparece como Atenção ou Ruptura na situação de reposição.
+- **Produto já reabastecido:** se a mercadoria chega antes de o Worker avaliar a queda, não há sugestão.
+- **Quando pode repetir com a compra a caminho:** numa entrega parcial que não passa do PP, ou quando um cancelamento leva o saldo acima do PP e uma venda nova o cruza outra vez. O comprador pode rejeitar.
 
 ### Curva ABC
 1. Valor de consumo de cada produto nos últimos 12 meses = quantidade vendida × custo unitário.

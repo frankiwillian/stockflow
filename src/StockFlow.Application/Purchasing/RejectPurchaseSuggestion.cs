@@ -4,7 +4,7 @@ using StockFlow.Application.Products;
 
 namespace StockFlow.Application.Purchasing;
 
-/// <summary>Rejects an open suggestion. The next one comes when the balance reaches the reorder point again. Rejecting twice changes nothing.</summary>
+/// <summary>Rejects an open suggestion. The next one comes when the balance reaches the reorder point again, or when goods arrive and are not enough. Rejecting twice changes nothing.</summary>
 public sealed record RejectPurchaseSuggestionCommand(Guid Id) : ICommand<PurchaseSuggestionResponse>;
 
 internal sealed class RejectPurchaseSuggestionHandler(

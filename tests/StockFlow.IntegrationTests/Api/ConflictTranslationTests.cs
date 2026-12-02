@@ -188,8 +188,10 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
         var product = await CreateProductAsync();
         await AddSuggestionAsync(PurchaseSuggestion.Create(product.Id, 276, 110, 110, Now));
 
-        await Should.ThrowAsync<ConflictException>(() =>
+        var exception = await Should.ThrowAsync<ConflictException>(() =>
             AddSuggestionAsync(PurchaseSuggestion.Create(product.Id, 276, 110, 110, Now)));
+
+        exception.Code.ShouldBe("conflict.duplicate_key");
     }
 
     private async Task AddSuggestionAsync(PurchaseSuggestion suggestion)

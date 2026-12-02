@@ -170,4 +170,18 @@ public sealed class PurchaseSuggestionFlowTests(IsolatedDatabaseFixture database
         (await CountDeadAsync()).ShouldBe(0u);
         await Task.WhenAll(first.StopAsync(Ct), second.StopAsync(Ct));
     }
+
+    [Fact]
+    public async Task ProductRestockedWhileTheWorkerWasDown_ShouldNotBeSuggested()
+    {
+        var product = await CreateProductWithDemandAsync();
+        await ReceiveAsync(product.Id, 100);
+        await ReceiveAsync(product.Id, 10, StockMovementType.Outbound);
+        await ReceiveAsync(product.Id, 276);
+
+        using var worker = await StartWorkerAsync();
+
+        (await ListAsync(product.Id)).ShouldBeEmpty();
+        await worker.StopAsync(Ct);
+    }
 }

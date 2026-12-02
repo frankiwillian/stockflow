@@ -21,9 +21,11 @@ public sealed class CheckReorderPoint(
 
         foreach (var product in products)
         {
-            // The balances of the event and not the current one: each change is judged once, whenever it arrives.
+            // The event says whether this change called for a purchase, whenever it arrives. The balance of now says
+            // whether it still does: goods may have arrived meanwhile. A later fall has its own event.
             var change = changes[product.Product.Id];
-            if (product.Levels.IsTimeToBuy(change.AvailableBefore, change.AvailableAfter))
+            if (product.Levels.IsTimeToBuy(change.AvailableBefore, change.AvailableAfter)
+                && product.Available <= product.Levels.ReorderPoint)
             {
                 outbox.Add(new StockBelowReorderPoint(
                     Guid.CreateVersion7(),
