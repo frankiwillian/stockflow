@@ -21,6 +21,48 @@ public class SenderTests
     }
 
     [Fact]
+    public async Task Send_SameRequestTypeTwice_ShouldReuseTheDispatcher()
+    {
+        using var provider = new ServiceCollection()
+            .AddSingleton<CallLog>()
+            .AddScoped<IRequestHandler<Ping, string>, PingHandler>()
+            .BuildServiceProvider();
+        var sender = new Sender(provider);
+
+        (await sender.SendAsync(new Ping("one"), Ct)).ShouldBe("pong: one");
+        (await sender.SendAsync(new Ping("two"), Ct)).ShouldBe("pong: two");
+    }
+
+    [Fact]
+    public async Task Send_TwoRequestTypesWithTheSameResponse_ShouldReachTheirOwnHandlers()
+    {
+        using var provider = new ServiceCollection()
+            .AddSingleton<CallLog>()
+            .AddScoped<IRequestHandler<Ping, string>, PingHandler>()
+            .AddScoped<IRequestHandler<Echo, string>, EchoHandler>()
+            .BuildServiceProvider();
+        var sender = new Sender(provider);
+
+        (await sender.SendAsync(new Ping("x"), Ct)).ShouldBe("pong: x");
+        (await sender.SendAsync(new Echo("x"), Ct)).ShouldBe("echo: x");
+    }
+
+    [Fact]
+    public async Task Send_WhenABehaviorDoesNotCallNext_ShouldSkipTheHandler()
+    {
+        using var provider = new ServiceCollection()
+            .AddSingleton<CallLog>()
+            .AddScoped<IRequestHandler<Ping, string>, PingHandler>()
+            .AddScoped<IPipelineBehavior<Ping, string>, BlockingBehavior>()
+            .BuildServiceProvider();
+
+        var response = await new Sender(provider).SendAsync(new Ping("x"), Ct);
+
+        response.ShouldBe("blocked");
+        provider.GetRequiredService<CallLog>().Calls.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Send_ShouldRunBehaviorsInRegistrationOrder()
     {
         // Open generics, registered the same way AddApplication registers the real behaviors.
@@ -64,7 +106,21 @@ public class SenderTests
 
     public sealed record Ping(string Message) : IRequest<string>;
 
+    public sealed record Echo(string Message) : IRequest<string>;
+
     public sealed record Unhandled : IRequest<int>;
+
+    public sealed class EchoHandler : IRequestHandler<Echo, string>
+    {
+        public Task<string> HandleAsync(Echo request, CancellationToken cancellationToken) =>
+            Task.FromResult($"echo: {request.Message}");
+    }
+
+    public sealed class BlockingBehavior : IPipelineBehavior<Ping, string>
+    {
+        public Task<string> HandleAsync(Ping request, Func<Task<string>> nextStep, CancellationToken cancellationToken) =>
+            Task.FromResult("blocked");
+    }
 
     public sealed class CallLog
     {

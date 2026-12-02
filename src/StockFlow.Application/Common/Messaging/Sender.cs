@@ -10,18 +10,22 @@ namespace StockFlow.Application.Common.Messaging;
 /// </summary>
 internal sealed class Sender(IServiceProvider services) : ISender
 {
-    private static readonly ConcurrentDictionary<Type, object> Dispatchers = new();
-
     public Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var dispatcher = (Dispatcher<TResponse>)Dispatchers.GetOrAdd(
+        var dispatcher = DispatcherCache<TResponse>.Dispatchers.GetOrAdd(
             request.GetType(),
-            static requestType => Activator.CreateInstance(
+            static requestType => (Dispatcher<TResponse>)Activator.CreateInstance(
                 typeof(Dispatcher<,>).MakeGenericType(requestType, typeof(TResponse)))!);
 
         return dispatcher.DispatchAsync(request, services, cancellationToken);
+    }
+
+    // One cache per response type: the stored dispatcher always matches TResponse, so no cast can fail.
+    private static class DispatcherCache<TResponse>
+    {
+        public static readonly ConcurrentDictionary<Type, Dispatcher<TResponse>> Dispatchers = new();
     }
 
     private abstract class Dispatcher<TResponse>
