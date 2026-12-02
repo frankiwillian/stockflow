@@ -32,7 +32,8 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 ### Bibliotecas e ferramentas
 | Necessidade | Escolha | Licença | Descartado (motivo) |
 |---|---|---|---|
-| Mediator / CQRS | **A decidir no ADR da S2-01 (Sprint 2)**: mediator próprio ou alternativa MIT | — | MediatR 13+ (gratuidade condicionada). Pela regra deste ADR, ele só entra se o ADR da S2-01 justificar a exceção |
+| Mediator / CQRS | Mediator próprio ([ADR 0004](0004-cqrs-com-mediator-proprio.md)) | — (código do projeto) | MediatR 13+ (gratuidade condicionada); `Mediator` do martinothamar (MIT, ficou como alternativa no ADR 0004) |
+| Logging na Application | `Microsoft.Extensions.Logging.Abstractions` (só as interfaces, para o `LoggingBehavior`) | MIT | — |
 | Mensageria | `RabbitMQ.Client` com outbox próprio | Apache 2.0 / MPL 2.0 | MassTransit 9+ (comercial); MassTransit 8 (fim da manutenção oficial em 2026) |
 | Asserções nos testes | Shouldly | BSD-3 | FluentAssertions 8+ (comercial) |
 | Mocks | Moq | BSD-3 | — (a 4.20.0 trazia o SponsorLink, que foi removido na 4.20.2; o projeto usa a 4.21) |
