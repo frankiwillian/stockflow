@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Events;
 using StockFlow.Application.Products;
@@ -42,7 +43,7 @@ public sealed class RecordingConsumer(ReceivedEvents received, CorrelationContex
 }
 
 /// <summary>Fails the first commit, after the events of the batch went out: a crash between publishing and marking.</summary>
-public sealed class FailFirstCommit : DbTransactionInterceptor
+public sealed class FailFirstCommit(Exception failure) : DbTransactionInterceptor
 {
     private int _commits;
 
@@ -52,8 +53,30 @@ public sealed class FailFirstCommit : DbTransactionInterceptor
         InterceptionResult result,
         CancellationToken cancellationToken = default) =>
         Interlocked.Increment(ref _commits) == 1
-            ? throw new InvalidOperationException("Planned crash.")
+            ? throw failure
             : ValueTask.FromResult(result);
+}
+
+/// <summary>The messages the Worker logged.</summary>
+public sealed class LogRecorder : ILoggerProvider, ILogger
+{
+    private readonly ConcurrentQueue<string> _messages = new();
+
+    public bool Contains(string text) => _messages.Any(message => message.Contains(text, StringComparison.Ordinal));
+
+    public ILogger CreateLogger(string categoryName) => this;
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        _messages.Enqueue(formatter(state, exception));
+
+    public void Dispose()
+    {
+    }
 }
 
 /// <summary>An event the client refuses to send: its routing key is over the 255 bytes of AMQP.</summary>
@@ -125,6 +148,12 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
         return integrationEvent;
     }
 
+    private static async Task<OutboxResult> PublishPendingAsync(IHost host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<OutboxProcessor>().PublishPendingAsync(Ct);
+    }
+
     private async Task<List<OutboxMessage>> ReadOutboxAsync()
     {
         await using var context = _database.CreateContext();
@@ -180,13 +209,14 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     public async Task BrokerDownAtCommit_ShouldKeepTheEventAndDeliverItWhenTheBrokerComesUp()
     {
         var port = GetFreePort();
-        using var host = BuildWorker($"amqp://late:late@127.0.0.1:{port}/");
+        using var logs = new LogRecorder();
+        using var host = BuildWorker($"amqp://late:late@127.0.0.1:{port}/", services => services.AddLogging(logging => logging.AddProvider(logs)));
         await host.StartAsync(Ct);
 
         var sent = await SaveProductWithEventAsync(host, "OUTBOX-1");
 
-        // Enough for the publisher to try and fail.
-        await Task.Delay(1000, Ct);
+        // The publisher tried and failed.
+        await WaitUntilAsync(() => Task.FromResult(logs.Contains("could not be published")));
         (await ReadOutboxAsync()).ShouldHaveSingleItem().PublishedAt.ShouldBeNull();
 
         await using var lateBroker = new RabbitMqBuilder("rabbitmq:4-management")
@@ -218,11 +248,14 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
         (await broker.CountAsync(_queue, Ct)).ShouldBe(1u);
     }
 
-    [Fact]
-    public async Task CrashBetweenPublishingAndMarking_ShouldRepeatTheEventInsteadOfLosingIt()
+    /// <param name="transient">EF Core repeats the batch by itself after a transient error. After any other, the service does.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CrashBetweenPublishingAndMarking_ShouldRepeatTheEventInsteadOfLosingIt(bool transient)
     {
         // One instance for every context: a new one each time would fail every commit.
-        var failFirstCommit = new FailFirstCommit();
+        var failFirstCommit = new FailFirstCommit(transient ? new TimeoutException("Planned crash.") : new InvalidOperationException("Planned crash."));
         using var host = BuildWorker(configure: services =>
             services.ConfigureDbContext<StockFlowDbContext>(options => options.AddInterceptors(failFirstCommit)));
         using var api = BuildWorker();
@@ -249,13 +282,25 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         }
 
-        await using (var scope = host.Services.CreateAsyncScope())
-        {
-            await Should.ThrowAsync<Exception>(() => scope.ServiceProvider.GetRequiredService<OutboxProcessor>().PublishPendingAsync(Ct));
-        }
+        (await PublishPendingAsync(host)).ShouldBe(OutboxResult.Failed);
 
         (await ReadOutboxAsync()).Select(m => m.PublishedAt is not null).ShouldBe([true, false, false]);
         (await broker.CountAsync(_queue, Ct)).ShouldBe(1u);
+    }
+
+    [Fact]
+    public async Task QueueDeletedWhileConnected_ShouldKeepTheEventPending()
+    {
+        using var host = BuildWorker();
+        await SaveProductWithEventAsync(host, "OUTBOX-1");
+        (await PublishPendingAsync(host)).ShouldBe(OutboxResult.Done);
+        await broker.DeleteQueueAsync(_queue, Ct);
+        await SaveProductWithEventAsync(host, "OUTBOX-2");
+
+        // The broker confirms an event that no queue receives, so a plain confirmation is not enough.
+        (await PublishPendingAsync(host)).ShouldBe(OutboxResult.Failed);
+
+        (await ReadOutboxAsync()).Select(m => m.PublishedAt is not null).ShouldBe([true, false]);
     }
 
     [Fact]
@@ -325,12 +370,13 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     public async Task Cleanup_ShouldDeleteOnlyEventsPublishedBeforeTheRetention()
     {
         var now = DateTimeOffset.UtcNow;
-        var old = NewMessage(now.AddDays(-30), publishedAt: now.AddDays(-8));
+        // More than one batch.
+        var old = Enumerable.Range(0, 1001).Select(_ => NewMessage(now.AddDays(-30), publishedAt: now.AddDays(-8)));
         var recent = NewMessage(now.AddDays(-30), publishedAt: now.AddDays(-6));
         var pending = NewMessage(now.AddDays(-30), publishedAt: null);
         await using (var context = _database.CreateContext())
         {
-            context.OutboxMessages.AddRange(old, recent, pending);
+            context.OutboxMessages.AddRange([.. old, recent, pending]);
             await context.SaveChangesAsync(Ct);
         }
 

@@ -226,6 +226,9 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Id")
+                        .HasFilter("[PublishedAt] IS NULL");
+
                     b.HasIndex("PublishedAt");
 
                     b.ToTable("OutboxMessages", (string)null);

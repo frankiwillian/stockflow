@@ -1,15 +1,28 @@
-using System.Runtime.ExceptionServices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using StockFlow.Infrastructure.Persistence;
 
 namespace StockFlow.Infrastructure.Messaging;
+
+internal enum OutboxResult
+{
+    /// <summary>Nothing left to publish.</summary>
+    Done,
+
+    /// <summary>The batch was full, so there may be more.</summary>
+    More,
+
+    /// <summary>An event could not be published. It and the ones after it are still pending.</summary>
+    Failed,
+}
 
 /// <summary>Publishes the pending events of the outbox and deletes the old ones.</summary>
 internal sealed class OutboxProcessor(
     StockFlowDbContext context,
     RabbitMqEventPublisher publisher,
     OutboxOptions options,
-    TimeProvider clock)
+    TimeProvider clock,
+    ILogger<OutboxProcessor> logger)
 {
     private const int PublishBatchSize = 20;
 
@@ -20,15 +33,8 @@ internal sealed class OutboxProcessor(
     /// Publishes the oldest pending events, in order, and stops at the first failure. An event is marked only
     /// after the broker confirms it, so a crash in between repeats it instead of losing it.
     /// </summary>
-    /// <returns>True when there may be more events to publish.</returns>
-    public async Task<bool> PublishPendingAsync(CancellationToken stoppingToken)
-    {
-        var (count, failure) = await context.Database.CreateExecutionStrategy()
-            .ExecuteAsync(() => PublishBatchAsync(stoppingToken));
-
-        failure?.Throw();
-        return count == PublishBatchSize;
-    }
+    public Task<OutboxResult> PublishPendingAsync(CancellationToken stoppingToken) =>
+        context.Database.CreateExecutionStrategy().ExecuteAsync(() => PublishBatchAsync(stoppingToken));
 
     /// <summary>Deletes the events published before the retention time. Pending events are never deleted.</summary>
     public async Task DeleteOldAsync(CancellationToken cancellationToken)
@@ -46,9 +52,9 @@ internal sealed class OutboxProcessor(
         while (deleted == DeleteBatchSize);
     }
 
-    // A publishing failure is returned, not thrown: the execution strategy would retry a TimeoutException,
+    // A publishing failure is a result, not an exception: the execution strategy would retry a TimeoutException,
     // and the events already confirmed must be marked anyway.
-    private async Task<(int Count, ExceptionDispatchInfo? Failure)> PublishBatchAsync(CancellationToken stoppingToken)
+    private async Task<OutboxResult> PublishBatchAsync(CancellationToken stoppingToken)
     {
         context.ChangeTracker.Clear();
         await using var transaction = await context.Database.BeginTransactionAsync(stoppingToken);
@@ -64,7 +70,7 @@ internal sealed class OutboxProcessor(
                 """)
             .ToListAsync(stoppingToken);
 
-        ExceptionDispatchInfo? failure = null;
+        var result = messages.Count == PublishBatchSize ? OutboxResult.More : OutboxResult.Done;
         foreach (var message in messages)
         {
             if (stoppingToken.IsCancellationRequested)
@@ -81,13 +87,14 @@ internal sealed class OutboxProcessor(
             }
             catch (Exception exception)
             {
-                failure = ExceptionDispatchInfo.Capture(exception);
+                OutboxLog.PublishFailed(logger, message.EventType, message.EventId, exception);
+                result = OutboxResult.Failed;
                 break;
             }
         }
 
         await context.SaveChangesAsync(CancellationToken.None);
         await transaction.CommitAsync(CancellationToken.None);
-        return (messages.Count, failure);
+        return result;
     }
 }

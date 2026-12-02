@@ -14,7 +14,10 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.Property(m => m.EventType).HasMaxLength(OutboxMessage.EventTypeMaxLength);
         builder.Property(m => m.CorrelationId).HasMaxLength(OutboxMessage.CorrelationIdMaxLength);
 
-        // Serves both the pending events (null, in Id order, because the key is part of the index) and the cleanup.
+        // Only the pending events, which are few: the Worker reads them every 2 s, in this order.
+        builder.HasIndex(m => m.Id).HasFilter("[PublishedAt] IS NULL");
+
+        // Cleanup of the old ones.
         builder.HasIndex(m => m.PublishedAt);
     }
 }

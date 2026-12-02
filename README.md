@@ -64,7 +64,7 @@ flowchart LR
 | `src/StockFlow.Application` | Casos de uso (commands e queries), validações e as interfaces de que precisa |
 | `src/StockFlow.Infrastructure` | Implementações: EF Core, Dapper, RabbitMQ, Redis e outbox |
 | `src/StockFlow.Api` | Endpoints HTTP, autenticação JWT, OpenAPI e composição (DI) |
-| `src/StockFlow.Worker` | Consumidores de mensagens e jobs agendados |
+| `src/StockFlow.Worker` | Publicação do outbox, consumidores de mensagens e jobs agendados |
 | `tests/` | Testes unitários (incluindo os de arquitetura) e de integração |
 | `web/` | Front-end Angular |
 

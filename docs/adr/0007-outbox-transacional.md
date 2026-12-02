@@ -55,6 +55,7 @@ flowchart LR
 - **O Worker lê os pendentes a cada 2 s**, em lotes de 20, do mais antigo para o mais novo. Só marca um evento depois da confirmação do RabbitMQ.
 - **Uma falha interrompe o lote**, e o Worker tenta de novo em 5 s, sem limite de tentativas. O que já foi confirmado fica marcado.
 - **As filas são criadas antes de publicar**, a cada conexão nova de publicação. Isso resolve o limite do ADR 0006 para os consumidores registrados no Worker.
+- **Um evento com consumidor registrado precisa chegar a uma fila.** O RabbitMQ também confirma o que descarta, então, se a fila tiver sido apagada, a publicação falha e o evento continua pendente.
 - **Vários Workers podem rodar juntos:** cada um bloqueia as linhas do seu lote, e os outros pulam essas linhas.
 - **Formato:** a tabela guarda o JSON exatamente como ele vai para o RabbitMQ, com id, tipo, data e correlation id em colunas. Os eventos devem levar ids e quantidades, não dados pessoais.
 - **O correlation id da requisição acompanha o evento** até o log do consumidor e até os eventos que o consumidor gravar.

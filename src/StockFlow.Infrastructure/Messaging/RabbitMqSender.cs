@@ -9,6 +9,9 @@ internal sealed class RabbitMqSender(
     IEnumerable<EventSubscription> subscriptions,
     RabbitMqOptions options) : IAsyncDisposable
 {
+    // Connecting and declaring every queue takes several round trips, so it has a limit of its own.
+    private static readonly TimeSpan SetupTimeout = TimeSpan.FromSeconds(30);
+
     // A broker under a resource alarm accepts the connection and never confirms.
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
 
@@ -35,7 +38,7 @@ internal sealed class RabbitMqSender(
         CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(SendTimeout);
+        timeout.CancelAfter(SetupTimeout);
 
         try
         {
@@ -43,6 +46,9 @@ internal sealed class RabbitMqSender(
             try
             {
                 var channel = await GetChannelAsync(timeout.Token);
+
+                // The count starts again: only the confirmation is left.
+                timeout.CancelAfter(SendTimeout);
                 await channel.BasicPublishAsync(exchange, routingKey, mandatory, properties, body, timeout.Token);
             }
             finally
@@ -52,7 +58,7 @@ internal sealed class RabbitMqSender(
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"RabbitMQ did not confirm the message within {SendTimeout.TotalSeconds} s.", exception);
+            throw new TimeoutException("RabbitMQ did not answer in time.", exception);
         }
     }
 

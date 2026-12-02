@@ -14,6 +14,9 @@ builder.Services.AddSingleton<ICurrentUser, SystemCurrentUser>();
 builder.Services.AddEventConsumers();
 builder.Services.AddOutboxPublisher();
 
+// One after the other, the waits for the work in progress could pass the 30 s that the host gives to a stop.
+builder.Services.Configure<HostOptions>(options => options.ServicesStopConcurrently = true);
+
 var host = builder.Build();
 
 // Fail fast on a missing setting. A broker or database that is only down is different: the Worker waits.

@@ -4,7 +4,10 @@ using RabbitMQ.Client;
 
 namespace StockFlow.Infrastructure.Messaging;
 
-internal sealed class RabbitMqEventPublisher(RabbitMqSender sender, ILogger<RabbitMqEventPublisher> logger)
+internal sealed class RabbitMqEventPublisher(
+    RabbitMqSender sender,
+    IEnumerable<EventSubscription> subscriptions,
+    ILogger<RabbitMqEventPublisher> logger)
 {
     /// <summary>Returns only after the broker confirms the event, and throws otherwise.</summary>
     public async Task PublishAsync(OutboxMessage message, CancellationToken cancellationToken)
@@ -19,11 +22,14 @@ internal sealed class RabbitMqEventPublisher(RabbitMqSender sender, ILogger<Rabb
             DeliveryMode = DeliveryModes.Persistent,
         };
 
-        // Not mandatory: an event that nobody listens to is normal in publish/subscribe.
+        // With a consumer registered here, some queue must receive the event: the broker also confirms what it
+        // discards. Without one, an event that nobody listens to is normal in publish/subscribe.
+        var mandatory = subscriptions.Any(subscription => subscription.EventType == message.EventType);
+
         await sender.SendAsync(
             RabbitMqTopology.EventsExchange,
             message.EventType,
-            mandatory: false,
+            mandatory,
             properties,
             Encoding.UTF8.GetBytes(message.Payload),
             cancellationToken);

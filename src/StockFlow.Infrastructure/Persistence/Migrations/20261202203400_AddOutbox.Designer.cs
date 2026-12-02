@@ -12,7 +12,7 @@ using StockFlow.Infrastructure.Persistence;
 namespace StockFlow.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(StockFlowDbContext))]
-    [Migration("20261202201342_AddOutbox")]
+    [Migration("20261202203400_AddOutbox")]
     partial class AddOutbox
     {
         /// <inheritdoc />
@@ -228,6 +228,9 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Id")
+                        .HasFilter("[PublishedAt] IS NULL");
 
                     b.HasIndex("PublishedAt");
 

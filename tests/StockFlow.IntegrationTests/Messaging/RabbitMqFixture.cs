@@ -89,6 +89,14 @@ public sealed class RabbitMqFixture : IAsyncLifetime
         return await channel.MessageCountAsync(queue, cancellationToken);
     }
 
+    /// <summary>Deletes a queue that clients believe to exist, as someone could do in the management panel.</summary>
+    public async Task DeleteQueueAsync(string queue, CancellationToken cancellationToken)
+    {
+        await using var connection = await ConnectAsync(cancellationToken);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        await channel.QueueDeleteAsync(queue, cancellationToken: cancellationToken);
+    }
+
     /// <summary>Drops every client connection of the broker, like a network failure would.</summary>
     public async Task DropConnectionsAsync(CancellationToken cancellationToken)
     {

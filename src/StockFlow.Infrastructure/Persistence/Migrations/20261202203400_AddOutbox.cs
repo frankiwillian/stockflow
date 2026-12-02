@@ -30,6 +30,12 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_OutboxMessages_Id",
+                table: "OutboxMessages",
+                column: "Id",
+                filter: "[PublishedAt] IS NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_PublishedAt",
                 table: "OutboxMessages",
                 column: "PublishedAt");

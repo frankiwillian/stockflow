@@ -25,21 +25,31 @@ internal sealed class OutboxPublisherService(
                 await using var scope = scopes.CreateAsyncScope();
                 var processor = scope.ServiceProvider.GetRequiredService<OutboxProcessor>();
 
-                if (await processor.PublishPendingAsync(stoppingToken))
+                var result = await processor.PublishPendingAsync(stoppingToken);
+                if (result is OutboxResult.More)
                 {
                     continue;
                 }
 
-                if (clock.GetUtcNow() >= nextCleanup)
+                if (result is OutboxResult.Failed)
+                {
+                    delay = options.RetryDelay;
+                }
+                else if (clock.GetUtcNow() >= nextCleanup)
                 {
                     await processor.DeleteOldAsync(stoppingToken);
                     nextCleanup = clock.GetUtcNow() + options.CleanupInterval;
                 }
             }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            catch (Exception exception)
             {
                 delay = options.RetryDelay;
-                OutboxLog.Failed(logger, delay.TotalSeconds, exception);
+
+                // Cancelling a query may throw a SqlException, so any error during a stop is just the stop.
+                if (!stoppingToken.IsCancellationRequested)
+                {
+                    OutboxLog.Failed(logger, delay.TotalSeconds, exception);
+                }
             }
 
             await Task.Delay(delay, stoppingToken);
@@ -51,6 +61,9 @@ internal static partial class OutboxLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "The outbox could not be processed. Its events are kept. Trying again in {DelaySeconds} s")]
     public static partial void Failed(ILogger logger, double delaySeconds, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{EventType} {EventId} could not be published. It stays in the outbox")]
+    public static partial void PublishFailed(ILogger logger, string eventType, Guid eventId, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Published {EventType} {EventId} (correlation id {CorrelationId})")]
     public static partial void Published(ILogger logger, string eventType, Guid eventId, string? correlationId);
