@@ -376,6 +376,69 @@ public class SalesOrderTests
     }
 
     [Fact]
+    public void Ship_WhenAReservationIsMissing_ShouldThrowAndKeepAllStock()
+    {
+        var stockA = StockWith(10);
+        var stockB = StockWith(10);
+        var order = NewOrder((stockA.ProductId, 3), (stockB.ProductId, 4));
+        order.Reserve([stockA, stockB], User, Now);
+        stockB.Release(4); // Corrupted data: the reservation of the second item is gone.
+
+        var exception = Should.Throw<DomainException>(() => order.Ship([stockA, stockB], User, Later));
+
+        exception.Code.ShouldBe("stock.insufficient_reserved");
+        order.Status.ShouldBe(SalesOrderStatus.Reserved);
+        stockA.OnHand.ShouldBe(10);
+        stockA.Reserved.ShouldBe(3);
+        stockB.OnHand.ShouldBe(10);
+    }
+
+    [Fact]
+    public void Ship_WithoutTheStockOfAnItem_ShouldThrowAndKeepStock()
+    {
+        var stockA = StockWith(10);
+        var stockB = StockWith(10);
+        var order = NewOrder((stockA.ProductId, 3), (stockB.ProductId, 4));
+        order.Reserve([stockA, stockB], User, Now);
+
+        Should.Throw<ArgumentException>(() => order.Ship([stockA], User, Later));
+
+        order.Status.ShouldBe(SalesOrderStatus.Reserved);
+        stockA.OnHand.ShouldBe(10);
+        stockA.Reserved.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Cancel_WhenAReservationIsMissing_ShouldThrowAndKeepAllReservations()
+    {
+        var stockA = StockWith(10);
+        var stockB = StockWith(10);
+        var order = NewOrder((stockA.ProductId, 3), (stockB.ProductId, 4));
+        order.Reserve([stockA, stockB], User, Now);
+        stockB.Release(4); // Corrupted data: the reservation of the second item is gone.
+
+        var exception = Should.Throw<DomainException>(() => order.Cancel([stockA, stockB], User, Later));
+
+        exception.Code.ShouldBe("stock.insufficient_reserved");
+        order.Status.ShouldBe(SalesOrderStatus.Reserved);
+        stockA.Reserved.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Cancel_WhenReserved_WithoutTheStockOfAnItem_ShouldThrowAndKeepReservations()
+    {
+        var stockA = StockWith(10);
+        var stockB = StockWith(10);
+        var order = NewOrder((stockA.ProductId, 3), (stockB.ProductId, 4));
+        order.Reserve([stockA, stockB], User, Now);
+
+        Should.Throw<ArgumentException>(() => order.Cancel([stockA], User, Later));
+
+        order.Status.ShouldBe(SalesOrderStatus.Reserved);
+        stockA.Reserved.ShouldBe(3);
+    }
+
+    [Fact]
     public void Cancel_WhenReserved_ShouldReleaseReservation()
     {
         var (order, stock) = OrderIn(SalesOrderStatus.Reserved);
