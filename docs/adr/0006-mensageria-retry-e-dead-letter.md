@@ -52,7 +52,7 @@ flowchart LR
 ## Consequências
 - Fica mais fácil: criar um consumidor novo (uma classe e uma linha de registro) e ver no painel do RabbitMQ o que está esperando e o que falhou de vez.
 - Fica mais difícil: cada consumidor cria cinco filas. A ordem entre eventos não é garantida quando há retry, então nenhum consumidor pode depender dela.
-- **Limite conhecido:** um evento publicado antes de a fila do consumidor existir não chega a ele. As filas são criadas quando o Worker conecta pela primeira vez e depois permanecem. O outbox (S3-02) precisa levar isso em conta.
+- **Limite conhecido:** um evento publicado antes de a fila do consumidor existir não chega a ele. As filas são criadas quando o Worker conecta pela primeira vez e depois permanecem. O [ADR 0007](0007-outbox-transacional.md) resolve isso: quem publica cria as filas antes.
 - **Sem reprocessamento automático:** tirar uma mensagem da `.dead` é manual, pelo painel. A contagem é zerada, então ela volta com todas as tentativas.
 - **Plano gratuito da demo:** o CloudAMQP apaga filas paradas em 28 dias ([ADR 0003](0003-dependencias-licencas-projeto-gratuito.md)), e a `.dead` não tem consumidor. O que cair nela precisa ser olhado antes disso. O limite de 100 filas comporta cerca de 20 consumidores.
 - Mudar os intervalos cria filas de espera novas, porque o TTL de uma fila não pode ser alterado. As antigas precisam ser apagadas à mão, depois de vazias.
