@@ -88,8 +88,8 @@ public static class DependencyInjection
         }
         catch (DomainException exception)
         {
-            throw new InvalidOperationException(
-                $"Check the configuration of '{OrderCostKey}' and '{AnnualHoldingRateKey}': {exception.Message}", exception);
+            var key = exception.Code == "replenishment.invalid_order_cost" ? OrderCostKey : AnnualHoldingRateKey;
+            throw new InvalidOperationException($"Configuration '{key}' is not valid. {exception.Message}", exception);
         }
     }
 

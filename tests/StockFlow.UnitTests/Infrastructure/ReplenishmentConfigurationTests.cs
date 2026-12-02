@@ -54,10 +54,11 @@ public class ReplenishmentConfigurationTests
     [InlineData(OrderCostKey, "1,000")] // no thousands separator: it could also mean 1.000
     [InlineData(HoldingRateKey, "0,25")] // a decimal comma must not be read as 25
     [InlineData(HoldingRateKey, "25")]
-    public void Parameters_WithInvalidValue_ShouldThrowNamingTheKey(string key, string value)
+    public void Parameters_WithInvalidValue_ShouldThrowNamingOnlyThatKey(string key, string value)
     {
         var exception = Should.Throw<InvalidOperationException>(() => Resolve((key, value)));
 
         exception.Message.ShouldContain(key);
+        exception.Message.ShouldNotContain(key == OrderCostKey ? HoldingRateKey : OrderCostKey);
     }
 }
