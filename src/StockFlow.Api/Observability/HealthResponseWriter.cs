@@ -9,6 +9,8 @@ namespace StockFlow.Api.Observability;
 /// </summary>
 internal static class HealthResponseWriter
 {
+    private const string FailedWithoutDescription = "Check failed; see the logs.";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public static Task WriteAsync(HttpContext context, HealthReport report)
@@ -25,10 +27,17 @@ internal static class HealthResponseWriter
                 {
                     status = entry.Value.Status.ToString(),
                     durationMs = Math.Round(entry.Value.Duration.TotalMilliseconds),
-                    description = entry.Value.Description ?? entry.Value.Exception?.Message,
+                    description = DescribeSafely(entry.Value),
                 }),
         };
 
         return context.Response.WriteAsync(JsonSerializer.Serialize(body, Json), context.RequestAborted);
     }
+
+    // When a check throws, the health service copies the exception message into the description.
+    // Only descriptions written on purpose by the checks are shown.
+    private static string? DescribeSafely(HealthReportEntry entry) =>
+        entry.Exception is { } exception && entry.Description == exception.Message
+            ? FailedWithoutDescription
+            : entry.Description;
 }

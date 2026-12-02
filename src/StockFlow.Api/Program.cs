@@ -59,7 +59,11 @@ var app = builder.Build();
 StockFlow.Infrastructure.DependencyInjection.GetConnectionString(app.Configuration);
 
 app.UseMiddleware<CorrelationIdMiddleware>();
-app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
+app.UseSerilogRequestLogging(options =>
+{
+    options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
+    options.GetLevel = RequestLogLevel.For;
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -75,9 +79,10 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 }
 
-app.UseHttpsRedirection();
+// Probes from containers and orchestrators speak plain HTTP: a 307 would fail them.
+app.UseWhen(context => !context.Request.Path.StartsWithSegments(RequestLogLevel.HealthPath), branch => branch.UseHttpsRedirection());
 
-app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
+app.MapHealthChecks(RequestLogLevel.HealthPath, new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
 app.MapProductEndpoints();
 app.MapStockEndpoints();
 
