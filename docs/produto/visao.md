@@ -61,9 +61,14 @@ Ou seja: quando o saldo disponível chegar a 110, comprar 276.
 
 ### Curva ABC
 1. Valor de consumo de cada produto nos últimos 12 meses = quantidade vendida × custo unitário.
-2. Ordenar do maior para o menor e calcular o percentual acumulado.
-3. **A** até 80% do valor acumulado · **B** de 80% a 95% · **C** acima de 95%.
+2. Ordenar do maior para o menor e calcular o percentual acumulado. Em caso de empate, vale a ordem do SKU.
+3. A classe sai do percentual acumulado **antes** do produto: abaixo de 80% é **A**, abaixo de 95% é **B**, e o resto é **C**.
 4. Produto sem venda no período = **C**.
+
+O produto que cruza a linha fica na classe de cima. Sem isso, um produto que sozinho é 100% das vendas seria C. Exemplo com quatro produtos que pesam 50%, 30%, 15% e 5%: o acumulado antes de cada um é 0%, 50%, 80% e 95%, então as classes são A, A, B e C. Com poucos produtos, pode não haver nenhum B ou C.
+
+- **Custo:** é o custo unitário atual do produto, não o da época da venda. Mudar o custo recalcula os 12 meses.
+- **Período:** 12 meses incluindo hoje, em dias UTC. Na demanda, o dia de hoje fica fora porque distorce a média; aqui é uma soma, e o dia incompleto não atrapalha.
 
 ### Regras de estoque
 - O saldo físico nunca fica negativo. Uma saída maior que o saldo é rejeitada.
