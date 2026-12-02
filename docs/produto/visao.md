@@ -101,7 +101,9 @@ stateDiagram-v2
     Reservado --> Cancelado: devolve a reserva
 ```
 - **Reserva tudo ou nada.** Se todos os itens têm saldo disponível, todos são reservados e o pedido fica Reservado. Se falta em qualquer item, nada é reservado e o pedido fica Aguardando estoque. Assim o estoque não fica preso num pedido que não pode ser expedido.
-- Um pedido Aguardando estoque pode tentar reservar de novo depois de uma entrada. A reserva automática na chegada do estoque fica para a mensageria (S3).
+- **A reserva é automática, feita pelo Worker.** O pedido nasce Criado, e a reserva vem logo depois. Quando o saldo disponível aumenta (entrada, ajuste positivo ou cancelamento de um pedido reservado), os pedidos que esperam por aquele produto tentam de novo, sem ação manual.
+- **Ordem da espera:** do pedido mais antigo para o mais novo, pulando quem não cabe no saldo. Um pedido grande pode esperar mais, mas o estoque não fica parado.
+- Também dá para tentar a reserva na hora, pelo endpoint `reserve`.
 - **Expedir** só vale para pedido Reservado. Baixa o físico e a reserva juntos e gera uma saída do tipo **venda** (`Sale`) por item, com o número do pedido (`SO-000123`) como documento de origem. Só essas saídas entram na demanda e na curva ABC.
 - **Cancelar** devolve a reserva. Um pedido expedido não pode ser cancelado.
 - Expedir um pedido já expedido e cancelar um já cancelado não fazem nada (idempotência). Uma venda nunca baixa o estoque duas vezes.

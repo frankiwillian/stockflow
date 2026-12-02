@@ -149,7 +149,7 @@ O Worker publica os eventos gravados pela Api e consome os que chegam pelo Rabbi
 dotnet run --project src/StockFlow.Worker
 ```
 
-Nenhum caso de uso grava eventos ainda: os primeiros chegam com a reserva de estoque por evento. A ordem de subida não importa, porque, com o RabbitMQ ou o banco fora, ou antes de a Api criar as tabelas, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ` ou a `ConnectionStrings:SqlServer`, ele não sobe e diz o que falta.
+É ele que reserva o estoque dos pedidos: na criação e quando chega mercadoria. **Sem o Worker, o pedido fica em `Created`.** A ordem de subida não importa, porque, com o RabbitMQ ou o banco fora, ou antes de a Api criar as tabelas, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ` ou a `ConnectionStrings:SqlServer`, ele não sobe e diz o que falta.
 
 Os eventos são salvos na tabela `OutboxMessages`, na mesma transação da mudança que os causou, e publicados em até 2 s. Se o RabbitMQ estiver fora, eles esperam na tabela ([ADR 0007](docs/adr/0007-outbox-transacional.md)).
 
@@ -172,15 +172,20 @@ Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada 
 | `POST /api/products/{id}/stock/movements` | Entrada (`Inbound`), saída (`Outbound`, só do disponível) ou ajuste (`Adjustment`, com motivo) |
 | `GET /api/products/{id}/stock` | Saldo físico, reservado e disponível |
 | `GET /api/products/{id}/stock/movements` | Histórico paginado, do mais recente para o mais antigo |
-| `POST /api/sales-orders` | Cria o pedido de venda e reserva o estoque: tudo ou nada (`Reserved` ou `AwaitingStock`) |
+| `POST /api/sales-orders` | Cria o pedido de venda (`Created`). O Worker reserva em seguida: tudo ou nada (`Reserved` ou `AwaitingStock`) |
 | `GET /api/sales-orders/{id}` | Detalhe do pedido, com o status e os itens |
 | `POST /api/sales-orders/{id}/ship` | Expede: baixa o físico e a reserva, com uma saída `Sale` por item (documento `SO-000123`) |
 | `POST /api/sales-orders/{id}/cancel` | Cancela um pedido não expedido e devolve a reserva |
-| `POST /api/sales-orders/{id}/reserve` | Tenta de novo reservar um pedido que aguarda estoque |
+| `POST /api/sales-orders/{id}/reserve` | Tenta reservar na hora, sem esperar o Worker |
 | `GET /api/reports/abc?page=&pageSize=` | Curva ABC dos últimos 12 meses: totais por classe e produtos do maior para o menor valor de consumo |
 | `GET /api/replenishment?page=&pageSize=` | Situação de reposição: saldo disponível, ES, PP, EOQ e status (`Stockout`, `Attention`, `Ok`), do mais urgente para o menos |
 
-Para ver a reserva funcionando no Swagger: cadastre um produto, registre uma entrada de 10, crie um pedido de 3 e consulte o saldo (físico 10, reservado 3, disponível 7). Depois expeça o pedido e veja a saída `Sale` no histórico.
+Para ver a reserva funcionando no Swagger, com a Api **e o Worker** rodando:
+
+1. Cadastre um produto e crie um pedido de 3 unidades. A resposta mostra `Created`.
+2. Consulte o pedido cerca de 2 s depois: ele está em `AwaitingStock`, porque não há saldo.
+3. Registre uma entrada de 10 e consulte de novo: o pedido passou a `Reserved` sozinho, e o saldo é físico 10, reservado 3, disponível 7.
+4. Expeça o pedido e veja a saída `Sale` no histórico.
 
 Para ver quando e quanto comprar sem esperar 30 dias de vendas: cadastre um produto com `manualDailyDemand` 10, `leadTimeDays` 9, `unitCost` 20 e `packMultiple` 12, registre uma entrada de 90 e consulte `GET /api/replenishment`. O ponto de pedido é 90, então o status é `Attention`, e o lote de compra é 276.
 
