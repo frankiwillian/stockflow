@@ -1,0 +1,40 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using RabbitMQ.Client;
+
+namespace StockFlow.Infrastructure.HealthChecks;
+
+/// <summary>Healthy when an AMQP connection to the broker can be opened.</summary>
+internal sealed class RabbitMqHealthCheck(IConfiguration configuration) : IHealthCheck
+{
+    public const string ConnectionStringName = "RabbitMQ";
+
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return HealthCheckResult.Unhealthy($"Not configured: set 'ConnectionStrings:{ConnectionStringName}'.");
+        }
+
+        try
+        {
+            var factory = new ConnectionFactory
+            {
+                Uri = new Uri(connectionString),
+                RequestedConnectionTimeout = TimeSpan.FromSeconds(3),
+                AutomaticRecoveryEnabled = false,
+                ClientProvidedName = "stockflow-health",
+            };
+
+            await using var connection = await factory.CreateConnectionAsync(cancellationToken);
+            return connection.IsOpen
+                ? HealthCheckResult.Healthy()
+                : HealthCheckResult.Unhealthy("Connection opened but is not open.");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return HealthCheckResult.Unhealthy("Cannot connect to RabbitMQ.", exception);
+        }
+    }
+}

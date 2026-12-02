@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
 using StockFlow.Application.Stock;
+using StockFlow.Infrastructure.HealthChecks;
 using StockFlow.Infrastructure.Persistence;
 using StockFlow.Infrastructure.Persistence.Repositories;
 
@@ -28,8 +29,15 @@ public static class DependencyInjection
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
+        services.AddHealthChecks()
+            .AddDbContextCheck<StockFlowDbContext>("sqlserver")
+            .AddCheck<RabbitMqHealthCheck>("rabbitmq", timeout: HealthCheckTimeout)
+            .AddCheck<RedisHealthCheck>("redis", timeout: HealthCheckTimeout);
+
         return services;
     }
+
+    private static readonly TimeSpan HealthCheckTimeout = TimeSpan.FromSeconds(5);
 
     /// <exception cref="InvalidOperationException">The connection string is not set.</exception>
     public static string GetConnectionString(IConfiguration configuration)

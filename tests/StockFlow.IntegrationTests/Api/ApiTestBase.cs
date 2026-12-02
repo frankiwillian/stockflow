@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -5,19 +6,49 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog.Core;
+using Serilog.Events;
 using StockFlow.Application.Products;
 using StockFlow.IntegrationTests.Persistence;
 
 namespace StockFlow.IntegrationTests.Api;
 
 /// <summary>Runs the real Api (Development) against the Testcontainers SQL Server.</summary>
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
+/// <param name="connectionString">SQL Server connection string.</param>
+/// <param name="settings">Extra configuration, such as the RabbitMQ and Redis connection strings.</param>
+/// <param name="logSink">Optional sink that receives every Serilog event, for log assertions.</param>
+public sealed class ApiFactory(
+    string connectionString,
+    IReadOnlyDictionary<string, string>? settings = null,
+    ILogEventSink? logSink = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:SqlServer", connectionString);
+
+        foreach (var (key, value) in settings ?? new Dictionary<string, string>())
+        {
+            builder.UseSetting(key, value);
+        }
+
+        if (logSink is not null)
+        {
+            // Program reads sinks from DI (ReadFrom.Services).
+            builder.ConfigureServices(services => services.AddSingleton(logSink));
+        }
     }
+}
+
+/// <summary>Keeps Serilog events in memory so tests can inspect their properties.</summary>
+public sealed class InMemoryLogSink : ILogEventSink
+{
+    private readonly ConcurrentQueue<LogEvent> _events = new();
+
+    public IReadOnlyCollection<LogEvent> Events => _events;
+
+    public void Emit(LogEvent logEvent) => _events.Enqueue(logEvent);
 }
 
 public abstract class ApiTestBase(SqlServerFixture database) : IAsyncDisposable
