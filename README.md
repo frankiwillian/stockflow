@@ -145,18 +145,25 @@ Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada 
 | `POST /api/products` | Cadastra o produto (e o saldo zerado) |
 | `GET /api/products?search=&page=&pageSize=` | Lista paginada. A busca aceita parte do nome ou o SKU exato |
 | `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação) |
-| `POST /api/products/{id}/stock/movements` | Entrada (`Inbound`), saída (`Outbound`) ou ajuste (`Adjustment`, com motivo) |
+| `POST /api/products/{id}/stock/movements` | Entrada (`Inbound`), saída (`Outbound`, só do disponível) ou ajuste (`Adjustment`, com motivo) |
 | `GET /api/products/{id}/stock` | Saldo físico, reservado e disponível |
 | `GET /api/products/{id}/stock/movements` | Histórico paginado, do mais recente para o mais antigo |
+| `POST /api/sales-orders` | Cria o pedido de venda e reserva o estoque: tudo ou nada (`Reserved` ou `AwaitingStock`) |
+| `GET /api/sales-orders/{id}` | Detalhe do pedido, com o status e os itens |
+| `POST /api/sales-orders/{id}/ship` | Expede: baixa o físico e a reserva, com uma saída `Sale` por item (documento `SO-000123`) |
+| `POST /api/sales-orders/{id}/cancel` | Cancela um pedido não expedido e devolve a reserva |
+| `POST /api/sales-orders/{id}/reserve` | Tenta de novo reservar um pedido que aguarda estoque |
+
+Para ver a reserva funcionando no Swagger: cadastre um produto, registre uma entrada de 10, crie um pedido de 3 e consulte o saldo (físico 10, reservado 3, disponível 7). Depois expeça o pedido e veja a saída `Sale` no histórico.
 
 Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 
 | Status | Quando |
 |---|---|
 | 400 | Campos inválidos (`request.validation`, com os erros por campo em `errors`) ou requisição malformada (`request.invalid`) |
-| 404 | Produto não encontrado |
+| 404 | Produto ou pedido não encontrado |
 | 409 | SKU duplicado, produto com movimentação ou atualização concorrente |
-| 422 | Regra de negócio, por exemplo `stock.insufficient_stock` |
+| 422 | Regra de negócio, por exemplo `stock.insufficient_stock` ou `sales_order.invalid_status` |
 
 ### Saúde e logs
 - **`GET /health`** confere o SQL Server, o RabbitMQ e o Redis e responde 200 (`Healthy`) ou 503, com uma entrada por dependência. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:

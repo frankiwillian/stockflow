@@ -52,10 +52,32 @@ EOQ = √( (2 × D × S) / H )
 
 ### Regras de estoque
 - O saldo físico nunca fica negativo. Uma saída maior que o saldo é rejeitada.
+- A reserva nunca passa do saldo físico: `0 ≤ reservado ≤ físico`.
+- Saída manual e ajuste negativo só levam o saldo **disponível**. O reservado pertence aos pedidos: para baixá-lo, cancele o pedido antes.
 - Uma reserva só acontece se houver saldo disponível. Pedido sem saldo fica como "aguardando estoque".
 - Toda movimentação registra data, usuário, motivo e documento de origem (auditoria).
 - Ajustes de inventário exigem motivo.
 - O mesmo evento processado duas vezes não pode baixar o estoque duas vezes (idempotência).
+
+### Pedido de venda
+```mermaid
+stateDiagram-v2
+    [*] --> Criado
+    Criado --> Reservado: saldo para todos os itens
+    Criado --> AguardandoEstoque: falta saldo em algum item
+    AguardandoEstoque --> Reservado: nova tentativa com saldo
+    Reservado --> Expedido: baixa físico e reserva
+    Criado --> Cancelado
+    AguardandoEstoque --> Cancelado
+    Reservado --> Cancelado: devolve a reserva
+```
+- **Reserva tudo ou nada.** Se todos os itens têm saldo disponível, todos são reservados e o pedido fica Reservado. Se falta em qualquer item, nada é reservado e o pedido fica Aguardando estoque. Assim o estoque não fica preso num pedido que não pode ser expedido.
+- Um pedido Aguardando estoque pode tentar reservar de novo depois de uma entrada. A reserva automática na chegada do estoque fica para a mensageria (S3).
+- **Expedir** só vale para pedido Reservado. Baixa o físico e a reserva juntos e gera uma saída do tipo **venda** (`Sale`) por item, com o número do pedido (`SO-000123`) como documento de origem. Só essas saídas entram na demanda e na curva ABC.
+- **Cancelar** devolve a reserva. Um pedido expedido não pode ser cancelado.
+- Expedir um pedido já expedido e cancelar um já cancelado não fazem nada (idempotência). Uma venda nunca baixa o estoque duas vezes.
+- A reserva não gera movimentação: a movimentação registra o saldo físico. O pedido guarda quem o criou e quem mudou o status por último, e quando.
+- Saídas de venda só nascem da expedição. O registro manual de movimentação não aceita o tipo `Sale`.
 
 ### Demanda usada nos cálculos
 - `d̄` e `σd` vêm das saídas por venda dos últimos 90 dias.
