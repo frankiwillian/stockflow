@@ -8,7 +8,7 @@ internal static class DapperQueries
 {
     /// <summary>
     /// Runs a query with the connection string and the retry policy already set for EF Core.
-    /// The query can run more than once, so it must only read.
+    /// The query can run more than once, so it must only read. Not for use inside a transaction of the DbContext.
     /// </summary>
     public static Task<IReadOnlyList<T>> QueryWithDapperAsync<T>(
         this StockFlowDbContext context,

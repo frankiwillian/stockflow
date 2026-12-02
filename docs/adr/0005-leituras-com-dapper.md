@@ -22,6 +22,7 @@ Adotar a **opção 1**. As leituras usam `QueryWithDapperAsync` (`Infrastructure
 
 - O SQL fica em classes de leitura na Infrastructure (`Persistence/Reports`), atrás de uma interface da Application.
 - Uma consulta pode rodar mais de uma vez, então só pode ler.
+- O método não serve para uso dentro de uma transação aberta no `DbContext`: a transação não é repassada ao Dapper, e a consulta falharia.
 - Testes de arquitetura garantem que Domain e Application não dependem do Dapper, e um teste de integração prova a nova tentativa.
 
 ## Consequências
