@@ -13,7 +13,10 @@ internal sealed class StockItemConfiguration : IEntityTypeConfiguration<StockIte
     public void Configure(EntityTypeBuilder<StockItem> builder)
     {
         builder.ToTable("StockItems", table =>
-            table.HasCheckConstraint("CK_StockItems_OnHand_NonNegative", "[OnHand] >= 0"));
+        {
+            table.HasCheckConstraint("CK_StockItems_OnHand_NonNegative", "[OnHand] >= 0");
+            table.HasCheckConstraint("CK_StockItems_Reserved_WithinOnHand", "[Reserved] >= 0 AND [Reserved] <= [OnHand]");
+        });
 
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Id).ValueGeneratedNever();

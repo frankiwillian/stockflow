@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using StockFlow.Domain.Products;
+using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
+using StockFlow.Infrastructure.Persistence.Configurations;
 
 namespace StockFlow.Infrastructure.Persistence;
 
@@ -11,6 +13,8 @@ public sealed class StockFlowDbContext(DbContextOptions<StockFlowDbContext> opti
     public DbSet<StockItem> StockItems => Set<StockItem>();
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
+    public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -24,8 +28,11 @@ public sealed class StockFlowDbContext(DbContextOptions<StockFlowDbContext> opti
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasSequence<int>(SalesOrderConfiguration.NumberSequence);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(StockFlowDbContext).Assembly);
+    }
 
     /// <summary>Stock movements are an audit trail: they can be inserted, never changed or deleted.</summary>
     private void EnsureMovementsAreAppendOnly()

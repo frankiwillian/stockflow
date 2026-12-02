@@ -22,6 +22,8 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("SalesOrderNumbers");
+
             modelBuilder.Entity("StockFlow.Domain.Products.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -60,9 +62,55 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Sku")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Products_Sku");
 
                     b.ToTable("Products", (string)null);
+                });
+
+            modelBuilder.Entity("StockFlow.Domain.Sales.SalesOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset>("StatusChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StatusChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.ToTable("SalesOrders", (string)null);
                 });
 
             modelBuilder.Entity("StockFlow.Domain.Stock.StockItem", b =>
@@ -92,6 +140,8 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("StockItems", null, t =>
                         {
                             t.HasCheckConstraint("CK_StockItems_OnHand_NonNegative", "[OnHand] >= 0");
+
+                            t.HasCheckConstraint("CK_StockItems_Reserved_WithinOnHand", "[Reserved] >= 0 AND [Reserved] <= [OnHand]");
                         });
                 });
 
@@ -138,6 +188,41 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("StockItemId", "OccurredAt");
 
                     b.ToTable("StockMovements", (string)null);
+                });
+
+            modelBuilder.Entity("StockFlow.Domain.Sales.SalesOrder", b =>
+                {
+                    b.OwnsMany("StockFlow.Domain.Sales.SalesOrderItem", "Items", b1 =>
+                        {
+                            b1.Property<Guid>("SalesOrderId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<Guid>("ProductId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<int>("Quantity")
+                                .HasColumnType("int");
+
+                            b1.HasKey("SalesOrderId", "ProductId");
+
+                            b1.HasIndex("ProductId");
+
+                            b1.ToTable("SalesOrderItems", null, t =>
+                                {
+                                    t.HasCheckConstraint("CK_SalesOrderItems_Quantity_Positive", "[Quantity] > 0");
+                                });
+
+                            b1.HasOne("StockFlow.Domain.Products.Product", null)
+                                .WithMany()
+                                .HasForeignKey("ProductId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("SalesOrderId");
+                        });
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("StockFlow.Domain.Stock.StockItem", b =>

@@ -21,7 +21,8 @@ internal static class StockEndpoints
             .WithName("RegisterStockMovement")
             .WithSummary("Registers an inbound, outbound or adjustment movement.")
             .WithDescription(
-                "Outbound and negative adjustments cannot leave the balance below zero (422 `stock.insufficient_stock`). " +
+                "Outbound and negative adjustments can only take the available balance, since reserved stock belongs " +
+                "to sales orders (422 `stock.insufficient_stock`). `Sale` is not accepted: sales leave stock by shipping a sales order. " +
                 "When two requests change the same balance at once, the second gets 409 `stock.concurrency_conflict`. " +
                 "The Location header points to the movement history.")
             .ProducesValidationProblem()

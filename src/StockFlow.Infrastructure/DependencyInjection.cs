@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
+using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
 using StockFlow.Infrastructure.HealthChecks;
 using StockFlow.Infrastructure.Persistence;
@@ -28,6 +29,7 @@ public static class DependencyInjection
 
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddHealthChecks()
