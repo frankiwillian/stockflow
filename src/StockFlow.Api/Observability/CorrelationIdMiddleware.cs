@@ -1,4 +1,5 @@
 using Serilog.Context;
+using StockFlow.Application.Common;
 
 namespace StockFlow.Api.Observability;
 
@@ -8,12 +9,13 @@ namespace StockFlow.Api.Observability;
 /// </summary>
 internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, CorrelationContext correlation)
     {
         var incoming = context.Request.Headers[CorrelationId.HeaderName].ToString();
         var correlationId = CorrelationId.IsValid(incoming) ? incoming : CorrelationId.New();
 
         context.Items[CorrelationId.LogProperty] = correlationId;
+        correlation.CorrelationId = correlationId;
         context.Response.OnStarting(() =>
         {
             context.Response.Headers[CorrelationId.HeaderName] = correlationId;

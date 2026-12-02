@@ -11,6 +11,7 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0004](0004-cqrs-com-mediator-proprio.md) | CQRS com mediator próprio na camada Application | Proposto |
 | [0005](0005-leituras-com-dapper.md) | Leituras com Dapper na conexão do DbContext | Proposto |
 | [0006](0006-mensageria-retry-e-dead-letter.md) | Mensageria: topologia do RabbitMQ, retry e dead-letter | Proposto |
+| [0007](0007-outbox-transacional.md) | Outbox transacional e publicação pelo Worker | Proposto |
 
 ## Modelo
 

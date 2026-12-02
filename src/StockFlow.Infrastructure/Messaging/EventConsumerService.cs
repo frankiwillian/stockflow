@@ -190,7 +190,7 @@ internal sealed class EventConsumerService(
 
         try
         {
-            await subscription.DispatchAsync(services, delivery.Body, stoppingToken);
+            await subscription.DispatchAsync(services, delivery.Body, properties.CorrelationId, stoppingToken);
             ConsumerLog.Consumed(logger, subscription.EventType, subscription.Queue);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)

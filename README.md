@@ -64,7 +64,7 @@ flowchart LR
 | `src/StockFlow.Application` | Casos de uso (commands e queries), validações e as interfaces de que precisa |
 | `src/StockFlow.Infrastructure` | Implementações: EF Core, Dapper, RabbitMQ, Redis e outbox |
 | `src/StockFlow.Api` | Endpoints HTTP, autenticação JWT, OpenAPI e composição (DI) |
-| `src/StockFlow.Worker` | Consumidores de mensagens e jobs agendados |
+| `src/StockFlow.Worker` | Publicação do outbox, consumidores de mensagens e jobs agendados |
 | `tests/` | Testes unitários (incluindo os de arquitetura) e de integração |
 | `web/` | Front-end Angular |
 
@@ -143,13 +143,15 @@ dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow
 O teste `Migrations_ShouldMatchModel` falha se o modelo mudar sem uma migration nova.
 
 ### Worker
-O Worker consome os eventos do RabbitMQ. Rode em outro terminal:
+O Worker publica os eventos gravados pela Api e consome os que chegam pelo RabbitMQ. Rode em outro terminal:
 
 ```powershell
 dotnet run --project src/StockFlow.Worker
 ```
 
-Ele ainda não tem consumidores: os primeiros chegam com a reserva de estoque por evento. Por enquanto, ele só conecta e cria o exchange `stockflow.events`. A ordem de subida não importa, porque, com o RabbitMQ fora, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ`, ele não sobe e diz o que falta.
+Nenhum caso de uso grava eventos ainda: os primeiros chegam com a reserva de estoque por evento. A ordem de subida não importa, porque, com o RabbitMQ ou o banco fora, ou antes de a Api criar as tabelas, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ` ou a `ConnectionStrings:SqlServer`, ele não sobe e diz o que falta.
+
+Os eventos são salvos na tabela `OutboxMessages`, na mesma transação da mudança que os causou, e publicados em até 2 s. Se o RabbitMQ estiver fora, eles esperam na tabela ([ADR 0007](docs/adr/0007-outbox-transacional.md)).
 
 Uma mensagem que falha é tentada de novo depois de 5 s, 30 s e 2 min. Se continuar falhando, vai para a fila `<fila>.dead`, visível no painel do RabbitMQ ([ADR 0006](docs/adr/0006-mensageria-retry-e-dead-letter.md)).
 

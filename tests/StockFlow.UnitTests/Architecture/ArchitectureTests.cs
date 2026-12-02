@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using FluentValidation;
 using NetArchTest.Rules;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Events;
 using StockFlow.Application.Common.Messaging;
 
 namespace StockFlow.UnitTests.Architecture;
@@ -95,7 +96,7 @@ public class ArchitectureTests
     }
 
     [Fact]
-    public void QueryHandlers_ShouldNotDependOn_UnitOfWork()
+    public void QueryHandlers_ShouldNotDependOn_UnitOfWorkOrOutbox()
     {
         var queryHandlers = ConcreteApplicationTypes().Where(type => ClosedInterfaces(type, typeof(IQueryHandler<,>)).Any()).ToList();
 
@@ -103,7 +104,7 @@ public class ArchitectureTests
         queryHandlers
             .Where(handler => handler.GetConstructors()
                 .SelectMany(constructor => constructor.GetParameters())
-                .Any(parameter => parameter.ParameterType == typeof(IUnitOfWork)))
+                .Any(parameter => parameter.ParameterType == typeof(IUnitOfWork) || parameter.ParameterType == typeof(IEventOutbox)))
             .Select(handler => handler.Name)
             .ShouldBeEmpty();
     }

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using StockFlow.Application.Common;
 using StockFlow.Application.Common.Events;
 
 namespace StockFlow.Infrastructure.Messaging;
@@ -10,6 +11,18 @@ public static class MessagingServiceCollectionExtensions
     /// <summary>Hosts the event consumers in this process. Register each one with AddEventConsumer.</summary>
     public static IServiceCollection AddEventConsumers(this IServiceCollection services) =>
         services.AddHostedService<EventConsumerService>();
+
+    /// <summary>
+    /// Publishes the events of the outbox from this process. It creates the queues of the consumers registered
+    /// here, so it belongs in the same host as they do.
+    /// </summary>
+    public static IServiceCollection AddOutboxPublisher(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(new OutboxOptions());
+        services.TryAddScoped<OutboxProcessor>();
+        return services.AddHostedService<OutboxPublisherService>();
+    }
 
     /// <summary>Delivers every <typeparamref name="TEvent"/> to <typeparamref name="TConsumer"/> through its own queue.</summary>
     /// <param name="services">The service collection.</param>
@@ -35,13 +48,15 @@ public static class MessagingServiceCollectionExtensions
     public static void ValidateRabbitMqConnectionString(this IConfiguration configuration) =>
         RabbitMqConnection.CreateFactory(configuration);
 
-    internal static IServiceCollection AddEventPublisher(this IServiceCollection services)
+    internal static IServiceCollection AddMessaging(this IServiceCollection services)
     {
         services.TryAddSingleton(new RabbitMqOptions());
         services.AddConnection(RabbitMqConnection.Publishing);
         services.AddConnection(RabbitMqConnection.Consuming);
         services.TryAddSingleton<RabbitMqSender>();
-        services.TryAddSingleton<IEventPublisher, RabbitMqEventPublisher>();
+        services.TryAddSingleton<RabbitMqEventPublisher>();
+        services.TryAddScoped<CorrelationContext>();
+        services.TryAddScoped<IEventOutbox, EventOutbox>();
         return services;
     }
 

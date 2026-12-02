@@ -5,8 +5,13 @@ namespace StockFlow.Infrastructure.Messaging;
 
 /// <summary>Sends messages and waits for the broker to confirm each one.</summary>
 internal sealed class RabbitMqSender(
-    [FromKeyedServices(RabbitMqConnection.Publishing)] RabbitMqConnection connection) : IAsyncDisposable
+    [FromKeyedServices(RabbitMqConnection.Publishing)] RabbitMqConnection connection,
+    IEnumerable<EventSubscription> subscriptions,
+    RabbitMqOptions options) : IAsyncDisposable
 {
+    // Connecting and declaring every queue takes several round trips, so it has a limit of its own.
+    private static readonly TimeSpan SetupTimeout = TimeSpan.FromSeconds(30);
+
     // A broker under a resource alarm accepts the connection and never confirms.
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
 
@@ -33,7 +38,7 @@ internal sealed class RabbitMqSender(
         CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(SendTimeout);
+        timeout.CancelAfter(SetupTimeout);
 
         try
         {
@@ -41,6 +46,9 @@ internal sealed class RabbitMqSender(
             try
             {
                 var channel = await GetChannelAsync(timeout.Token);
+
+                // The count starts again: only the confirmation is left.
+                timeout.CancelAfter(SendTimeout);
                 await channel.BasicPublishAsync(exchange, routingKey, mandatory, properties, body, timeout.Token);
             }
             finally
@@ -50,7 +58,7 @@ internal sealed class RabbitMqSender(
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"RabbitMQ did not confirm the message within {SendTimeout.TotalSeconds} s.", exception);
+            throw new TimeoutException("RabbitMQ did not answer in time.", exception);
         }
     }
 
@@ -71,8 +79,13 @@ internal sealed class RabbitMqSender(
         var channel = await current.CreateChannelAsync(WithConfirmations, cancellationToken);
         try
         {
-            // The Api may publish before the Worker ever ran, and publishing to a missing exchange fails.
+            // An event sent before the queue of its consumer exists is lost, so they are declared first.
+            // The broker may also have lost them since the last connection.
             await RabbitMqTopology.DeclareExchangeAsync(channel, cancellationToken);
+            foreach (var subscription in subscriptions)
+            {
+                await RabbitMqTopology.DeclareQueuesAsync(channel, subscription, options.RetryDelays, cancellationToken);
+            }
         }
         catch
         {
