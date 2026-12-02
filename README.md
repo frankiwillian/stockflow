@@ -72,8 +72,9 @@ flowchart LR
 | Sprint | Objetivo | Situação |
 |---|---|---|
 | 0 | Fundação: solução .NET 10, Docker Compose, CI, README e ADRs | ✅ Concluído (10/10 pontos) |
-| 1 | Catálogo de produtos e movimentação de estoque | 🚧 Em andamento |
-| 2+ | Reposição inteligente, pedidos, curva ABC, multiempresa e painel Angular | ⏳ No [backlog](docs/scrum/backlog.md) |
+| 1 | Catálogo de produtos e movimentação de estoque | ✅ Concluído (20/20 pontos) |
+| 2 | Pedidos de venda, CQRS, cálculos de reposição e curva ABC | ✅ Concluído (18/18 pontos) |
+| 3+ | Mensageria, segurança e multiempresa, painel Angular e deploy | ⏳ No [backlog](docs/scrum/backlog.md) |
 
 ## Como rodar
 
@@ -92,12 +93,12 @@ docker compose ps             # confere o status
 
 | Serviço | Endereço (porta padrão) | Variável da porta | Credenciais (do `.env`) |
 |---|---|---|---|
-| SQL Server | `localhost,1433` | `MSSQL_PORT` | `sa` / `MSSQL_SA_PASSWORD` |
-| RabbitMQ (AMQP) | `localhost:5672` | `RABBITMQ_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
-| RabbitMQ (painel) | http://localhost:15672 | `RABBITMQ_MANAGEMENT_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
-| Redis | `localhost:6379` | `REDIS_PORT` | `REDIS_PASSWORD` |
+| SQL Server | `127.0.0.1,1433` | `MSSQL_PORT` | `sa` / `MSSQL_SA_PASSWORD` |
+| RabbitMQ (AMQP) | `127.0.0.1:5672` | `RABBITMQ_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
+| RabbitMQ (painel) | http://127.0.0.1:15672 | `RABBITMQ_MANAGEMENT_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
+| Redis | `127.0.0.1:6379` | `REDIS_PORT` | `REDIS_PASSWORD` |
 
-As portas ficam presas em `127.0.0.1` e podem ser trocadas no `.env`. Sem o `.env`, o compose para com um erro dizendo qual variável falta.
+As portas ficam presas em `127.0.0.1` e podem ser trocadas no `.env`. Use `127.0.0.1` nas conexões, e não `localhost`: no Windows, `localhost` pode resolver primeiro para IPv6 (`::1`), onde nada escuta, e a conexão falha por tempo esgotado. Sem o `.env`, o compose para com um erro dizendo qual variável falta.
 
 Nas senhas do `.env`, evite `$` (o Compose interpreta como variável; se precisar, escreva `$$`) e `;` (quebra a connection string do SQL Server).
 
@@ -111,15 +112,15 @@ docker compose logs -f sqlserver
 ```
 
 ### Connection strings
-Guarde as connection strings no `dotnet user-secrets`, nunca no `appsettings.json`. O exemplo abaixo é para a Api; o Worker (`src/StockFlow.Worker`) usa as mesmas chaves de RabbitMQ e Redis.
+Guarde as connection strings no `dotnet user-secrets`, nunca no `appsettings.json`. A Api e o Worker compartilham o mesmo `user-secrets`, então basta rodar os comandos uma vez.
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:SqlServer" "Server=localhost,1433;Database=StockFlow;User Id=sa;Password=<senha>;TrustServerCertificate=True" -p src/StockFlow.Api
-dotnet user-secrets set "ConnectionStrings:RabbitMQ" "amqp://<usuario>:<senha>@localhost:5672/" -p src/StockFlow.Api
-dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<senha>" -p src/StockFlow.Api
+dotnet user-secrets set "ConnectionStrings:SqlServer" "Server=127.0.0.1,1433;Database=StockFlow;User Id=sa;Password=<senha>;TrustServerCertificate=True" -p src/StockFlow.Api
+dotnet user-secrets set "ConnectionStrings:RabbitMQ" "amqp://<usuario>:<senha>@127.0.0.1:5672/" -p src/StockFlow.Api
+dotnet user-secrets set "ConnectionStrings:Redis" "127.0.0.1:6379,password=<senha>" -p src/StockFlow.Api
 ```
 
-Sem a `ConnectionStrings:SqlServer`, a Api não sobe e diz o que falta.
+Sem a `ConnectionStrings:SqlServer`, a Api não sobe e diz o que falta. Se você já tinha configurado com `localhost`, rode os comandos de novo com `127.0.0.1`.
 
 ### Parâmetros de reposição (opcional)
 O lote econômico usa dois valores que valem para todos os produtos. Nada precisa ser configurado: sem eles, a Api usa o padrão.
@@ -140,6 +141,17 @@ dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow
 ```
 
 O teste `Migrations_ShouldMatchModel` falha se o modelo mudar sem uma migration nova.
+
+### Worker
+O Worker consome os eventos do RabbitMQ. Rode em outro terminal:
+
+```powershell
+dotnet run --project src/StockFlow.Worker
+```
+
+Ele ainda não tem consumidores: os primeiros chegam com a reserva de estoque por evento. Por enquanto, ele só conecta e cria o exchange `stockflow.events`. A ordem de subida não importa, porque, com o RabbitMQ fora, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ`, ele não sobe e diz o que falta.
+
+Uma mensagem que falha é tentada de novo depois de 5 s, 30 s e 2 min. Se continuar falhando, vai para a fila `<fila>.dead`, visível no painel do RabbitMQ ([ADR 0006](docs/adr/0006-mensageria-retry-e-dead-letter.md)).
 
 ### API
 Com a infraestrutura no ar e a connection string configurada:

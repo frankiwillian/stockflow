@@ -12,6 +12,7 @@ using StockFlow.Application.Stock;
 using StockFlow.Domain.Common;
 using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure.HealthChecks;
+using StockFlow.Infrastructure.Messaging;
 using StockFlow.Infrastructure.Persistence;
 using StockFlow.Infrastructure.Persistence.Reports;
 using StockFlow.Infrastructure.Persistence.Repositories;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IAbcReportReader, AbcReportReader>();
         services.AddScoped<IReplenishmentReader, ReplenishmentReader>();
+        services.AddEventPublisher();
 
         services.AddSingleton(provider => GetReplenishmentParameters(provider.GetRequiredService<IConfiguration>()));
 
