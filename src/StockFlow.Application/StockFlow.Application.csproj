@@ -9,6 +9,12 @@
   <ItemGroup>
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Handlers and behaviors are internal: the only way in is ISender. Unit tests build them directly. -->
+    <InternalsVisibleTo Include="StockFlow.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>
