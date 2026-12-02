@@ -136,6 +136,17 @@ public class DailyDemandTests
     }
 
     [Fact]
+    public void Estimate_WithDailySalesAboveTheIntRange_ShouldNotOverflow()
+    {
+        // Each movement fits in an int, but the total of a day may not.
+        const long Quantity = 90L * int.MaxValue;
+
+        var demand = Estimate(90, manual: null, new DailySales(Today.AddDays(-90), Quantity));
+
+        demand.Average.ShouldBe(int.MaxValue);
+    }
+
+    [Fact]
     public void Estimate_WithSaleBeforeTheFirstSaleDate_ShouldThrow()
     {
         Should.Throw<ArgumentException>(() => Estimate(40, manual: null, Sale(41, 1)));
