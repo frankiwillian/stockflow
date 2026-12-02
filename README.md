@@ -174,7 +174,7 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 ```
 
 - **Logs estruturados (Serilog):** texto legível no console em Development e JSON compacto nos outros ambientes. Cada requisição gera uma linha com método, rota, status e tempo.
-- **Correlation id:** envie `X-Correlation-Id` (até 64 caracteres: letras, dígitos, `-`, `_` e `.`) ou deixe a Api gerar um. O id volta no header da resposta, aparece em todos os logs da requisição e vem no campo `correlationId` dos erros. Assim dá para achar no log o que aconteceu com uma resposta específica.
+- **Correlation id:** envie `X-Correlation-Id` (até 64 caracteres: letras, dígitos, `-`, `_` e `.`) ou deixe a Api gerar um. O id volta no header da resposta, aparece em todos os logs da requisição e vem no campo `correlationId` dos erros. Assim dá para achar no log o que aconteceu com uma resposta específica. O `traceId` que também aparece nos erros é outra coisa: é o id técnico do rastreamento do ASP.NET Core, enquanto o `correlationId` é o que o cliente envia e acompanha.
 
 ### Build e testes
 ```powershell
