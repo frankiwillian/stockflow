@@ -38,5 +38,8 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
 
         // Paged history of one item, newest first (S1-04).
         builder.HasIndex(m => new { m.StockItemId, m.OccurredAt });
+
+        // Sales of a period, summed by product (S2-04). The included columns answer the query without reading the table.
+        builder.HasIndex(m => new { m.Type, m.OccurredAt }).IncludeProperties(m => new { m.ProductId, m.Quantity });
     }
 }

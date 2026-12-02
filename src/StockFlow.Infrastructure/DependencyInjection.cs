@@ -5,12 +5,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
+using StockFlow.Application.Reports;
 using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Common;
 using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure.HealthChecks;
 using StockFlow.Infrastructure.Persistence;
+using StockFlow.Infrastructure.Persistence.Reports;
 using StockFlow.Infrastructure.Persistence.Repositories;
 
 namespace StockFlow.Infrastructure;
@@ -37,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IAbcReportReader, AbcReportReader>();
 
         services.AddSingleton(provider => GetReplenishmentParameters(provider.GetRequiredService<IConfiguration>()));
 
