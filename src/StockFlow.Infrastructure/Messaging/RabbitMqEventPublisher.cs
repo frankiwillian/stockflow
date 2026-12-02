@@ -22,7 +22,7 @@ internal sealed class RabbitMqEventPublisher(
             DeliveryMode = DeliveryModes.Persistent,
         };
 
-        // With a consumer registered here, some queue must receive the event: the broker also confirms what it
+        // With a consumer registered here, at least one queue must receive the event: the broker also confirms what it
         // discards. Without one, an event that nobody listens to is normal in publish/subscribe.
         var mandatory = subscriptions.Any(subscription => subscription.EventType == message.EventType);
 

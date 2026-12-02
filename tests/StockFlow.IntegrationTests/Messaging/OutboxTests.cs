@@ -79,6 +79,17 @@ public sealed class LogRecorder : ILoggerProvider, ILogger
     }
 }
 
+/// <summary>Only one test listens to it. The queues of the other tests stay in the broker and would receive a shared event.</summary>
+public sealed record SingleListenerEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent
+{
+    public static string EventType => "test.single-listener";
+}
+
+public sealed class SingleListenerConsumer : IEventConsumer<SingleListenerEvent>
+{
+    public Task ConsumeAsync(SingleListenerEvent integrationEvent, CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
 /// <summary>An event the client refuses to send: its routing key is over the 255 bytes of AMQP.</summary>
 public sealed record Unpublishable(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent
 {
@@ -289,18 +300,27 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     }
 
     [Fact]
-    public async Task QueueDeletedWhileConnected_ShouldKeepTheEventPending()
+    public async Task EventThatNoQueueReceives_ShouldStayPendingWhenItHasAConsumer()
     {
-        using var host = BuildWorker();
-        await SaveProductWithEventAsync(host, "OUTBOX-1");
+        var queue = $"{_queue}-single";
+        using var host = BuildWorker(configure: services =>
+            services.AddEventConsumer<SingleListenerEvent, SingleListenerConsumer>(queue));
+        await SaveEventAsync();
         (await PublishPendingAsync(host)).ShouldBe(OutboxResult.Done);
-        await broker.DeleteQueueAsync(_queue, Ct);
-        await SaveProductWithEventAsync(host, "OUTBOX-2");
+        await broker.DeleteQueueAsync(queue, Ct);
+        await SaveEventAsync();
 
-        // The broker confirms an event that no queue receives, so a plain confirmation is not enough.
+        // The broker also confirms what it discards, so a plain confirmation is not enough.
         (await PublishPendingAsync(host)).ShouldBe(OutboxResult.Failed);
 
         (await ReadOutboxAsync()).Select(m => m.PublishedAt is not null).ShouldBe([true, false]);
+
+        async Task SaveEventAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<IEventOutbox>().Add(new SingleListenerEvent(Guid.CreateVersion7(), DateTimeOffset.UtcNow));
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+        }
     }
 
     [Fact]

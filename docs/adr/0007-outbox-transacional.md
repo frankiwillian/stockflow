@@ -55,7 +55,7 @@ flowchart LR
 - **O Worker lê os pendentes a cada 2 s**, em lotes de 20, do mais antigo para o mais novo. Só marca um evento depois da confirmação do RabbitMQ.
 - **Uma falha interrompe o lote**, e o Worker tenta de novo em 5 s, sem limite de tentativas. O que já foi confirmado fica marcado.
 - **As filas são criadas antes de publicar**, a cada conexão nova de publicação. Isso resolve o limite do ADR 0006 para os consumidores registrados no Worker.
-- **Um evento com consumidor registrado precisa chegar a uma fila.** O RabbitMQ também confirma o que descarta, então, se a fila tiver sido apagada, a publicação falha e o evento continua pendente.
+- **Um evento com consumidor registrado precisa chegar a pelo menos uma fila.** O RabbitMQ também confirma o que descarta, então, sem nenhuma fila, a publicação falha e o evento continua pendente.
 - **Vários Workers podem rodar juntos:** cada um bloqueia as linhas do seu lote, e os outros pulam essas linhas.
 - **Formato:** a tabela guarda o JSON exatamente como ele vai para o RabbitMQ, com id, tipo, data e correlation id em colunas. Os eventos devem levar ids e quantidades, não dados pessoais.
 - **O correlation id da requisição acompanha o evento** até o log do consumidor e até os eventos que o consumidor gravar.
@@ -67,6 +67,7 @@ flowchart LR
 - **A entrega é "pelo menos uma vez".** Uma queda entre publicar e marcar repete o evento. Os consumidores precisam ser idempotentes (S3-03).
 - **A ordem não é garantida** com retry no consumidor, com mais de um Worker ou com commits simultâneos.
 - **Um evento que o RabbitMQ sempre recuse trava os que vêm depois dele.** Só um bug produz isso, como um nome de tipo acima de 255 bytes. O aviso se repete no log a cada 5 s, e a correção é manual.
+- **Apagar à mão a fila de um consumidor pode perder eventos dele.** O RabbitMQ só avisa quando nenhuma fila recebe o evento. Se outro consumidor do mesmo evento ainda tem a sua, a falta passa despercebida até o Worker recriar a fila, cerca de 5 s depois.
 - **Um consumidor novo não recebe o passado:** só os eventos publicados depois que a fila dele existe.
 - **Demo gratuita:** a consulta a cada 2 s deve impedir a pausa automática do Azure SQL e gastar em poucos dias a cota mensal ([ADR 0003](0003-dependencias-licencas-projeto-gratuito.md)). Não afeta o uso local. A história de deploy (S6-02) precisa resolver isso, por exemplo ligando o Worker só sob demanda.
 - Revisitar se: o atraso de 2 s incomodar, o volume pedir mais que lotes de 20 em sequência, ou vários handlers precisarem publicar o mesmo evento (aí os eventos de domínio passam a valer a pena).
