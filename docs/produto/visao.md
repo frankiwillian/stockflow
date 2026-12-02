@@ -30,19 +30,34 @@ Notação: `d̄` = demanda média diária, `σd` = desvio padrão da demanda di�
 ```
 ES = z × σd × √L
 ```
-Nível de serviço → z: 90% = 1,28 · 95% = 1,65 · 97,5% = 1,96 · 99% = 2,33. Padrão do produto: 95%.
+Nível de serviço → z: 90% = 1,28 · 95% = 1,65 · 97,5% = 1,96 · 99% = 2,33. Padrão do produto: 95%. O resultado é arredondado para cima, em unidades inteiras.
 
 ### Ponto de pedido (PP)
 ```
 PP = d̄ × L + ES
 ```
+Usa o ES já arredondado, para a conta fechar com os números da tela, e também é arredondado para cima.
+
 Quando o saldo disponível (saldo físico − reservas) fica **menor ou igual** ao PP, o sistema gera um alerta e uma sugestão de compra.
 
 ### Lote econômico de compra (EOQ)
 ```
 EOQ = √( (2 × D × S) / H )
 ```
-`D` = demanda anual (unidades), `S` = custo de fazer um pedido (R$), `H` = custo de manter uma unidade por ano (R$). Padrão: `H = custo unitário × taxa de manutenção anual` (25%, configurável). O resultado é arredondado para cima e respeita o múltiplo de embalagem do produto.
+`D` = demanda anual (`d̄ × 365`, em unidades), `S` = custo de fazer um pedido (R$), `H` = custo de manter uma unidade por ano (R$). Padrão: `H = custo unitário × taxa de manutenção anual` (25%, configurável). O resultado é arredondado para cima e respeita o múltiplo de embalagem do produto. Sem demanda, o EOQ é zero: não há o que comprar.
+
+O custo de pedido (R$ 50,00 por padrão) e a taxa de manutenção valem para todos os produtos e são configuráveis (veja o README).
+
+### Exemplo completo
+Produto com custo de R$ 20,00, lead time de 9 dias, nível de serviço de 95% e embalagem de 12 unidades. Vende em média 10 por dia, com desvio padrão de 4:
+
+| Cálculo | Conta | Resultado |
+|---|---|---|
+| ES | 1,65 × 4 × √9 = 19,8 | **20** |
+| PP | 10 × 9 + 20 | **110** |
+| EOQ | √(2 × 3.650 × 50 / 5) = 270,19 → 271 → 23 embalagens | **276** |
+
+Ou seja: quando o saldo disponível chegar a 110, comprar 276.
 
 ### Curva ABC
 1. Valor de consumo de cada produto nos últimos 12 meses = quantidade vendida × custo unitário.
@@ -80,8 +95,13 @@ stateDiagram-v2
 - Saídas de venda só nascem da expedição. O registro manual de movimentação não aceita o tipo `Sale`.
 
 ### Demanda usada nos cálculos
-- `d̄` e `σd` vêm das saídas por venda dos últimos 90 dias.
-- Produto com menos de 30 dias de histórico usa a demanda informada manualmente no cadastro.
+- `d̄` e `σd` vêm das saídas por venda dos últimos 90 dias completos, até ontem. O dia de hoje fica fora porque ainda não terminou e puxaria a média para baixo.
+- Os dias de histórico contam a partir da **primeira venda** do produto, até 90. Com 45 dias de histórico, a média divide por 45.
+- Dia sem venda conta como demanda zero.
+- `σd` é o desvio padrão amostral (n − 1), porque o período é uma amostra usada para prever a demanda futura.
+- Produto com menos de 30 dias de histórico usa a demanda informada manualmente no cadastro. Ela não tem desvio, então ES = 0 e PP = d̄ × L.
+- Produto com 30 dias ou mais de histórico que não vendeu nada na janela tem demanda zero, mesmo com demanda manual no cadastro: o histórico vale mais. Isso inclui o produto que não vendeu porque estava em ruptura.
+- Com menos de 30 dias de histórico e sem demanda manual, não há dados para calcular: ES, PP e EOQ ficam em zero e a origem da demanda é `None`.
 
 ## Glossário
 | Termo | Significado |

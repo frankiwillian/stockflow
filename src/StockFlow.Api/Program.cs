@@ -9,6 +9,7 @@ using StockFlow.Api.Observability;
 using StockFlow.Api.Users;
 using StockFlow.Application;
 using StockFlow.Application.Common;
+using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -57,6 +58,7 @@ var app = builder.Build();
 
 // Fail fast with a clear message instead of on the first request.
 StockFlow.Infrastructure.DependencyInjection.GetConnectionString(app.Configuration);
+app.Services.GetRequiredService<ReplenishmentParameters>();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging(options =>
