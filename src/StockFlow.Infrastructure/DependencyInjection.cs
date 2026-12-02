@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Configuration;
@@ -6,6 +7,8 @@ using StockFlow.Application.Common;
 using StockFlow.Application.Products;
 using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
+using StockFlow.Domain.Common;
+using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure.HealthChecks;
 using StockFlow.Infrastructure.Persistence;
 using StockFlow.Infrastructure.Persistence.Repositories;
@@ -16,9 +19,12 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "SqlServer";
 
+    private const string OrderCostKey = "Replenishment:OrderCost";
+    private const string AnnualHoldingRateKey = "Replenishment:AnnualHoldingRate";
+
     /// <summary>
-    /// Registers persistence. The connection string is read from configuration when the DbContext
-    /// is created, so hosts and tests can change configuration after registration.
+    /// Registers persistence and the replenishment parameters. Configuration is read when a service is
+    /// first created, so hosts and tests can change it after registration.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
@@ -31,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.AddSingleton(provider => GetReplenishmentParameters(provider.GetRequiredService<IConfiguration>()));
 
         services.AddHealthChecks()
             .AddDbContextCheck<StockFlowDbContext>("sqlserver", customTestQuery: SqlServerHealthCheck.CanConnectAsync)
@@ -64,6 +72,40 @@ public static class DependencyInjection
         }
 
         return connectionString;
+    }
+
+    /// <summary>Costs behind the economic order quantity. Every value is optional and has a default.</summary>
+    /// <exception cref="InvalidOperationException">A value is set but is not valid.</exception>
+    private static ReplenishmentParameters GetReplenishmentParameters(IConfiguration configuration)
+    {
+        var orderCost = GetDecimal(configuration, OrderCostKey, ReplenishmentParameters.DefaultOrderCost);
+        var annualHoldingRate = GetDecimal(
+            configuration, AnnualHoldingRateKey, ReplenishmentParameters.DefaultAnnualHoldingRate);
+
+        try
+        {
+            return ReplenishmentParameters.Create(orderCost, annualHoldingRate);
+        }
+        catch (DomainException exception)
+        {
+            throw new InvalidOperationException(
+                $"Check the configuration of '{OrderCostKey}' and '{AnnualHoldingRateKey}': {exception.Message}", exception);
+        }
+    }
+
+    private static decimal GetDecimal(IConfiguration configuration, string key, decimal defaultValue)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return defaultValue;
+        }
+
+        // Float accepts no thousands separator, so a decimal comma is an error instead of reading 0,25 as 25.
+        return decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            ? number
+            : throw new InvalidOperationException(
+                $"Configuration '{key}' must be a number with a decimal point, such as 0.25. It is '{value}'.");
     }
 
     /// <summary>Applies pending migrations. Meant for development; production runs them as a deploy step.</summary>
