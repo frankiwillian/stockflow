@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using StockFlow.Api.Validation;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Stock;
 
 namespace StockFlow.Api.Endpoints;
 
+// Validation runs in the Application pipeline (ValidationBehavior); ProducesValidationProblem documents its 400.
 internal static class StockEndpoints
 {
     public static IEndpointRouteBuilder MapStockEndpoints(this IEndpointRouteBuilder app)
@@ -23,7 +24,7 @@ internal static class StockEndpoints
                 "Outbound and negative adjustments cannot leave the balance below zero (422 `stock.insufficient_stock`). " +
                 "When two requests change the same balance at once, the second gets 409 `stock.concurrency_conflict`. " +
                 "The Location header points to the movement history.")
-            .Validate<RegisterMovementRequest>()
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
@@ -31,29 +32,29 @@ internal static class StockEndpoints
         group.MapGet("/movements", GetHistoryAsync)
             .WithName("GetStockHistory")
             .WithSummary("Lists the stock movements of a product, newest first.")
-            .Validate<PageRequest>()
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }
 
-    private static Task<StockBalanceResponse> GetBalanceAsync(Guid productId, StockService stock, CancellationToken cancellationToken) =>
-        stock.GetBalanceAsync(productId, cancellationToken);
+    private static Task<StockBalanceResponse> GetBalanceAsync(Guid productId, ISender sender, CancellationToken cancellationToken) =>
+        sender.SendAsync(new GetStockBalanceQuery(productId), cancellationToken);
 
     private static async Task<Created<MovementRegisteredResponse>> RegisterMovementAsync(
         Guid productId,
         RegisterMovementRequest request,
-        StockService stock,
+        ISender sender,
         CancellationToken cancellationToken)
     {
-        var result = await stock.RegisterMovementAsync(productId, request, cancellationToken);
+        var result = await sender.SendAsync(request.ToCommand(productId), cancellationToken);
         return TypedResults.Created($"/api/products/{productId}/stock/movements", result);
     }
 
     private static Task<PagedResult<StockMovementResponse>> GetHistoryAsync(
         Guid productId,
         [AsParameters] PageRequest page,
-        StockService stock,
+        ISender sender,
         CancellationToken cancellationToken) =>
-        stock.GetHistoryAsync(productId, page, cancellationToken);
+        sender.SendAsync(new GetStockHistoryQuery(productId, page.Page, page.PageSize), cancellationToken);
 }

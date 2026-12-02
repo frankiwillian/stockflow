@@ -1,0 +1,36 @@
+using StockFlow.Application.Common;
+using StockFlow.Application.Common.Messaging;
+using StockFlow.Application.Stock;
+
+namespace StockFlow.Application.Products;
+
+/// <summary>Deletes a product. Only products that never moved stock can go: movements are an audit trail.</summary>
+public sealed record DeleteProductCommand(Guid Id) : ICommand;
+
+internal sealed class DeleteProductHandler(IProductRepository products, IStockRepository stock, IUnitOfWork unitOfWork)
+    : ICommandHandler<DeleteProductCommand>
+{
+    public async Task<Unit> HandleAsync(DeleteProductCommand request, CancellationToken cancellationToken)
+    {
+        var product = await products.GetRequiredAsync(request.Id, cancellationToken);
+
+        // Load the stock item before checking movements: a movement saved in between changes the
+        // item's rowversion, so the delete fails as a concurrency conflict (409) instead of slipping through.
+        var item = await stock.GetByProductIdAsync(request.Id, cancellationToken);
+
+        if (await stock.HasMovementsAsync(request.Id, cancellationToken))
+        {
+            throw ProductErrors.HasMovements();
+        }
+
+        if (item is not null)
+        {
+            stock.Remove(item);
+        }
+
+        products.Remove(product);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Unit.Value;
+    }
+}

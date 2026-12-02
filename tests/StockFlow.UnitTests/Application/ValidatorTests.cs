@@ -8,34 +8,38 @@ namespace StockFlow.UnitTests.Application;
 
 public class ValidatorTests
 {
-    private static CreateProductRequest ValidCreate() => new()
-    {
-        Sku = "PAR-M8",
-        Name = "Parafuso sextavado M8",
-        UnitCost = 1.25m,
-        LeadTimeDays = 7,
-    };
+    private static CreateProductCommand ValidCreate() => new(
+        Sku: "PAR-M8",
+        Name: "Parafuso sextavado M8",
+        UnitCost: 1.25m,
+        LeadTimeDays: 7,
+        ServiceLevel: null,
+        PackMultiple: null,
+        ManualDailyDemand: null);
+
+    private static RegisterStockMovementCommand Movement(StockMovementType? type, int quantity, string? reason = "Inventário") =>
+        new(Guid.NewGuid(), type, quantity, reason, SourceDocument: null);
 
     [Fact]
     public void CreateProduct_WithValidRequest_ShouldPass()
     {
-        new CreateProductRequestValidator().TestValidate(ValidCreate()).ShouldNotHaveAnyValidationErrors();
+        new CreateProductCommandValidator().TestValidate(ValidCreate()).ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]
     public void CreateProduct_WithAllOptionalValues_ShouldPass()
     {
-        var request = ValidCreate() with { ServiceLevel = 97.5m, PackMultiple = 10, ManualDailyDemand = 0m };
+        var command = ValidCreate() with { ServiceLevel = 97.5m, PackMultiple = 10, ManualDailyDemand = 0m };
 
-        new CreateProductRequestValidator().TestValidate(request).ShouldNotHaveAnyValidationErrors();
+        new CreateProductCommandValidator().TestValidate(command).ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]
     public void CreateProduct_WithMissingRequiredFields_ShouldFail()
     {
-        var request = ValidCreate() with { Sku = "", Name = " ", UnitCost = 0, LeadTimeDays = 0 };
+        var command = ValidCreate() with { Sku = "", Name = " ", UnitCost = 0, LeadTimeDays = 0 };
 
-        var result = new CreateProductRequestValidator().TestValidate(request);
+        var result = new CreateProductCommandValidator().TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(r => r.Sku);
         result.ShouldHaveValidationErrorFor(r => r.Name);
@@ -46,9 +50,9 @@ public class ValidatorTests
     [Fact]
     public void CreateProduct_WithTooLongValues_ShouldFail()
     {
-        var request = ValidCreate() with { Sku = new string('A', 21), Name = new string('a', 201) };
+        var command = ValidCreate() with { Sku = new string('A', 21), Name = new string('a', 201) };
 
-        var result = new CreateProductRequestValidator().TestValidate(request);
+        var result = new CreateProductCommandValidator().TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(r => r.Sku);
         result.ShouldHaveValidationErrorFor(r => r.Name);
@@ -60,7 +64,7 @@ public class ValidatorTests
     [InlineData("AB C")]
     public void CreateProduct_WithInvalidSkuFormat_ShouldFail(string sku)
     {
-        var result = new CreateProductRequestValidator().TestValidate(ValidCreate() with { Sku = sku });
+        var result = new CreateProductCommandValidator().TestValidate(ValidCreate() with { Sku = sku });
 
         result.ShouldHaveValidationErrorFor(r => r.Sku);
     }
@@ -68,9 +72,9 @@ public class ValidatorTests
     [Fact]
     public void CreateProduct_WithInvalidOptionalValues_ShouldFail()
     {
-        var request = ValidCreate() with { ServiceLevel = 96m, PackMultiple = 0, ManualDailyDemand = -1m };
+        var command = ValidCreate() with { ServiceLevel = 96m, PackMultiple = 0, ManualDailyDemand = -1m };
 
-        var result = new CreateProductRequestValidator().TestValidate(request);
+        var result = new CreateProductCommandValidator().TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(r => r.ServiceLevel);
         result.ShouldHaveValidationErrorFor(r => r.PackMultiple);
@@ -80,9 +84,10 @@ public class ValidatorTests
     [Fact]
     public void UpdateProduct_WithInvalidValues_ShouldFail()
     {
-        var request = new UpdateProductRequest { Name = "", UnitCost = -1m, LeadTimeDays = 0, ServiceLevel = 50m, PackMultiple = 0 };
+        var command = new UpdateProductCommand(
+            Guid.NewGuid(), Name: "", UnitCost: -1m, LeadTimeDays: 0, ServiceLevel: 50m, PackMultiple: 0, ManualDailyDemand: null);
 
-        var result = new UpdateProductRequestValidator().TestValidate(request);
+        var result = new UpdateProductCommandValidator().TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(r => r.Name);
         result.ShouldHaveValidationErrorFor(r => r.UnitCost);
@@ -97,9 +102,7 @@ public class ValidatorTests
     [InlineData(StockMovementType.Adjustment, -5)]
     public void RegisterMovement_WithValidRequest_ShouldPass(StockMovementType type, int quantity)
     {
-        var request = new RegisterMovementRequest { Type = type, Quantity = quantity, Reason = "Inventário" };
-
-        new RegisterMovementRequestValidator().TestValidate(request).ShouldNotHaveAnyValidationErrors();
+        new RegisterStockMovementCommandValidator().TestValidate(Movement(type, quantity)).ShouldNotHaveAnyValidationErrors();
     }
 
     [Theory]
@@ -109,25 +112,19 @@ public class ValidatorTests
     [InlineData(StockMovementType.Adjustment, 0)]
     public void RegisterMovement_WithInvalidQuantity_ShouldFail(StockMovementType type, int quantity)
     {
-        var request = new RegisterMovementRequest { Type = type, Quantity = quantity, Reason = "Inventário" };
-
-        new RegisterMovementRequestValidator().TestValidate(request).ShouldHaveValidationErrorFor(r => r.Quantity);
+        new RegisterStockMovementCommandValidator().TestValidate(Movement(type, quantity)).ShouldHaveValidationErrorFor(r => r.Quantity);
     }
 
     [Fact]
     public void RegisterMovement_WithoutType_ShouldFail()
     {
-        var request = new RegisterMovementRequest { Type = null, Quantity = 1 };
-
-        new RegisterMovementRequestValidator().TestValidate(request).ShouldHaveValidationErrorFor(r => r.Type);
+        new RegisterStockMovementCommandValidator().TestValidate(Movement(null, 1)).ShouldHaveValidationErrorFor(r => r.Type);
     }
 
     [Fact]
     public void RegisterMovement_WithUndefinedType_ShouldFail()
     {
-        var request = new RegisterMovementRequest { Type = (StockMovementType)99, Quantity = 1 };
-
-        new RegisterMovementRequestValidator().TestValidate(request).ShouldHaveValidationErrorFor(r => r.Type);
+        new RegisterStockMovementCommandValidator().TestValidate(Movement((StockMovementType)99, 1)).ShouldHaveValidationErrorFor(r => r.Type);
     }
 
     [Theory]
@@ -135,23 +132,20 @@ public class ValidatorTests
     [InlineData("  ")]
     public void RegisterMovement_AdjustmentWithoutReason_ShouldFail(string? reason)
     {
-        var request = new RegisterMovementRequest { Type = StockMovementType.Adjustment, Quantity = -1, Reason = reason };
+        var command = Movement(StockMovementType.Adjustment, -1, reason);
 
-        new RegisterMovementRequestValidator().TestValidate(request).ShouldHaveValidationErrorFor(r => r.Reason);
+        new RegisterStockMovementCommandValidator().TestValidate(command).ShouldHaveValidationErrorFor(r => r.Reason);
     }
 
     [Fact]
     public void RegisterMovement_WithTooLongTexts_ShouldFail()
     {
-        var request = new RegisterMovementRequest
+        var command = Movement(StockMovementType.Inbound, 1, new string('r', StockMovement.ReasonMaxLength + 1)) with
         {
-            Type = StockMovementType.Inbound,
-            Quantity = 1,
-            Reason = new string('r', StockMovement.ReasonMaxLength + 1),
             SourceDocument = new string('d', StockMovement.SourceDocumentMaxLength + 1),
         };
 
-        var result = new RegisterMovementRequestValidator().TestValidate(request);
+        var result = new RegisterStockMovementCommandValidator().TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(r => r.Reason);
         result.ShouldHaveValidationErrorFor(r => r.SourceDocument);
@@ -161,9 +155,10 @@ public class ValidatorTests
     [InlineData(1, 1)]
     [InlineData(1, 100)]
     [InlineData(50, 20)]
-    public void PageRequest_WithinLimits_ShouldPass(int page, int pageSize)
+    public void Paging_WithinLimits_ShouldPass(int page, int pageSize)
     {
-        new PageRequestValidator().TestValidate(new PageRequest(page, pageSize)).ShouldNotHaveAnyValidationErrors();
+        new ListProductsQueryValidator().TestValidate(new ListProductsQuery(null, page, pageSize)).ShouldNotHaveAnyValidationErrors();
+        new GetStockHistoryQueryValidator().TestValidate(new GetStockHistoryQuery(Guid.NewGuid(), page, pageSize)).ShouldNotHaveAnyValidationErrors();
     }
 
     [Theory]
@@ -171,9 +166,26 @@ public class ValidatorTests
     [InlineData(1, 0)]
     [InlineData(1, 101)]
     [InlineData(21_474_837, 100)] // Skip would overflow int
-    public void PageRequest_OutOfLimits_ShouldFail(int page, int pageSize)
+    public void Paging_OutOfLimits_ShouldFail(int page, int pageSize)
     {
-        new PageRequestValidator().TestValidate(new PageRequest(page, pageSize)).IsValid.ShouldBeFalse();
+        new ListProductsQueryValidator().TestValidate(new ListProductsQuery(null, page, pageSize)).IsValid.ShouldBeFalse();
+        new GetStockHistoryQueryValidator().TestValidate(new GetStockHistoryQuery(Guid.NewGuid(), page, pageSize)).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Paging_Errors_ShouldUseTheQueryStringNames()
+    {
+        var result = new ListProductsQueryValidator().TestValidate(new ListProductsQuery(null, Page: 0, PageSize: 0));
+
+        result.Errors.Select(error => error.PropertyName).ShouldBe(["Page", "PageSize"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void ListProducts_WithTooLongSearch_ShouldFail()
+    {
+        var query = new ListProductsQuery(new string('a', ListProductsQuery.MaxSearchLength + 1), 1, 20);
+
+        new ListProductsQueryValidator().TestValidate(query).ShouldHaveValidationErrorFor(q => q.Search);
     }
 
     [Fact]

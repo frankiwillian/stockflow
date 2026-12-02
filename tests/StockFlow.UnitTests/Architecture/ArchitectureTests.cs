@@ -1,5 +1,7 @@
 using System.Reflection;
 using NetArchTest.Rules;
+using StockFlow.Application.Common;
+using StockFlow.Application.Common.Messaging;
 
 namespace StockFlow.UnitTests.Architecture;
 
@@ -45,6 +47,62 @@ public class ArchitectureTests
     [Fact]
     public void Infrastructure_ShouldNotDependOn_Api() =>
         AssertNoDependency(InfrastructureAssembly, ApiNamespace);
+
+    [Fact]
+    public void EveryRequest_ShouldHaveExactlyOneHandler()
+    {
+        var requests = ConcreteApplicationTypes().Where(type => ClosedInterfaces(type, typeof(IRequest<>)).Any()).ToList();
+        var handledRequests = ConcreteApplicationTypes()
+            .SelectMany(type => ClosedInterfaces(type, typeof(IRequestHandler<,>)))
+            .Select(contract => contract.GetGenericArguments()[0])
+            .ToList();
+
+        requests.ShouldNotBeEmpty();
+        requests
+            .Where(request => handledRequests.Count(handled => handled == request) != 1)
+            .Select(request => request.Name)
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void EveryRequest_ShouldBeEitherACommandOrAQuery()
+    {
+        ConcreteApplicationTypes()
+            .Where(type => ClosedInterfaces(type, typeof(IRequest<>)).Any())
+            .Where(type => ClosedInterfaces(type, typeof(ICommand<>)).Any() == ClosedInterfaces(type, typeof(IQuery<>)).Any())
+            .Select(type => type.Name)
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void QueryHandlers_ShouldNotDependOn_UnitOfWork()
+    {
+        var queryHandlers = ConcreteApplicationTypes().Where(type => ClosedInterfaces(type, typeof(IQueryHandler<,>)).Any()).ToList();
+
+        queryHandlers.ShouldNotBeEmpty();
+        queryHandlers
+            .Where(handler => handler.GetConstructors()
+                .SelectMany(constructor => constructor.GetParameters())
+                .Any(parameter => parameter.ParameterType == typeof(IUnitOfWork)))
+            .Select(handler => handler.Name)
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Handlers_ShouldNotBePublic()
+    {
+        // The only way into a use case is ISender, so the pipeline (logging, validation) always runs.
+        ConcreteApplicationTypes()
+            .Where(type => ClosedInterfaces(type, typeof(IRequestHandler<,>)).Any() && type.IsPublic)
+            .Select(type => type.Name)
+            .ShouldBeEmpty();
+    }
+
+    private static IEnumerable<Type> ConcreteApplicationTypes() =>
+        ApplicationAssembly.GetTypes().Where(type => type is { IsAbstract: false, IsInterface: false });
+
+    private static IEnumerable<Type> ClosedInterfaces(Type type, Type openGeneric) =>
+        type.GetInterfaces().Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == openGeneric);
 
     private static void AssertNoDependency(Assembly assembly, string forbiddenNamespace)
     {

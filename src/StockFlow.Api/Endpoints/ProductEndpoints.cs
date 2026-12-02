@@ -1,14 +1,13 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using StockFlow.Api.Validation;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Products;
 
 namespace StockFlow.Api.Endpoints;
 
+// Validation runs in the Application pipeline (ValidationBehavior); ProducesValidationProblem documents its 400.
 internal static class ProductEndpoints
 {
-    private const int MaxSearchLength = 200;
-
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/products").WithTags("Products");
@@ -17,7 +16,7 @@ internal static class ProductEndpoints
             .WithName("CreateProduct")
             .WithSummary("Creates a product and its stock with zero balance.")
             .WithDescription("The SKU is stored in upper case and must be unique (409 `product.duplicate_sku` when it already exists).")
-            .Validate<CreateProductRequest>()
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
@@ -25,7 +24,7 @@ internal static class ProductEndpoints
             .WithName("ListProducts")
             .WithSummary("Lists products ordered by SKU.")
             .WithDescription("`search` matches part of the name or the exact SKU (up to 200 characters).")
-            .Validate<PageRequest>();
+            .ProducesValidationProblem();
 
         group.MapGet("/{id:guid}", GetAsync)
             .WithName("GetProduct")
@@ -36,7 +35,7 @@ internal static class ProductEndpoints
             .WithName("UpdateProduct")
             .WithSummary("Updates a product. The SKU never changes.")
             .WithDescription("PUT semantics: an omitted optional field goes back to its default.")
-            .Validate<UpdateProductRequest>()
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
@@ -52,43 +51,33 @@ internal static class ProductEndpoints
 
     private static async Task<Created<ProductResponse>> CreateAsync(
         CreateProductRequest request,
-        ProductService products,
+        ISender sender,
         CancellationToken cancellationToken)
     {
-        var product = await products.CreateAsync(request, cancellationToken);
+        var product = await sender.SendAsync(request.ToCommand(), cancellationToken);
         return TypedResults.Created($"/api/products/{product.Id}", product);
     }
 
-    private static async Task<Results<Ok<PagedResult<ProductResponse>>, ValidationProblem>> ListAsync(
+    private static Task<PagedResult<ProductResponse>> ListAsync(
         [AsParameters] PageRequest page,
         string? search,
-        ProductService products,
-        CancellationToken cancellationToken)
-    {
-        if (search?.Length > MaxSearchLength)
-        {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["search"] = [$"'search' must be {MaxSearchLength} characters or fewer."],
-            });
-        }
+        ISender sender,
+        CancellationToken cancellationToken) =>
+        sender.SendAsync(new ListProductsQuery(search, page.Page, page.PageSize), cancellationToken);
 
-        return TypedResults.Ok(await products.ListAsync(search, page, cancellationToken));
-    }
-
-    private static Task<ProductResponse> GetAsync(Guid id, ProductService products, CancellationToken cancellationToken) =>
-        products.GetAsync(id, cancellationToken);
+    private static Task<ProductResponse> GetAsync(Guid id, ISender sender, CancellationToken cancellationToken) =>
+        sender.SendAsync(new GetProductQuery(id), cancellationToken);
 
     private static Task<ProductResponse> UpdateAsync(
         Guid id,
         UpdateProductRequest request,
-        ProductService products,
+        ISender sender,
         CancellationToken cancellationToken) =>
-        products.UpdateAsync(id, request, cancellationToken);
+        sender.SendAsync(request.ToCommand(id), cancellationToken);
 
-    private static async Task<NoContent> DeleteAsync(Guid id, ProductService products, CancellationToken cancellationToken)
+    private static async Task<NoContent> DeleteAsync(Guid id, ISender sender, CancellationToken cancellationToken)
     {
-        await products.DeleteAsync(id, cancellationToken);
+        await sender.SendAsync(new DeleteProductCommand(id), cancellationToken);
         return TypedResults.NoContent();
     }
 }

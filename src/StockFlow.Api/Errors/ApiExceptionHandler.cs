@@ -7,12 +7,28 @@ namespace StockFlow.Api.Errors;
 
 /// <summary>
 /// Turns known exceptions into ProblemDetails (RFC 9457) with a stable <c>code</c> extension:
-/// 404 not found, 409 conflict, 422 business rule, 400 malformed request. Anything else stays a 500.
+/// 400 validation (ValidationProblemDetails with the errors by field), 404 not found, 409 conflict,
+/// 422 business rule, 400 malformed request. Anything else stays a 500.
 /// </summary>
 internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is RequestValidationException validation)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = httpContext,
+                Exception = exception,
+                ProblemDetails = new HttpValidationProblemDetails(validation.Errors)
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Extensions = { ["code"] = validation.Code },
+                },
+            });
+        }
+
         var (status, title, code) = exception switch
         {
             NotFoundException e => (StatusCodes.Status404NotFound, "Resource not found", e.Code),

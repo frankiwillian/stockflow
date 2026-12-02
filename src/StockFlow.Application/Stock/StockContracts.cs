@@ -19,6 +19,9 @@ public sealed record RegisterMovementRequest
     /// <summary>Source document, such as an invoice number, up to 50 characters.</summary>
     /// <example>NF-12345</example>
     public string? SourceDocument { get; init; }
+
+    public RegisterStockMovementCommand ToCommand(Guid productId) =>
+        new(productId, Type, Quantity, Reason, SourceDocument);
 }
 
 public sealed record StockBalanceResponse
