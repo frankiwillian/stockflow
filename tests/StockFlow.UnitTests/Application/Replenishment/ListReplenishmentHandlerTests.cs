@@ -24,9 +24,9 @@ public class ListReplenishmentHandlerTests
         int page = 1,
         int pageSize = 20)
     {
-        reader.Setup(r => r.ListProductsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(products);
+        reader.Setup(r => r.ListProductsAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(products);
         reader
-            .Setup(r => r.ListSalesAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.ListSalesAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sales ?? []);
         var clock = new FixedTimeProvider(new DateTimeOffset(Today, new TimeOnly(10, 30), TimeSpan.Zero));
 
@@ -138,7 +138,7 @@ public class ListReplenishmentHandlerTests
         await ListAsync([]);
 
         reader.Verify(
-            r => r.ListSalesAsync(new DateOnly(2026, 9, 3), new DateOnly(2026, 12, 1), It.IsAny<CancellationToken>()),
+            r => r.ListSalesAsync(new DateOnly(2026, 9, 3), new DateOnly(2026, 12, 1), null, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 }

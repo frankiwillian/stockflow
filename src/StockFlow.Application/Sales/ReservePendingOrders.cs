@@ -11,6 +11,7 @@ namespace StockFlow.Application.Sales;
 public sealed class ReservePendingOrders(
     ISalesOrderRepository orders,
     IStockRepository stock,
+    IEventOutbox outbox,
     ICurrentUser currentUser,
     TimeProvider clock) : IEventConsumer<StockBecameAvailable>
 {
@@ -25,10 +26,13 @@ public sealed class ReservePendingOrders(
         var productIds = pending.SelectMany(order => order.Items).Select(item => item.ProductId).Distinct().ToList();
         var stockItems = await stock.ListByProductIdsAsync(productIds, cancellationToken);
         var now = clock.GetUtcNow();
+        var levels = new StockLevels(stockItems);
 
         foreach (var order in pending)
         {
             order.Reserve(stockItems, currentUser.Name, now);
         }
+
+        levels.PublishChanges(outbox, now);
     }
 }

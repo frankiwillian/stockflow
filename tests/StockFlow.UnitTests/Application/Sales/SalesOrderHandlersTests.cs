@@ -62,7 +62,7 @@ public class SalesOrderHandlersTests
         new(orders.Object, stock.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
 
     private ReserveSalesOrderHandler NewReserveHandler() =>
-        new(orders.Object, stock.Object, unitOfWork.Object, currentUser.Object, clock);
+        new(orders.Object, stock.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
 
     private static CreateSalesOrderCommand CreateCommand(params (Guid ProductId, int Quantity)[] items) =>
         new("Loja Centro", [.. items.Select(i => new SalesOrderLine { ProductId = i.ProductId, Quantity = i.Quantity })]);
@@ -227,5 +227,30 @@ public class SalesOrderHandlersTests
 
         exception.Code.ShouldBe("sales_order.not_found");
         unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReserveSalesOrder_ShouldPublishTheAvailableBalanceBeforeAndAfter()
+    {
+        var item = StockWith(10);
+        var order = GivenOrder(item, reserve: false);
+
+        await NewReserveHandler().HandleAsync(new ReserveSalesOrderCommand(order.Id), Ct);
+
+        var changed = outbox.Events.ShouldHaveSingleItem().ShouldBeOfType<StockLevelChanged>();
+        changed.OccurredAt.ShouldBe(Now);
+        changed.Changes.ShouldBe([new StockLevelChange(item.ProductId, 10, 7)]);
+    }
+
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(1, false)]
+    public async Task ReserveSalesOrder_WhenNothingIsReserved_ShouldPublishNothing(int onHand, bool alreadyReserved)
+    {
+        var order = GivenOrder(StockWith(onHand), alreadyReserved);
+
+        await NewReserveHandler().HandleAsync(new ReserveSalesOrderCommand(order.Id), Ct);
+
+        outbox.Events.ShouldBeEmpty();
     }
 }

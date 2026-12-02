@@ -67,7 +67,7 @@ public sealed class ReplenishmentReaderTests : IClassFixture<IsolatedDatabaseFix
 
     private async Task<ProductSalesHistory?> ReadSalesAsync(Product product)
     {
-        var sales = await ReadAsync(reader => reader.ListSalesAsync(FirstDay, LastDay, Ct));
+        var sales = await ReadAsync(reader => reader.ListSalesAsync(FirstDay, LastDay, productIds: null, Ct));
         return sales.SingleOrDefault(history => history.ProductId == product.Id);
     }
 
@@ -171,7 +171,7 @@ public sealed class ReplenishmentReaderTests : IClassFixture<IsolatedDatabaseFix
             return [received];
         });
 
-        var products = await ReadAsync(reader => reader.ListProductsAsync(Ct));
+        var products = await ReadAsync(reader => reader.ListProductsAsync(productIds: null, Ct));
 
         var stock = products.Where(row => row.Product.Id == product.Id).ShouldHaveSingleItem();
         stock.Available.ShouldBe(70);
@@ -179,6 +179,23 @@ public sealed class ReplenishmentReaderTests : IClassFixture<IsolatedDatabaseFix
         stock.Product.ServiceLevel.ShouldBe(product.ServiceLevel);
         stock.Product.PackMultiple.ShouldBe(12);
         stock.Product.ManualDailyDemand.ShouldBe(2.5m);
+    }
+
+    [Fact]
+    public async Task WithProductIds_ShouldReadOnlyThose()
+    {
+        async Task<Product> SaveSoldAsync(int quantity) => await SaveProductAsync(item =>
+            [item.Receive(100, User, InWindow), Ship(item, quantity, InWindow)]);
+        var first = await SaveSoldAsync(1);
+        var second = await SaveSoldAsync(2);
+        await SaveSoldAsync(3);
+        Guid[] ids = [first.Id, second.Id, Guid.NewGuid()];
+
+        var products = await ReadAsync(reader => reader.ListProductsAsync(ids, Ct));
+        var sales = await ReadAsync(reader => reader.ListSalesAsync(FirstDay, LastDay, ids, Ct));
+
+        products.Select(p => (p.Product.Id, p.Available)).ShouldBe([(first.Id, 99), (second.Id, 98)], ignoreOrder: true);
+        sales.Select(s => (s.ProductId, s.Sales.Single().Quantity)).ShouldBe([(first.Id, 1L), (second.Id, 2L)], ignoreOrder: true);
     }
 
     public ValueTask DisposeAsync() => _services.DisposeAsync();

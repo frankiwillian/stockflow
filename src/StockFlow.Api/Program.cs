@@ -89,6 +89,7 @@ app.MapProductEndpoints();
 app.MapStockEndpoints();
 app.MapSalesOrderEndpoints();
 app.MapReplenishmentEndpoints();
+app.MapPurchaseSuggestionEndpoints();
 app.MapReportEndpoints();
 
 await app.RunAsync();

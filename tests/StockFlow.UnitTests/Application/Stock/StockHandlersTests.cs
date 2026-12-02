@@ -38,6 +38,23 @@ public class StockHandlersTests
             .ShouldBe(announced ? [item.ProductId] : []);
     }
 
+    [Theory]
+    [InlineData(StockMovementType.Inbound, 5, 15)]
+    [InlineData(StockMovementType.Outbound, 5, 5)]
+    [InlineData(StockMovementType.Adjustment, -5, 5)]
+    [InlineData(StockMovementType.Adjustment, 5, null)] // a count found more: nothing arrived and nothing left
+    public async Task RegisterStockMovement_ShouldPublishTheLevelWhenStockLeavesOrArrives(StockMovementType type, int quantity, int? after)
+    {
+        var item = StockItem.Create(Guid.NewGuid());
+        item.Receive(10, "joao", Now);
+        stock.Setup(s => s.GetByProductIdAsync(item.ProductId, It.IsAny<CancellationToken>())).ReturnsAsync(item);
+
+        await NewRegisterHandler().HandleAsync(new RegisterStockMovementCommand(item.ProductId, type, quantity, "Contagem", null), Ct);
+
+        outbox.Events.OfType<StockLevelChanged>().SelectMany(e => e.Changes)
+            .ShouldBe(after is null ? [] : [new StockLevelChange(item.ProductId, 10, after.Value)]);
+    }
+
     [Fact]
     public async Task RegisterStockMovement_WithUnknownProduct_ShouldThrowNotFound()
     {

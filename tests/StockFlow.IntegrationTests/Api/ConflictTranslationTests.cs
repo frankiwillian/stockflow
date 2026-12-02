@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
+using StockFlow.Application.Purchasing;
 using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Products;
+using StockFlow.Domain.Purchasing;
 using StockFlow.Domain.Sales;
 using StockFlow.IntegrationTests.Persistence;
 
@@ -156,5 +158,44 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
         deletingProducts.Remove(entity);
         await Should.ThrowAsync<ConflictException>(() =>
             deleting.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ApproveRacingWithReject_ShouldBecomePurchaseSuggestionConflict()
+    {
+        var product = await CreateProductAsync();
+        var suggestion = PurchaseSuggestion.Create(product.Id, 276, 110, 110, Now);
+        await AddSuggestionAsync(suggestion);
+        await using var approving = Services.CreateAsyncScope();
+        await using var rejecting = Services.CreateAsyncScope();
+        var approved = (await approving.ServiceProvider.GetRequiredService<IPurchaseSuggestionRepository>().GetByIdAsync(suggestion.Id, Ct))!;
+        var rejected = (await rejecting.ServiceProvider.GetRequiredService<IPurchaseSuggestionRepository>().GetByIdAsync(suggestion.Id, Ct))!;
+
+        approved.Approve(User, Now);
+        await approving.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+
+        rejected.Reject(User, Now);
+        var exception = await Should.ThrowAsync<ConflictException>(() =>
+            rejecting.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
+
+        exception.Code.ShouldBe("purchase_suggestion.concurrency_conflict");
+    }
+
+    [Fact]
+    public async Task SecondOpenSuggestionOfAProduct_ShouldBecomeConflict()
+    {
+        // Two Workers passed the "is there an open one?" check before either saved.
+        var product = await CreateProductAsync();
+        await AddSuggestionAsync(PurchaseSuggestion.Create(product.Id, 276, 110, 110, Now));
+
+        await Should.ThrowAsync<ConflictException>(() =>
+            AddSuggestionAsync(PurchaseSuggestion.Create(product.Id, 276, 110, 110, Now)));
+    }
+
+    private async Task AddSuggestionAsync(PurchaseSuggestion suggestion)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IPurchaseSuggestionRepository>().Add(suggestion);
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
     }
 }

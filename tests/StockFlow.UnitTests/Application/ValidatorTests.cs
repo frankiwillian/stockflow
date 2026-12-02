@@ -1,8 +1,10 @@
 using FluentValidation.TestHelper;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
+using StockFlow.Application.Purchasing;
 using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
+using StockFlow.Domain.Purchasing;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 
@@ -282,5 +284,14 @@ public class ValidatorTests
         request.Page.ShouldBe(1);
         request.PageSize.ShouldBe(20);
         new PageRequest(3, 20).Skip.ShouldBe(40);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(PurchaseSuggestionStatus.Open, true)]
+    [InlineData((PurchaseSuggestionStatus)99, false)]
+    public void ListPurchaseSuggestions_ShouldAcceptOnlyKnownStatuses(PurchaseSuggestionStatus? status, bool valid)
+    {
+        new ListPurchaseSuggestionsQueryValidator().TestValidate(new ListPurchaseSuggestionsQuery(status, 1, 20)).IsValid.ShouldBe(valid);
     }
 }
