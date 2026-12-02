@@ -18,7 +18,9 @@ internal static class ReplenishmentEndpoints
                 "`Stockout`: nothing available. `Attention`: available at or below the reorder point, so it is time to buy " +
                 "the economic order quantity. `Ok`: available above the reorder point. Products with the same status are ordered by SKU. " +
                 "The demand comes from the sales of the last 90 days, until yesterday; with less than 30 days since the first sale, " +
-                "it is the manual demand of the product (`demandSource`).")
+                "it is the manual demand of the product (`demandSource`). " +
+                "A product that sold nothing in the 90 days has zero levels, even if the reason was a stockout: " +
+                "a `Stockout` with a zero economic order quantity needs someone to decide how much to buy.")
             .ProducesValidationProblem();
 
         return app;

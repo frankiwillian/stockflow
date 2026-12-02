@@ -91,6 +91,20 @@ public class ListReplenishmentHandlerTests
     }
 
     [Fact]
+    public async Task ListReplenishment_OutOfStockForTheWholeWindow_ShouldBeStockoutWithZeroLevels()
+    {
+        // It used to sell and ran out: the history says zero demand, which must not hide the stockout.
+        var stock = Stock("P-001", available: 0);
+
+        var result = await ListAsync([stock], [new ProductSalesHistory(stock.Product.Id, Today.AddDays(-200), [])]);
+
+        var item = result.Items.ShouldHaveSingleItem();
+        item.Status.ShouldBe(ReplenishmentStatus.Stockout);
+        item.DemandSource.ShouldBe(DemandSource.SalesHistory);
+        (item.SafetyStock, item.ReorderPoint, item.EconomicOrderQuantity).ShouldBe((0, 0, 0));
+    }
+
+    [Fact]
     public async Task ListReplenishment_ShouldPutTheMostUrgentFirstThenSku()
     {
         var result = await ListAsync(

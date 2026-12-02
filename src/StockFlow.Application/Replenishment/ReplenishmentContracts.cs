@@ -33,7 +33,10 @@ public sealed record ReplenishmentResponse
     /// <example>Attention</example>
     public ReplenishmentStatus Status { get; init; }
 
-    /// <summary>Where the demand came from. With None there is no data to calculate from, so the levels are zero.</summary>
+    /// <summary>
+    /// Where the demand came from. The levels are zero with None, when there is no data to calculate from,
+    /// and with SalesHistory when nothing sold in the last 90 days.
+    /// </summary>
     /// <example>SalesHistory</example>
     public DemandSource DemandSource { get; init; }
 }
