@@ -13,4 +13,16 @@ public sealed record ReplenishmentLevels(int SafetyStock, int ReorderPoint, int 
         _ when available <= ReorderPoint => ReplenishmentStatus.Attention,
         _ => ReplenishmentStatus.Ok,
     };
+
+    /// <summary>
+    /// Whether a change of the available balance calls for a purchase: it reached the reorder point, or goods arrived
+    /// and were not enough to leave it. Falling further below is not a reason to buy again, because the purchase
+    /// made at the crossing may be on its way. Without demand there is nothing to buy.
+    /// </summary>
+    /// <param name="availableBefore">Available balance before the change.</param>
+    /// <param name="availableAfter">Available balance after the change.</param>
+    public bool IsTimeToBuy(int availableBefore, int availableAfter) =>
+        EconomicOrderQuantity > 0
+        && availableAfter <= ReorderPoint
+        && (availableBefore > ReorderPoint || availableAfter > availableBefore);
 }
