@@ -112,7 +112,7 @@ docker compose logs -f sqlserver
 ```
 
 ### Connection strings
-Guarde as connection strings no `dotnet user-secrets`, nunca no `appsettings.json`. O exemplo abaixo é para a Api; o Worker (`src/StockFlow.Worker`) usa as mesmas chaves de RabbitMQ e Redis.
+Guarde as connection strings no `dotnet user-secrets`, nunca no `appsettings.json`. A Api e o Worker compartilham o mesmo `user-secrets`, então basta rodar os comandos uma vez.
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:SqlServer" "Server=127.0.0.1,1433;Database=StockFlow;User Id=sa;Password=<senha>;TrustServerCertificate=True" -p src/StockFlow.Api
@@ -141,6 +141,17 @@ dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow
 ```
 
 O teste `Migrations_ShouldMatchModel` falha se o modelo mudar sem uma migration nova.
+
+### Worker
+O Worker consome os eventos do RabbitMQ. Rode em outro terminal:
+
+```powershell
+dotnet run --project src/StockFlow.Worker
+```
+
+Ele ainda não tem consumidores: os primeiros chegam com a reserva de estoque por evento. Por enquanto, ele só conecta e cria o exchange `stockflow.events`. A ordem de subida não importa, porque, com o RabbitMQ fora, o Worker espera e tenta de novo a cada 5 s. Sem a `ConnectionStrings:RabbitMQ`, ele não sobe e diz o que falta.
+
+Uma mensagem que falha é tentada de novo depois de 5 s, 30 s e 2 min. Se continuar falhando, vai para a fila `<fila>.dead`, visível no painel do RabbitMQ ([ADR 0006](docs/adr/0006-mensageria-retry-e-dead-letter.md)).
 
 ### API
 Com a infraestrutura no ar e a connection string configurada:
