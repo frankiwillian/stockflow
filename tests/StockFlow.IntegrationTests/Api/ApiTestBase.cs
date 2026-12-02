@@ -18,14 +18,19 @@ namespace StockFlow.IntegrationTests.Api;
 /// <param name="connectionString">SQL Server connection string.</param>
 /// <param name="settings">Extra configuration, such as the RabbitMQ and Redis connection strings.</param>
 /// <param name="logSink">Optional sink that receives every Serilog event, for log assertions.</param>
+/// <param name="environment">Host environment; Development also applies migrations on startup.</param>
 public sealed class ApiFactory(
     string connectionString,
     IReadOnlyDictionary<string, string>? settings = null,
-    ILogEventSink? logSink = null) : WebApplicationFactory<Program>
+    ILogEventSink? logSink = null,
+    string environment = "Development") : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(environment);
+
+        // SQL command logs (Information in Development) would flood the test output.
+        builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("ConnectionStrings:SqlServer", connectionString);
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())

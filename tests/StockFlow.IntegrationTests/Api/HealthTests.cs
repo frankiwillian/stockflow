@@ -31,15 +31,29 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<(HttpStatusCode Status, JsonNode Body)> GetHealthAsync(Dictionary<string, string> settings)
+    // Non-routable address: packets are dropped, so a client waits until its own timeout.
+    private const string BlackHole = "10.255.255.1";
+
+    // Each check has 3 s; checks run in parallel. Generous margin for slow CI machines.
+    private static readonly TimeSpan MaxHealthDuration = TimeSpan.FromSeconds(8);
+
+    private async Task<(HttpStatusCode Status, JsonNode Body)> GetHealthAsync(
+        Dictionary<string, string> settings,
+        string? sqlConnectionString = null)
     {
-        await using var factory = new ApiFactory(database.ConnectionString, settings);
+        // A broken SQL Server cannot run the startup migration, so that case uses a non-Development host.
+        await using var factory = sqlConnectionString is null
+            ? new ApiFactory(database.ConnectionString, settings)
+            : new ApiFactory(sqlConnectionString, settings, environment: "Testing");
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/health", Ct);
+        using var response = await client.GetAsync("/health", Ct);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
         return (response.StatusCode, body);
     }
+
+    private static TimeSpan Duration(JsonNode body) =>
+        TimeSpan.FromMilliseconds(body["totalDurationMs"]!.GetValue<double>());
 
     private Dictionary<string, string> AllUp() => new()
     {
@@ -88,5 +102,42 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
         status.ShouldBe(HttpStatusCode.ServiceUnavailable);
         StatusOf(body, "rabbitmq").ShouldBe("Unhealthy");
         body["checks"]!["rabbitmq"]!["description"]!.GetValue<string>().ShouldContain("Not configured");
+    }
+
+    [Fact]
+    public async Task Health_WithRedisNotResponding_ShouldAnswerWithinTimeout()
+    {
+        var settings = AllUp();
+        settings["ConnectionStrings:Redis"] = $"{BlackHole}:6379";
+
+        var (status, body) = await GetHealthAsync(settings);
+
+        status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        StatusOf(body, "redis").ShouldBe("Unhealthy");
+        Duration(body).ShouldBeLessThan(MaxHealthDuration);
+    }
+
+    [Fact]
+    public async Task Health_WithSqlServerNotResponding_ShouldAnswerWithinTimeout()
+    {
+        var unreachable = $"Server={BlackHole},1433;Database=StockFlow;User Id=sa;Password=x;TrustServerCertificate=True;Connect Timeout=30";
+
+        var (status, body) = await GetHealthAsync(AllUp(), unreachable);
+
+        status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        StatusOf(body, "sqlserver").ShouldBe("Unhealthy");
+        StatusOf(body, "redis").ShouldBe("Healthy");
+        Duration(body).ShouldBeLessThan(MaxHealthDuration);
+    }
+
+    [Fact]
+    public async Task Health_WithFailingCheck_ShouldNotExposeExceptionDetails()
+    {
+        var settings = AllUp();
+        settings["ConnectionStrings:Redis"] = "127.0.0.1:1";
+
+        var (_, body) = await GetHealthAsync(settings);
+
+        body["checks"]!["redis"]!["description"]!.GetValue<string>().ShouldBe("Cannot connect to Redis.");
     }
 }

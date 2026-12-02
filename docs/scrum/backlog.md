@@ -211,6 +211,7 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 - [ ] `docker compose up` sobe o sistema inteiro com dados de demonstração
 - [ ] Zero configuração: funciona logo após o `git clone`, sem criar `.env` nem instalar nada além do Docker
 - [ ] Do clone à tela com dados em até 5 minutos numa máquina comum (tempo medido e citado no README)
+- [ ] Health checks prontos para container: `/health/live` (sem checar dependências) e `/health/ready` (com os checks, resultado guardado por alguns segundos e detalhe restrito fora do ambiente local)
 
 ### S6-02 · Deploy no Azure com CD
 `type:chore` `area:devops` `sp:5`

@@ -10,6 +10,9 @@ internal sealed class RedisHealthCheck(IConfiguration configuration) : IHealthCh
 {
     public const string ConnectionStringName = "Redis";
 
+    // The client does not take a CancellationToken, so its own limits must fit in the check timeout.
+    private const int TimeoutMilliseconds = 2000;
+
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         var connectionString = configuration.GetConnectionString(ConnectionStringName);
@@ -21,15 +24,20 @@ internal sealed class RedisHealthCheck(IConfiguration configuration) : IHealthCh
         try
         {
             var options = ConfigurationOptions.Parse(connectionString);
-            options.ConnectTimeout = 3000;
+            options.ConnectTimeout = TimeoutMilliseconds;
+            options.AsyncTimeout = TimeoutMilliseconds;
+            options.SyncTimeout = TimeoutMilliseconds;
+            options.ConnectRetry = 1;
             options.AbortOnConnectFail = true;
             options.ClientName = "stockflow-health";
 
             await using var connection = await ConnectionMultiplexer.ConnectAsync(options);
+            cancellationToken.ThrowIfCancellationRequested();
+
             var latency = await connection.GetDatabase().PingAsync();
             return HealthCheckResult.Healthy($"PING {latency.TotalMilliseconds:F0} ms");
         }
-        catch (Exception exception) when (exception is RedisException or TimeoutException or ArgumentException)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return HealthCheckResult.Unhealthy("Cannot connect to Redis.", exception);
         }
