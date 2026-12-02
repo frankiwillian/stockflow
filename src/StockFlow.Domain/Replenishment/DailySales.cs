@@ -7,7 +7,7 @@ public sealed record DailySales
     /// <param name="quantity">
     /// Units sold, never negative. Sale movements store the quantity with a negative sign, so it must be inverted first.
     /// </param>
-    public DailySales(DateOnly date, int quantity)
+    public DailySales(DateOnly date, long quantity)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(quantity);
         Date = date;
@@ -16,5 +16,5 @@ public sealed record DailySales
 
     public DateOnly Date { get; }
 
-    public int Quantity { get; }
+    public long Quantity { get; }
 }
