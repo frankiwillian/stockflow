@@ -158,6 +158,24 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 | 409 | SKU duplicado, produto com movimentação ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` |
 
+### Saúde e logs
+- **`GET /health`** confere o SQL Server, o RabbitMQ e o Redis e responde 200 (`Healthy`) ou 503, com uma entrada por dependência. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
+
+```json
+{
+  "status": "Healthy",
+  "totalDurationMs": 42,
+  "checks": {
+    "sqlserver": { "status": "Healthy", "durationMs": 12, "description": null },
+    "rabbitmq": { "status": "Healthy", "durationMs": 35, "description": null },
+    "redis": { "status": "Healthy", "durationMs": 8, "description": "PING 1 ms" }
+  }
+}
+```
+
+- **Logs estruturados (Serilog):** texto legível no console em Development e JSON compacto nos outros ambientes. Cada requisição gera uma linha com método, rota, status e tempo.
+- **Correlation id:** envie `X-Correlation-Id` (até 64 caracteres: letras, dígitos, `-`, `_` e `.`) ou deixe a Api gerar um. O id volta no header da resposta, aparece em todos os logs da requisição e vem no campo `correlationId` dos erros. Assim dá para achar no log o que aconteceu com uma resposta específica.
+
 ### Build e testes
 ```powershell
 dotnet build StockFlow.sln -warnaserror
