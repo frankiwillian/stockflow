@@ -6,7 +6,7 @@ import { ComingSoon } from './pages/coming-soon/coming-soon';
 import { Home } from './pages/home/home';
 import { Notice } from './pages/notice/notice';
 
-const { products, orders, suggestions, dashboard } = AREAS;
+const { products, replenishment, orders, suggestions, dashboard } = AREAS;
 
 export const routes: Routes = [
   {
@@ -21,8 +21,20 @@ export const routes: Routes = [
     canActivate: [signedIn],
     children: [
       { path: '', pathMatch: 'full', title: 'StockFlow', component: Home },
+      {
+        path: products.path,
+        canActivate: [allowed(products)],
+        loadChildren: () => import('./pages/products/products.routes').then((file) => file.routes),
+      },
+      {
+        path: replenishment.path,
+        title: `${replenishment.title} · StockFlow`,
+        canActivate: [allowed(replenishment)],
+        loadComponent: () =>
+          import('./pages/replenishment/replenishment').then((page) => page.ReplenishmentPage),
+      },
       // The screens of the next stories of sprint 5 take the place of ComingSoon.
-      ...[products, orders, suggestions, dashboard].map((area) => ({
+      ...[orders, suggestions, dashboard].map((area) => ({
         path: area.path,
         title: `${area.title} · StockFlow`,
         canActivate: [allowed(area)],

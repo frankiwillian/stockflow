@@ -41,3 +41,89 @@ button:focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
 }
+
+// Shared by the screens with lists and forms.
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+
+  h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+
+  caption {
+    padding: 8px 0;
+    color: var(--mat-sys-on-surface-variant);
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: 12px 8px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-large);
+    vertical-align: bottom;
+  }
+
+  // Only a word that does not fit alone is broken.
+  td {
+    overflow-wrap: break-word;
+  }
+
+  .code {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+
+  @media (max-width: 599px) {
+    .wide {
+      display: none;
+    }
+
+    th,
+    td {
+      padding: 12px 4px;
+    }
+
+    th.number {
+      white-space: normal;
+    }
+  }
+}

@@ -1,0 +1,53 @@
+<form [formGroup]="form" (ngSubmit)="register()">
+  <mat-form-field appearance="outline">
+    <mat-label>Tipo</mat-label>
+    <select matNativeControl formControlName="type">
+      <option value="Inbound">Entrada</option>
+      <option value="Outbound">Saída</option>
+      <option value="Adjustment">Ajuste</option>
+    </select>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>{{ isAdjustment() ? 'Diferença' : 'Quantidade' }}</mat-label>
+    <!-- The numeric keyboard of some phones has no minus sign. -->
+    <input
+      matInput
+      formControlName="quantity"
+      [attr.inputmode]="isAdjustment() ? 'text' : 'numeric'"
+      autocomplete="off"
+    />
+    @if (isAdjustment()) {
+      <mat-hint>-3 se faltam 3, 5 se sobram 5.</mat-hint>
+    }
+    <mat-error>{{ form.controls.quantity.getError('message') }}</mat-error>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>{{ isAdjustment() ? 'Motivo' : 'Motivo (opcional)' }}</mat-label>
+    <input matInput formControlName="reason" autocomplete="off" />
+    <mat-error>{{ form.controls.reason.getError('message') }}</mat-error>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Documento (opcional)</mat-label>
+    <input matInput formControlName="sourceDocument" autocomplete="off" />
+    <mat-hint>O número da nota, por exemplo.</mat-hint>
+    <mat-error>{{ form.controls.sourceDocument.getError('message') }}</mat-error>
+  </mat-form-field>
+
+  @if (preview(); as after) {
+    <p class="whole preview">
+      @if (after.available < 0) {
+        O saldo disponível não é suficiente.
+      } @else {
+        O saldo fica: físico {{ after.onHand | number }}, disponível {{ after.available | number }}.
+      }
+    </p>
+  }
+  <p class="whole error" role="alert">{{ error() }}</p>
+  <p class="whole" role="status">{{ done() }}</p>
+
+  <div class="whole">
+    <button matButton="filled" type="submit" [disabled]="isSending()" disabledInteractive>
+      {{ isSending() ? 'Registrando…' : 'Registrar' }}
+    </button>
+  </div>
+</form>
