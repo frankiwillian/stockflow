@@ -173,6 +173,7 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 `type:feature` `area:infra` `sp:3`
 - [ ] Hangfire com dashboard protegido
 - [ ] Job diário recalculando demanda média, desvio, ES, PP, EOQ e curva ABC de todos os produtos
+- [ ] O job cria a sugestão de compra dos produtos no PP ou abaixo dele que não geraram uma: PP que subiu e passou do saldo, ou produto sem movimentação. Sem repetir uma sugestão aberta nem uma já decidida para a mesma falta (limite deixado pela S3-04)
 - [ ] Job idempotente e com log do resultado
 
 ---
