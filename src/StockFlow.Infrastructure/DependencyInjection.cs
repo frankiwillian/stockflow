@@ -142,11 +142,12 @@ public static class DependencyInjection
                 $"Configuration '{key}' must be a number with a decimal point, such as 0.25. It is '{value}'.");
     }
 
-    /// <summary>Applies pending migrations. Meant for development; production runs them as a deploy step.</summary>
+    /// <summary>Creates the database if needed and applies pending migrations. Meant for development; production runs them as a deploy step.</summary>
     public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<StockFlowDbContext>();
+        await context.CreateDatabaseIfMissingAsync(cancellationToken);
         await context.Database.MigrateAsync(cancellationToken);
     }
 }

@@ -135,7 +135,7 @@ O lote econômico usa dois valores que valem para todos os produtos. Nada precis
 Para trocar, use o `appsettings.json` ou variáveis de ambiente (`Replenishment__OrderCost=80`), sempre com ponto decimal. **Use os mesmos valores na Api e no Worker:** a Api calcula a situação de reposição, e o Worker, as sugestões de compra. Um valor inválido impede os dois de subir, com uma mensagem que diz qual chave conferir.
 
 ### Banco de dados
-Em Development, a Api aplica as migrations do EF Core sozinha ao subir (`dotnet run --project src/StockFlow.Api`). Para criar uma migration nova:
+Em Development, a Api cria o banco e aplica as migrations do EF Core sozinha ao subir (`dotnet run --project src/StockFlow.Api`). Para criar uma migration nova:
 
 ```powershell
 dotnet tool restore
