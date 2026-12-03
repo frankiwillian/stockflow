@@ -14,6 +14,7 @@ using StockFlow.Domain.Replenishment;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 using StockFlow.Infrastructure;
+using StockFlow.Infrastructure.Persistence.Repositories;
 using StockFlow.IntegrationTests.Persistence;
 
 namespace StockFlow.IntegrationTests.Jobs;
@@ -236,6 +237,29 @@ public sealed class RecalculationTests : IClassFixture<IsolatedDatabaseFixture>,
 
         (await SuggestionsOfAsync(product)).ShouldBeEmpty();
         (await IndicatorsOfAsync(product)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task DeleteProduct_WithAnApprovedPurchase_ShouldBeRefused()
+    {
+        var product = await SaveProductAsync(suggest: product => [Decided(product, Today, approve: true)]);
+
+        var conflict = await Should.ThrowAsync<ConflictException>(() => SendAsync(new DeleteProductCommand(product.Id)));
+
+        conflict.Code.ShouldBe("product.has_approved_purchase");
+        (await SuggestionsOfAsync(product)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task ListSuggestedAfter_ShouldFindOnlyWhatWasMadeLater()
+    {
+        var product = await SaveProductAsync(suggest: product => [Decided(product, Today.AddHours(1), approve: false)]); // made at Today
+        await using var context = _database.CreateContext();
+        var repository = new PurchaseSuggestionRepository(context);
+
+        (await repository.ListSuggestedAfterAsync([product.Id], Today.AddSeconds(-1), Ct)).ShouldBe([product.Id]);
+        (await repository.ListSuggestedAfterAsync([product.Id], Today, Ct)).ShouldBeEmpty();
+        (await repository.ListSuggestedAfterAsync([Guid.NewGuid()], Today.AddSeconds(-1), Ct)).ShouldBeEmpty();
     }
 
     public ValueTask DisposeAsync() => _services.DisposeAsync();

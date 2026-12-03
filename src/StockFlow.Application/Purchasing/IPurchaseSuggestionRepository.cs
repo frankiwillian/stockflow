@@ -15,6 +15,15 @@ public interface IPurchaseSuggestionRepository
     /// </summary>
     Task<bool> HasOpenAsync(Guid productId, CancellationToken cancellationToken);
 
+    /// <summary>Whether the buyer approved a suggestion of the product, at any time.</summary>
+    Task<bool> HasApprovedAsync(Guid productId, CancellationToken cancellationToken);
+
+    /// <summary>Which of the products have a suggestion, in any status, made after the moment.</summary>
+    Task<IReadOnlyList<Guid>> ListSuggestedAfterAsync(
+        IReadOnlyCollection<Guid> productIds,
+        DateTimeOffset moment,
+        CancellationToken cancellationToken);
+
     /// <summary>What was already suggested of each product of the company. A product never suggested is left out.</summary>
     Task<IReadOnlyDictionary<Guid, PurchaseHistory>> ListHistoryAsync(CancellationToken cancellationToken);
 

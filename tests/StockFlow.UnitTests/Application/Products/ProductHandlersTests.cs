@@ -1,6 +1,7 @@
 using Moq;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
+using StockFlow.Application.Purchasing;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Products;
 using StockFlow.Domain.Stock;
@@ -12,6 +13,7 @@ public class ProductHandlersTests
     private readonly Mock<IProductRepository> products = new();
     private readonly Mock<IStockRepository> stock = new();
     private readonly Mock<IUnitOfWork> unitOfWork = new();
+    private readonly Mock<IPurchaseSuggestionRepository> suggestions = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -89,7 +91,7 @@ public class ProductHandlersTests
         var product = ExistingProduct();
         products.Setup(p => p.GetByIdAsync(product.Id, It.IsAny<CancellationToken>())).ReturnsAsync(product);
         stock.Setup(s => s.HasMovementsAsync(product.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var handler = new DeleteProductHandler(products.Object, stock.Object, unitOfWork.Object);
+        var handler = new DeleteProductHandler(products.Object, stock.Object, suggestions.Object, unitOfWork.Object);
 
         var exception = await Should.ThrowAsync<ConflictException>(() => handler.HandleAsync(new DeleteProductCommand(product.Id), Ct));
 
@@ -105,7 +107,7 @@ public class ProductHandlersTests
         var item = StockItem.Create(product.Id);
         products.Setup(p => p.GetByIdAsync(product.Id, It.IsAny<CancellationToken>())).ReturnsAsync(product);
         stock.Setup(s => s.GetByProductIdAsync(product.Id, It.IsAny<CancellationToken>())).ReturnsAsync(item);
-        var handler = new DeleteProductHandler(products.Object, stock.Object, unitOfWork.Object);
+        var handler = new DeleteProductHandler(products.Object, stock.Object, suggestions.Object, unitOfWork.Object);
 
         await handler.HandleAsync(new DeleteProductCommand(product.Id), Ct);
 

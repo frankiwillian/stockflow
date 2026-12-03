@@ -72,13 +72,14 @@ Ou seja: quando o saldo disponível chegar a 110, o sistema sugere comprar 276.
 - **Quando nasce:** quando o saldo disponível **chega** ao PP, por reserva, saída manual ou ajuste negativo. Também nasce quando uma entrada não basta para passar do PP. Continuar caindo abaixo do PP não gera outra, porque a compra pode estar a caminho ou o comprador pode não querer comprar.
 - **Quantidade:** o EOQ daquele momento. A sugestão guarda também o saldo disponível e o PP que a causaram. Sem demanda, o EOQ é zero e não há sugestão.
 - **Uma aberta por produto.** Enquanto o comprador não decide, o mesmo produto não gera outra.
+- **Excluir o produto** leva as sugestões dele, mas não é permitido se alguma foi aprovada, porque a mercadoria pode estar a caminho.
 - **Decisão:** aberta → aprovada ou rejeitada, com quem decidiu e quando. É final: repetir a mesma decisão não faz nada, e trocá-la não é permitido.
 - **Aprovar não mexe no estoque.** A mercadoria entra depois, por uma entrada normal. Pedido ao fornecedor está fora do MVP.
 - **Conferência da noite:** todo dia, às 2h de Brasília, o sistema confere todos os produtos e cria as sugestões que nenhuma movimentação acusou. São os produtos que estão no PP ou abaixo dele porque o PP subiu (a demanda cresceu ou o cadastro mudou) ou porque nunca tiveram saldo.
 - **Mesma falta:** na conferência da noite, uma decisão vale até a próxima entrada de mercadoria ou ajuste positivo do produto. Um produto aprovado ou rejeitado não é sugerido de novo toda noite, porque a compra pode estar a caminho ou o comprador pode não querer comprar.
 - **O que não gera sugestão:** um produto com EOQ zero, mesmo em ruptura. Sem demanda, o sistema não sabe quanto comprar, e alguém precisa decidir pela situação de reposição.
 - **Produto já reabastecido:** se a mercadoria chega antes de o Worker avaliar a queda, não há sugestão.
-- **Quando pode repetir com a compra a caminho:** numa entrega parcial que não passa do PP, ou quando um cancelamento leva o saldo acima do PP e uma venda nova o cruza outra vez. O comprador pode rejeitar.
+- **Quando pode repetir com a compra a caminho:** numa entrega parcial que não passa do PP, na noite seguinte a um ajuste positivo que não passa do PP, ou quando um cancelamento leva o saldo acima do PP e uma venda nova o cruza outra vez. O comprador pode rejeitar.
 
 ### Curva ABC
 1. Valor de consumo de cada produto nos últimos 12 meses = quantidade vendida × custo unitário.

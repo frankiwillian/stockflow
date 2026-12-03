@@ -48,7 +48,8 @@ internal static class ProductEndpoints
             .WithName("DeleteProduct")
             .RequirePolicy(Policies.ManageProducts)
             .WithSummary("Deletes a product that never had stock movements.")
-            .WithDescription("Products with movements answer 409 `product.has_movements`, to keep the audit trail.")
+            .WithDescription("Products with movements answer 409 `product.has_movements`, to keep the audit trail, and with an approved " +
+                "purchase, `product.has_approved_purchase`, because the goods may be on their way. Other suggestions go with the product.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 

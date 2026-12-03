@@ -29,10 +29,13 @@ internal sealed class RecalculateReplenishmentHandler(
     public async Task<RecalculationResult> HandleAsync(RecalculateReplenishmentCommand request, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
+        // Before the balances. In the other order, goods that arrive in between would end the hold of the last decision
+        // without being in the balance, and the job would suggest what has just arrived.
+        var histories = await suggestions.ListHistoryAsync(cancellationToken);
+
         var products = await reader.CalculateAsync(productIds: null, parameters, clock, cancellationToken);
         var curve = await abcReader.ClassifyAsync(clock, cancellationToken);
-        var stored = await indicators.ListAsync(productIds: null, cancellationToken);
-        var histories = await suggestions.ListHistoryAsync(cancellationToken);
+        var stored = await indicators.ListForUpdateAsync(cancellationToken);
 
         var classes = curve.Items.ToDictionary(item => item.Consumption.ProductId, item => item.Class);
         var created = 0;

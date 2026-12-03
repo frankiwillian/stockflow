@@ -37,6 +37,20 @@ internal sealed class PurchaseSuggestionRepository(StockFlowDbContext context) :
         context.PurchaseSuggestions.AnyAsync(
             s => s.ProductId == productId && s.Status == PurchaseSuggestionStatus.Open, cancellationToken);
 
+    public Task<bool> HasApprovedAsync(Guid productId, CancellationToken cancellationToken) =>
+        context.PurchaseSuggestions.AnyAsync(
+            s => s.ProductId == productId && s.Status == PurchaseSuggestionStatus.Approved, cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ListSuggestedAfterAsync(
+        IReadOnlyCollection<Guid> productIds,
+        DateTimeOffset moment,
+        CancellationToken cancellationToken) =>
+        await context.PurchaseSuggestions
+            .Where(s => productIds.Contains(s.ProductId) && s.CreatedAt > moment)
+            .Select(s => s.ProductId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, PurchaseHistory>> ListHistoryAsync(CancellationToken cancellationToken)
     {
         var parameters = new

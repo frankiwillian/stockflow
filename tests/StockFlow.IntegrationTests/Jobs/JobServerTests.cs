@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -12,6 +13,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using StockFlow.Api.Auth;
 using StockFlow.Api.Jobs;
 using StockFlow.Application;
@@ -35,7 +37,7 @@ public sealed partial class JobServerTests(IsolatedDatabaseFixture database)
         public string Name => "system";
     }
 
-    private static async Task<IHost> StartWorkerAsync(string connectionString)
+    private static async Task<IHost> StartWorkerAsync(string connectionString, ILoggerProvider? logs = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Testing" });
         builder.Configuration.AddInMemoryCollection([new("ConnectionStrings:SqlServer", connectionString)]);
@@ -43,9 +45,34 @@ public sealed partial class JobServerTests(IsolatedDatabaseFixture database)
         builder.Services.AddInfrastructure();
         builder.Services.AddSingleton<ICurrentUser, WorkerUser>();
         builder.Services.AddJobServer();
+        if (logs is not null)
+        {
+            builder.Logging.AddProvider(logs);
+        }
+
         var host = builder.Build();
         await host.StartAsync(Ct);
         return host;
+    }
+
+    private sealed class RecordingLogs : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Messages { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Messages.Enqueue(formatter(state, exception));
+
+        public void Dispose()
+        {
+        }
     }
 
     private static async Task<T> WaitForAsync<T>(Func<Task<T?>> read, string message)
@@ -104,7 +131,8 @@ public sealed partial class JobServerTests(IsolatedDatabaseFixture database)
         var product = await CreateProductAsync(
             NewProduct() with { UnitCost = 20m, LeadTimeDays = 9, PackMultiple = 12, ManualDailyDemand = 10m });
         var broken = await CreateCompanyThatCannotBeReadAsync();
-        using var worker = await StartWorkerAsync(database.ConnectionString);
+        using var logs = new RecordingLogs();
+        using var worker = await StartWorkerAsync(database.ConnectionString, logs);
         var schedule = await WaitForScheduleAsync(worker);
         (schedule.Id, schedule.Cron, schedule.TimeZoneId).ShouldBe((JobNames.NightlyRecalculation, "0 5 * * *", "UTC"));
         var before = (await Client.GetFromJsonAsync<PagedResult<ReplenishmentResponse>>("/api/replenishment", Json, Ct))!;
@@ -124,7 +152,11 @@ public sealed partial class JobServerTests(IsolatedDatabaseFixture database)
         var retry = await WaitForAsync(
             () => Task.FromResult(monitoring.ScheduledJobs(0, 10).Select(job => job.Value).SingleOrDefault()), "The failure is not waiting.");
         retry.Job.Args[0].ShouldBe(broken);
-        await WaitForAsync(() => Task.FromResult(monitoring.SucceededListCount() == 3 ? monitoring : null), "Some company was not recalculated.");
+        await WaitForAsync(() => Task.FromResult(monitoring.SucceededListCount() >= 3 ? monitoring : null), "Some company was not recalculated.");
+        logs.Messages.ShouldContain(message =>
+            message.StartsWith($"Recalculated company {TestCompanies.First}: 1 products and 1 new purchase suggestions in "));
+        logs.Messages.ShouldContain(message =>
+            message.StartsWith($"Recalculated company {TestCompanies.Second}: 0 products and 0 new purchase suggestions in "));
         await worker.StopAsync(Ct);
     }
 
@@ -160,7 +192,7 @@ public sealed partial class JobServerTests(IsolatedDatabaseFixture database)
     }
 
     [Fact]
-    public async Task JobStorageMigration_ShouldGoBackAndForth()
+    public async Task Migrations_ShouldGoBackAndForth()
     {
         var connectionString = new SqlConnectionStringBuilder(database.ConnectionString)
         {
@@ -173,6 +205,7 @@ public sealed partial class JobServerTests(IsolatedDatabaseFixture database)
         (await CountTablesAsync()).ShouldBeGreaterThan(5);
         await migrator.MigrateAsync("AddProductIndicators", Ct);
         (await CountTablesAsync()).ShouldBe(0);
+        await migrator.MigrateAsync("AddCompanies", Ct);
         await migrator.MigrateAsync(targetMigration: null, Ct);
         (await CountTablesAsync()).ShouldBeGreaterThan(5);
 

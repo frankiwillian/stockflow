@@ -22,6 +22,7 @@ public class RecalculateReplenishmentHandlerTests
     private readonly List<ProductIndicators> _stored = [];
     private readonly List<PurchaseSuggestion> _suggestions = [];
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private Action _afterReadingBalances = () => { };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -37,18 +38,18 @@ public class RecalculateReplenishmentHandlerTests
     private async Task<RecalculationResult> RecalculateAsync(DateTimeOffset? now = null)
     {
         var replenishment = new Mock<IReplenishmentReader>();
-        replenishment.Setup(r => r.ListProductsAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(_products);
+        replenishment.Setup(r => r.ListProductsAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(_products).Callback(() => _afterReadingBalances());
         replenishment
             .Setup(r => r.ListSalesAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(_sales);
         var abc = new Mock<IAbcReportReader>();
         abc.Setup(r => r.ListSalesAsync(new DateOnly(2025, 12, 3), Today, It.IsAny<CancellationToken>())).ReturnsAsync(_yearOfSales);
         var suggestions = new Mock<IPurchaseSuggestionRepository>();
-        suggestions.Setup(r => r.ListHistoryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(_history);
+        suggestions.Setup(r => r.ListHistoryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() => new Dictionary<Guid, PurchaseHistory>(_history));
         suggestions.Setup(r => r.Add(It.IsAny<PurchaseSuggestion>())).Callback<PurchaseSuggestion>(_suggestions.Add);
         var indicators = new Mock<IProductIndicatorsRepository>();
         indicators
-            .Setup(r => r.ListAsync(null, It.IsAny<CancellationToken>()))
+            .Setup(r => r.ListForUpdateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => _stored.ToDictionary(item => item.ProductId));
         indicators.Setup(r => r.Add(It.IsAny<ProductIndicators>())).Callback<ProductIndicators>(_stored.Add);
 
@@ -148,6 +149,18 @@ public class RecalculateReplenishmentHandlerTests
         await RecalculateAsync();
 
         _suggestions.ShouldHaveSingleItem().ProductId.ShouldBe(restocked.Id);
+    }
+
+    [Fact]
+    public async Task Recalculate_GoodsThatArriveAfterTheBalancesWereRead_ShouldNotBeSuggestedAgain()
+    {
+        var product = AddProduct("P-001", available: 10);
+        _history[product.Id] = new PurchaseHistory(HasOpen: false, Now.AddDays(-2), Now.AddDays(-3));
+        _afterReadingBalances = () => _history[product.Id] = new PurchaseHistory(HasOpen: false, Now.AddDays(-2), Now);
+
+        await RecalculateAsync();
+
+        _suggestions.ShouldBeEmpty();
     }
 
     [Fact]

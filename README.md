@@ -183,7 +183,7 @@ Antes de chamar os outros endpoints, entre com um usuário de teste, como explic
 | `POST /api/auth/login`, `/refresh` e `/logout` | Entra com usuário e senha, renova os tokens e encerra a sessão |
 | `POST /api/products` | Cadastra o produto (e o saldo zerado) |
 | `GET /api/products?search=&page=&pageSize=` | Lista paginada. A busca aceita parte do nome ou o SKU exato |
-| `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação e sem pedido de venda) |
+| `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação, sem pedido de venda e sem compra aprovada) |
 | `POST /api/products/{id}/stock/movements` | Entrada (`Inbound`), saída (`Outbound`, só do disponível) ou ajuste (`Adjustment`, com motivo) |
 | `GET /api/products/{id}/stock` | Saldo físico, reservado e disponível |
 | `GET /api/products/{id}/stock/movements` | Histórico paginado, do mais recente para o mais antigo |
@@ -228,7 +228,7 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 | 401 | Sem login ou com o token vencido (`auth.unauthenticated`), usuário ou senha errados (`auth.invalid_credentials`) ou refresh token que não vale mais (`auth.invalid_refresh_token`) |
 | 403 | O perfil não pode fazer isso (`auth.forbidden`) |
 | 404 | Produto, pedido ou sugestão de compra não encontrado, ou de outra empresa |
-| 409 | SKU duplicado, produto com movimentação ou pedido, ou atualização concorrente |
+| 409 | SKU duplicado, produto com movimentação, pedido ou compra aprovada, ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` ou `sales_order.invalid_status` |
 | 429 | Mais de 10 tentativas de login, ou 10 senhas erradas no painel dos jobs, em um minuto (`auth.too_many_attempts`) |
 
