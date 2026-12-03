@@ -185,17 +185,22 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 `type:feature` `area:frontend` `sp:5`
 - [ ] Projeto em `web/` com a versão estável atual do Angular, standalone components e lint
 - [ ] Tela de login, interceptor JWT, guards por perfil, layout com menu
+- [ ] O CI roda lint, testes e build do front em cada PR
+- [ ] O README diz como subir o painel, com um comando depois da Api
 
 ### S5-02 · Telas de produtos e estoque
 `type:feature` `area:frontend` `sp:5`
 - [ ] Listagem paginada com busca, cadastro e edição de produtos
 - [ ] Movimentação de estoque e histórico
 - [ ] Status de reposição com destaque visual (OK, Atenção, Ruptura)
+- [ ] Testes de componentes das telas desta história
 
 ### S5-03 · Pedidos e sugestões de compra
-`type:feature` `area:frontend` `sp:3`
+`type:feature` `area:frontend` `sp:5`
 - [ ] Criar e acompanhar pedidos
 - [ ] Aprovar e rejeitar sugestões de compra
+- [ ] Endpoint de listagem de pedidos, paginado e com filtro por status
+- [ ] Testes de componentes das telas desta história
 
 ### S5-04 · Dashboard do gestor
 `type:feature` `area:frontend` `sp:3`
