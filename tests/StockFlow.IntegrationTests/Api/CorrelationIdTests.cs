@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Serilog.Events;
 using StockFlow.Api.Observability;
+using StockFlow.Domain.Users;
 using StockFlow.IntegrationTests.Persistence;
 
 namespace StockFlow.IntegrationTests.Api;
@@ -32,7 +33,7 @@ public sealed class CorrelationIdTests(SqlServerFixture database) : IAsyncDispos
     [Fact]
     public async Task Request_WithCorrelationIdHeader_ShouldEchoIt()
     {
-        using var client = _factory.CreateClient();
+        using var client = _factory.CreateClientAs(UserRole.Manager);
 
         var response = await client.SendAsync(Get("/api/products", "pedido-123.retry_1"), Ct);
 
@@ -42,7 +43,7 @@ public sealed class CorrelationIdTests(SqlServerFixture database) : IAsyncDispos
     [Fact]
     public async Task Request_WithoutHeader_ShouldGenerateId()
     {
-        using var client = _factory.CreateClient();
+        using var client = _factory.CreateClientAs(UserRole.Manager);
 
         var first = ResponseId(await client.SendAsync(Get("/api/products"), Ct));
         var second = ResponseId(await client.SendAsync(Get("/api/products"), Ct));
@@ -57,7 +58,7 @@ public sealed class CorrelationIdTests(SqlServerFixture database) : IAsyncDispos
     [InlineData("12345678901234567890123456789012345678901234567890123456789012345")]
     public async Task Request_WithInvalidHeader_ShouldReplaceIt(string invalid)
     {
-        using var client = _factory.CreateClient();
+        using var client = _factory.CreateClientAs(UserRole.Manager);
 
         var id = ResponseId(await client.SendAsync(Get("/api/products", invalid), Ct));
 
@@ -68,7 +69,7 @@ public sealed class CorrelationIdTests(SqlServerFixture database) : IAsyncDispos
     [Fact]
     public async Task ProblemDetails_ShouldIncludeCorrelationId()
     {
-        using var client = _factory.CreateClient();
+        using var client = _factory.CreateClientAs(UserRole.Manager);
 
         var response = await client.SendAsync(Get($"/api/products/{Guid.NewGuid()}", "erro-42"), Ct);
 
@@ -80,7 +81,7 @@ public sealed class CorrelationIdTests(SqlServerFixture database) : IAsyncDispos
     [Fact]
     public async Task ValidationProblem_ShouldCarryCodeAndCorrelationId()
     {
-        using var client = _factory.CreateClient();
+        using var client = _factory.CreateClientAs(UserRole.Manager);
 
         var response = await client.SendAsync(Get("/api/products?page=0", "validacao-7"), Ct);
 
@@ -95,7 +96,7 @@ public sealed class CorrelationIdTests(SqlServerFixture database) : IAsyncDispos
     public async Task Logs_ShouldCarryCorrelationId()
     {
         _loggingFactory = new ApiFactory(database.ConnectionString, logSink: _logs);
-        using var client = _loggingFactory.CreateClient();
+        using var client = _loggingFactory.CreateClientAs(UserRole.Manager);
 
         await client.SendAsync(Get("/api/products", "log-check-7"), Ct);
 

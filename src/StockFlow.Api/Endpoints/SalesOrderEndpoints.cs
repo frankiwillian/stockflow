@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using StockFlow.Api.Auth;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Sales;
 
@@ -16,6 +17,7 @@ internal static class SalesOrderEndpoints
 
         group.MapPost("/", CreateAsync)
             .WithName("CreateSalesOrder")
+            .RequirePolicy(Policies.ManageSalesOrders)
             .WithSummary("Creates a sales order. Its stock is reserved right after.")
             .WithDescription(
                 "The order is answered as `Created`. The Worker reserves it right after, usually within 2 seconds: get the order to see the result. " +
@@ -29,11 +31,13 @@ internal static class SalesOrderEndpoints
 
         group.MapGet("/{id:guid}", GetAsync)
             .WithName("GetSalesOrder")
+            .RequirePolicy(Policies.Read)
             .WithSummary("Gets one sales order.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/{id:guid}/ship", ShipAsync)
             .WithName("ShipSalesOrder")
+            .RequirePolicy(Policies.ManageSalesOrders)
             .WithSummary("Ships a reserved order: its stock leaves the on-hand balance and the reservation.")
             .WithDescription(
                 "Records one `Sale` movement per item, with the order number (such as SO-000123) as source document. " +
@@ -45,6 +49,7 @@ internal static class SalesOrderEndpoints
 
         group.MapPost("/{id:guid}/cancel", CancelAsync)
             .WithName("CancelSalesOrder")
+            .RequirePolicy(Policies.ManageSalesOrders)
             .WithSummary("Cancels an order that has not shipped and gives back its reservation.")
             .WithDescription(
                 "Cancelling a cancelled order changes nothing. Shipped orders answer 422 `sales_order.invalid_status`. " +
@@ -55,6 +60,7 @@ internal static class SalesOrderEndpoints
 
         group.MapPost("/{id:guid}/reserve", ReserveAsync)
             .WithName("ReserveSalesOrder")
+            .RequirePolicy(Policies.ManageSalesOrders)
             .WithSummary("Tries to reserve an order now, without waiting for the Worker.")
             .WithDescription(
                 "The order stays `AwaitingStock` while any item is short; a reserved order is left as it is. " +

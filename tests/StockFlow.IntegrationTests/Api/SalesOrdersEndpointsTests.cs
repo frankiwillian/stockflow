@@ -81,7 +81,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
         order.Status.ShouldBe(SalesOrderStatus.Created);
         order.DocumentNumber.ShouldBe($"SO-{order.Number:D6}");
         order.CustomerName.ShouldBe("Loja Centro");
-        order.CreatedBy.ShouldBe("anonymous");
+        order.CreatedBy.ShouldBe("gestor");
         order.Items.ShouldHaveSingleItem().ShouldBe(new SalesOrderLine { ProductId = productId, Quantity = 3 });
 
         var balance = await BalanceAsync(productId);
@@ -178,7 +178,7 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
         sale.Quantity.ShouldBe(-3);
         sale.BalanceAfter.ShouldBe(7);
         sale.SourceDocument.ShouldBe(created.DocumentNumber);
-        sale.User.ShouldBe("anonymous");
+        sale.User.ShouldBe("gestor");
     }
 
     [Fact]

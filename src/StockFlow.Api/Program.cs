@@ -3,12 +3,11 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
 using Serilog.Formatting.Compact;
+using StockFlow.Api.Auth;
 using StockFlow.Api.Endpoints;
 using StockFlow.Api.Errors;
 using StockFlow.Api.Observability;
-using StockFlow.Api.Users;
 using StockFlow.Application;
-using StockFlow.Application.Common;
 using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure;
 
@@ -37,10 +36,16 @@ builder.Services.AddSerilog((services, logger) =>
 // Keep the static Log.Logger untouched: each host (and each test host) uses its own logger from DI.
 preserveStaticLogger: true);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddAuth());
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = context =>
     {
+        if (AuthExtensions.ProblemCodeFor(context.ProblemDetails.Status) is { } code)
+        {
+            // The exception handler has already set a code of its own when the refusal came from the login.
+            context.ProblemDetails.Extensions.TryAdd("code", code);
+        }
+
         if (context.HttpContext.GetCorrelationId() is { } correlationId)
         {
             context.ProblemDetails.Extensions["correlationId"] = correlationId;
@@ -52,13 +57,14 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
-builder.Services.AddSingleton<ICurrentUser, AnonymousCurrentUser>();
+builder.Services.AddApiAuth();
 
 var app = builder.Build();
 
 // Fail fast with a clear message instead of on the first request.
 StockFlow.Infrastructure.DependencyInjection.GetConnectionString(app.Configuration);
 app.Services.GetRequiredService<ReplenishmentParameters>();
+app.CheckSigningKey();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging(options =>
@@ -72,19 +78,31 @@ app.UseStatusCodePages();
 if (app.Environment.IsDevelopment())
 {
     await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
-    app.MapOpenApi();
+    await app.CreateTestUsersAsync();
+
+    app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/openapi/v1.json", "StockFlow API");
         options.RoutePrefix = "swagger";
+        options.EnablePersistAuthorization();
     });
-    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+    app.MapGet("/", () => Results.Redirect("/swagger")).AllowAnonymous().ExcludeFromDescription();
+}
+else
+{
+    await app.CreateFirstManagerAsync();
 }
 
 // Probes from containers and orchestrators speak plain HTTP: a 307 would fail them.
 app.UseWhen(context => !context.Request.Path.StartsWithSegments(RequestLogLevel.HealthPath), branch => branch.UseHttpsRedirection());
 
-app.MapHealthChecks(RequestLogLevel.HealthPath, new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthChecks(RequestLogLevel.HealthPath, new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync }).AllowAnonymous();
+app.MapAuthEndpoints();
 app.MapProductEndpoints();
 app.MapStockEndpoints();
 app.MapSalesOrderEndpoints();

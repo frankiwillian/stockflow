@@ -25,4 +25,15 @@ public class StartupTests
 
         Should.NotThrow(() => factory.CreateClient());
     }
+
+    [Fact]
+    public async Task Api_WithoutJwtKeyOutsideDevelopment_ShouldNotStart()
+    {
+        await using var factory = new ApiFactory(
+            UnusedConnectionString,
+            new Dictionary<string, string> { ["Jwt:Key"] = "" },
+            environment: "Testing");
+
+        Should.Throw<InvalidOperationException>(() => factory.CreateClient()).Message.ShouldContain("Jwt:Key");
+    }
 }

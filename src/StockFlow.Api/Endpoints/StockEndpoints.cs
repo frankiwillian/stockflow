@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using StockFlow.Api.Auth;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Stock;
@@ -14,11 +15,13 @@ internal static class StockEndpoints
 
         group.MapGet("/", GetBalanceAsync)
             .WithName("GetStockBalance")
+            .RequirePolicy(Policies.Read)
             .WithSummary("Gets the on-hand, reserved and available quantities of a product.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/movements", RegisterMovementAsync)
             .WithName("RegisterStockMovement")
+            .RequirePolicy(Policies.MoveStock)
             .WithSummary("Registers an inbound, outbound or adjustment movement.")
             .WithDescription(
                 "Outbound and negative adjustments can only take the available balance, since reserved stock belongs " +
@@ -32,6 +35,7 @@ internal static class StockEndpoints
 
         group.MapGet("/movements", GetHistoryAsync)
             .WithName("GetStockHistory")
+            .RequirePolicy(Policies.Read)
             .WithSummary("Lists the stock movements of a product, newest first.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
