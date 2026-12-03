@@ -75,7 +75,8 @@ flowchart LR
 | 1 | Catálogo de produtos e movimentação de estoque | ✅ Concluído (20/20 pontos) |
 | 2 | Pedidos de venda, CQRS, cálculos de reposição e curva ABC | ✅ Concluído (18/18 pontos) |
 | 3 | Mensageria: outbox, reserva por eventos e sugestão de compra | ✅ Concluído (19/19 pontos) |
-| 4+ | Segurança e multiempresa, painel Angular e deploy | ⏳ No [backlog](docs/scrum/backlog.md) |
+| 4 | Login e perfis, multiempresa, job noturno e cache | ✅ Concluído (18/18 pontos) |
+| 5+ | Painel Angular e deploy | ⏳ No [backlog](docs/scrum/backlog.md) |
 
 ## Como rodar
 
