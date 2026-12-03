@@ -88,4 +88,4 @@ Fatos do histórico, que não são opinião dele:
 - **Decisões do PO:** o que cada perfil pode fazer, login próprio, numeração dos pedidos por empresa, acesso próprio para o painel dos jobs, validade de 10 minutos do cache e `/health` com `Degraded` sem o Redis.
 - **Planos:** os das quatro histórias foram aprovados sem ajustes.
 - **Revisão automática:** na S4-04, achou que o job podia sugerir a compra de algo que acabara de chegar. Na S4-03, achou que uma alteração salva podia não descartar o cache. As duas foram corrigidas antes do merge.
-- **Pendência de processo:** os ADRs 0001 a 0012 continuam como "Proposto".
+- **Pendência de processo:** os ADRs 0001 a 0012 continuam como "Proposto". O Franklin revisou e aceitou todos em 03/12/2026, depois da review.

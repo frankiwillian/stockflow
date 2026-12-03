@@ -1,6 +1,6 @@
 # 0008. Consumidores idempotentes e reserva de estoque assíncrona
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-02
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 

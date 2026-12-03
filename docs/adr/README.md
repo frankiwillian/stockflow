@@ -5,18 +5,18 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 ## Índice
 | Nº | Decisão | Status |
 |---|---|---|
-| [0001](0001-clean-architecture-ddd.md) | Clean Architecture com DDD | Proposto |
-| [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) como plataforma | Proposto |
-| [0003](0003-dependencias-licencas-projeto-gratuito.md) | Dependências, licenças e a regra "projeto 100% gratuito" | Proposto |
-| [0004](0004-cqrs-com-mediator-proprio.md) | CQRS com mediator próprio na camada Application | Proposto |
-| [0005](0005-leituras-com-dapper.md) | Leituras com Dapper na conexão do DbContext | Proposto |
-| [0006](0006-mensageria-retry-e-dead-letter.md) | Mensageria: topologia do RabbitMQ, retry e dead-letter | Proposto |
-| [0007](0007-outbox-transacional.md) | Outbox transacional e publicação pelo Worker | Proposto |
-| [0008](0008-consumidores-idempotentes-reserva-assincrona.md) | Consumidores idempotentes e reserva de estoque assíncrona | Proposto |
-| [0009](0009-login-proprio-com-jwt.md) | Login próprio com JWT e refresh token rotativo | Proposto |
-| [0010](0010-multiempresa-por-coluna.md) | Multiempresa com uma coluna por registro | Proposto |
-| [0011](0011-recalculo-noturno-com-hangfire.md) | Recálculo noturno com Hangfire | Proposto |
-| [0012](0012-cache-de-consultas-com-redis.md) | Cache de consultas com Redis | Proposto |
+| [0001](0001-clean-architecture-ddd.md) | Clean Architecture com DDD | Aceito |
+| [0002](0002-dotnet-10-lts.md) | .NET 10 (LTS) como plataforma | Aceito |
+| [0003](0003-dependencias-licencas-projeto-gratuito.md) | Dependências, licenças e a regra "projeto 100% gratuito" | Aceito |
+| [0004](0004-cqrs-com-mediator-proprio.md) | CQRS com mediator próprio na camada Application | Aceito |
+| [0005](0005-leituras-com-dapper.md) | Leituras com Dapper na conexão do DbContext | Aceito |
+| [0006](0006-mensageria-retry-e-dead-letter.md) | Mensageria: topologia do RabbitMQ, retry e dead-letter | Aceito |
+| [0007](0007-outbox-transacional.md) | Outbox transacional e publicação pelo Worker | Aceito |
+| [0008](0008-consumidores-idempotentes-reserva-assincrona.md) | Consumidores idempotentes e reserva de estoque assíncrona | Aceito |
+| [0009](0009-login-proprio-com-jwt.md) | Login próprio com JWT e refresh token rotativo | Aceito |
+| [0010](0010-multiempresa-por-coluna.md) | Multiempresa com uma coluna por registro | Aceito |
+| [0011](0011-recalculo-noturno-com-hangfire.md) | Recálculo noturno com Hangfire | Aceito |
+| [0012](0012-cache-de-consultas-com-redis.md) | Cache de consultas com Redis | Aceito |
 
 ## Modelo
 

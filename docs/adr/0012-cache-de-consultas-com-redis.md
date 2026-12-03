@@ -1,6 +1,6 @@
 # 0012. Cache de consultas com Redis
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-03
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 

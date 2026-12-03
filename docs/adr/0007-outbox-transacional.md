@@ -1,6 +1,6 @@
 # 0007. Outbox transacional e publicação pelo Worker
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-02
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 
