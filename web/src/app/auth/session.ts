@@ -61,6 +61,12 @@ export class Session {
     });
   }
 
+  /** What to show. The Api decides again in each call. */
+  can(action: { roles: readonly Role[] }): boolean {
+    const user = this.user();
+    return user !== null && action.roles.includes(user.role);
+  }
+
   async login(userName: string, password: string): Promise<void> {
     const tokens = await this.call<TokenResponse>('/api/auth/login', { userName, password });
     await this.lock(async () => this.accept(tokens));

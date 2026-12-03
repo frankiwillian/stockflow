@@ -1,0 +1,119 @@
+<p class="back"><a routerLink="/produtos">Produtos e estoque</a></p>
+
+@if (product.hasValue()) {
+  @let data = product.value();
+  <div class="heading">
+    <h1>{{ data.name }}</h1>
+    @if (canManage) {
+      <a matButton="outlined" [routerLink]="['/produtos', id(), 'editar']">Editar</a>
+    }
+  </div>
+
+  <dl class="facts">
+    <div>
+      <dt>SKU</dt>
+      <dd>{{ data.sku }}</dd>
+    </div>
+    <div>
+      <dt>Custo unitário</dt>
+      <dd>{{ data.unitCost | currency: 'BRL' : 'symbol' : '1.2-4' }}</dd>
+    </div>
+    <div>
+      <dt>Prazo do fornecedor</dt>
+      <dd>{{ data.leadTimeDays | number }} {{ data.leadTimeDays === 1 ? 'dia' : 'dias' }}</dd>
+    </div>
+    <div>
+      <dt>Nível de serviço</dt>
+      <dd>{{ data.serviceLevel | number }}%</dd>
+    </div>
+    <div>
+      <dt>Unidades por embalagem</dt>
+      <dd>{{ data.packMultiple | number }}</dd>
+    </div>
+    <div>
+      <dt>Demanda informada por dia</dt>
+      <dd>
+        {{ data.manualDailyDemand === null ? '—' : (data.manualDailyDemand | number: '1.0-4') }}
+      </dd>
+    </div>
+  </dl>
+
+  <section aria-labelledby="balance">
+    <div class="heading">
+      <h2 id="balance">Saldo</h2>
+      <button matButton type="button" (click)="showNewest()">Atualizar</button>
+    </div>
+    <app-load-state [of]="balance" />
+    @if (balance.hasValue()) {
+      @let stock = balance.value();
+      <dl class="balance">
+        <div>
+          <dt>Físico</dt>
+          <dd>{{ stock.onHand | number }}</dd>
+        </div>
+        <div>
+          <dt>Reservado para pedidos</dt>
+          <dd>{{ stock.reserved | number }}</dd>
+        </div>
+        <div class="available">
+          <dt>Disponível</dt>
+          <dd>{{ stock.available | number }}</dd>
+        </div>
+      </dl>
+    }
+  </section>
+
+  @if (canMove) {
+    <section aria-labelledby="movement">
+      <h2 id="movement">Registrar movimentação</h2>
+      <app-movement-form
+        [productId]="id()"
+        [balance]="balance.hasValue() ? balance.value() : undefined"
+        (registered)="showNewest()"
+        (outdated)="showNewest()"
+      />
+    </section>
+  }
+
+  <section #top aria-labelledby="history">
+    <h2 id="history">Histórico</h2>
+    <app-load-state [of]="movements" />
+    @if (history(); as history) {
+      @if (history.items.length) {
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Quando</th>
+              <th scope="col">O que</th>
+              <th scope="col" class="number">Quantidade</th>
+              <th scope="col" class="number">Físico depois</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (movement of history.items; track movement.id) {
+              <tr>
+                <td>{{ movement.occurredAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td class="fluid">
+                  {{ types[movement.type] }}
+                  <span class="details">{{ detailsOf(movement) }}</span>
+                </td>
+                <td class="number">
+                  {{ movement.quantity > 0 ? '+' : '' }}{{ movement.quantity | number }}
+                </td>
+                <td class="number">{{ movement.balanceAfter | number }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p>
+          {{ history.totalCount ? 'Não há nada nesta página.' : 'Nenhuma movimentação ainda.' }}
+        </p>
+      }
+      <app-pager [result]="history" [above]="top" label="Páginas do histórico" />
+    }
+  </section>
+} @else {
+  <h1>Produto</h1>
+  <app-load-state [of]="product" />
+}

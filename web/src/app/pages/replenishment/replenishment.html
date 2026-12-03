@@ -1,0 +1,63 @@
+<h1>Reposição</h1>
+<p class="legend">
+  <strong>Ruptura:</strong> não há saldo disponível. <strong>Atenção:</strong> o saldo chegou ao
+  ponto de pedido, é hora de comprar. <strong>OK:</strong> o saldo está acima dele.
+</p>
+
+<app-load-state [of]="products" />
+
+@if (result(); as result) {
+  @if (result.items.length) {
+    <table #table class="data">
+      <caption>
+        Do mais urgente para o menos urgente
+        @if (abcDate(); as date) {
+          · classe ABC calculada em
+          {{ date | date: 'dd/MM/yyyy HH:mm' }}
+        }
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Situação</th>
+          <th scope="col">Produto</th>
+          <th scope="col" class="number">Disponível</th>
+          <th scope="col" class="number wide">Ponto de pedido</th>
+          <th scope="col" class="number">Lote de compra</th>
+          <th scope="col" class="wide">Classe ABC</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of result.items; track item.productId) {
+          <tr>
+            <td>
+              <span class="status" [class]="item.status">
+                <mat-icon [svgIcon]="status[item.status].icon" aria-hidden="true" />
+                {{ status[item.status].text }}
+              </span>
+            </td>
+            <td class="fluid">
+              <a [routerLink]="['/produtos', item.productId]">{{ item.name }}</a>
+              <span class="sku">{{ item.sku }}</span>
+            </td>
+            <td class="number">{{ item.available | number }}</td>
+            <td class="number wide">{{ item.reorderPoint | number }}</td>
+            <td class="number lot">
+              @if (item.economicOrderQuantity) {
+                {{ item.economicOrderQuantity | number }}
+              } @else {
+                <span class="why">{{ whyNoLot(item) }}</span>
+              }
+            </td>
+            <td class="wide">{{ item.abcClass ?? '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <app-pager [result]="result" [above]="table" />
+  } @else if (!products.isLoading()) {
+    <p #empty>
+      {{ result.totalCount ? 'Não há nada nesta página.' : 'Ainda não há produtos para repor.' }}
+    </p>
+    <app-pager [result]="result" [above]="empty" />
+  }
+}

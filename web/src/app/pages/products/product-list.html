@@ -1,0 +1,70 @@
+<div class="heading">
+  <h1>Produtos e estoque</h1>
+  @if (canManage) {
+    <a matButton="filled" routerLink="/produtos/novo">Novo produto</a>
+  }
+</div>
+
+<form class="search" role="search" (submit)="search(term.value); $event.preventDefault()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Parte do nome ou SKU exato</mat-label>
+    <input matInput #term type="search" name="busca" maxlength="200" [value]="busca()" />
+  </mat-form-field>
+  <button matButton="tonal" type="submit">Buscar</button>
+  @if (busca()) {
+    <a matButton routerLink="/produtos">Limpar</a>
+  }
+</form>
+
+<app-load-state [of]="products" />
+
+@if (result(); as result) {
+  @if (result.items.length) {
+    <table #table class="data">
+      <caption>
+        {{
+          result.totalCount | number
+        }}
+        {{
+          result.totalCount === 1 ? 'produto' : 'produtos'
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">SKU</th>
+          <th scope="col">Nome</th>
+          <th scope="col" class="number wide">Custo unitário</th>
+          <th scope="col" class="number wide">Prazo do fornecedor</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (product of result.items; track product.id) {
+          <tr>
+            <td class="code">{{ product.sku }}</td>
+            <td class="fluid">
+              <a [routerLink]="['/produtos', product.id]">{{ product.name }}</a>
+            </td>
+            <td class="number wide">
+              {{ product.unitCost | currency: 'BRL' : 'symbol' : '1.2-4' }}
+            </td>
+            <td class="number wide">
+              {{ product.leadTimeDays | number }} {{ product.leadTimeDays === 1 ? 'dia' : 'dias' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <app-pager [result]="result" [above]="table" />
+  } @else if (!products.isLoading()) {
+    <p #empty>
+      @if (result.totalCount) {
+        Não há nada nesta página.
+      } @else if (busca()) {
+        Nenhum produto encontrado para “{{ busca() }}”.
+      } @else {
+        Ainda não há produtos. {{ canManage ? 'Comece por “Novo produto”.' : '' }}
+      }
+    </p>
+    <app-pager [result]="result" [above]="empty" />
+  }
+}

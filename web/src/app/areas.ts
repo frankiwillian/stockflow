@@ -19,6 +19,13 @@ export const AREAS = {
     description: 'Cadastro, saldo e movimentações',
     roles: EVERYONE,
   },
+  replenishment: {
+    path: 'reposicao',
+    title: 'Reposição',
+    icon: 'replenishment',
+    description: 'O que está acabando e quando comprar',
+    roles: ['Buyer', 'Manager'],
+  },
   orders: {
     path: 'pedidos',
     title: 'Pedidos de venda',
@@ -41,6 +48,12 @@ export const AREAS = {
     roles: ['Manager'],
   },
 } as const satisfies Record<string, Area>;
+
+/** What only some roles do inside an area that more people open. */
+export const ACTIONS = {
+  manageProducts: { roles: ['Buyer', 'Manager'] },
+  moveStock: { roles: ['Operator', 'Manager'] },
+} as const satisfies Record<string, Pick<Area, 'roles'>>;
 
 export const ROLE_NAMES: Record<Role, string> = {
   Operator: 'Operador',

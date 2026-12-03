@@ -298,7 +298,14 @@ npm start
 
 Se o PowerShell disser que a execução de scripts foi desabilitada, use `npm.cmd` no lugar de `npm`. O painel espera a Api em http://localhost:5130, o endereço do `dotnet run`. No Visual Studio, escolha o perfil `http`.
 
-Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê as sugestões de compra nem o painel do gestor. As telas de produtos, pedidos, sugestões e painel ainda são provisórias e chegam nas próximas histórias da Sprint 5.
+Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê a reposição, as sugestões de compra nem o painel do gestor. As telas de pedidos, sugestões e painel do gestor ainda são provisórias e chegam nas próximas histórias da Sprint 5.
+
+Para ver o estoque funcionando, entre como `gestor`:
+
+1. Em **Produtos e estoque**, clique em **Novo produto**. Preencha SKU, nome, custo `20`, prazo `9`, embalagem `12` e demanda por dia `10`.
+2. Abra **Reposição**: o produto está em **Ruptura**, com ponto de pedido 90 e lote de compra 276.
+3. Clique no nome dele e registre uma entrada de 100. Em **Reposição**, ele passou a **OK**.
+4. Registre uma saída de 10 e volte à **Reposição**: com 90 disponíveis, o status é **Atenção**.
 
 O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma vez. As escolhas estão no [ADR 0013](docs/adr/0013-sessao-no-front-end.md).
 

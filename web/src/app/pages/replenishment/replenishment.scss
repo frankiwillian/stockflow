@@ -1,0 +1,49 @@
+.legend {
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px 2px 6px;
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  &.Stockout {
+    background: #ffdad6;
+    color: #8c0009;
+  }
+
+  &.Attention {
+    background: #ffe9b8;
+    color: #5f4100;
+  }
+
+  &.Ok {
+    background: #cdeedd;
+    color: #0b4f3f;
+  }
+}
+
+.sku {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+table.data .lot {
+  white-space: normal;
+}
+
+.why {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

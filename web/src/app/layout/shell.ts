@@ -1,13 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatListItem, MatListItemIcon, MatNavList } from '@angular/material/list';
 import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
 import { MatToolbar } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { distinctUntilChanged, filter, map } from 'rxjs';
 import { ROLE_NAMES, areasOf } from '../areas';
 import { Session } from '../auth/session';
 
@@ -49,6 +49,25 @@ export class Shell {
     { initialValue: this.breakpoints.isMatched(SMALL_SCREEN) },
   );
   protected readonly isLeaving = signal(false);
+
+  private readonly content = viewChild(MatSidenavContent);
+
+  constructor() {
+    // Another page starts at its top. The pages of a list are the same page, with other parameters.
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        map((event) => event.urlAfterRedirects.split('?')[0]),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        const content = this.content();
+        if (content) {
+          content.getElementRef().nativeElement.scrollTop = 0;
+        }
+      });
+  }
 
   protected async logout(): Promise<void> {
     if (this.isLeaving()) {

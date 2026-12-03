@@ -1,68 +1,14 @@
 import { Location } from '@angular/common';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MatIconRegistry } from '@angular/material/icon';
-import { DomSanitizer } from '@angular/platform-browser';
-import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
-import { RouterTestingHarness } from '@angular/router/testing';
-import { expectCall, refuse, save, saved, settle, sharedLock, tokens } from '../testing/auth';
-import { routes } from './app.routes';
-import { LOAD_PAGE, SESSION_LOCK } from './auth/browser';
-import { sessionInterceptor } from './auth/session-interceptor';
+import { testApp } from '../testing/app';
+import { expectCall, refuse, save, saved, tokens } from '../testing/auth';
 import { Role } from './auth/session-store';
-import { registerIcons } from './icons';
 
 describe('App', () => {
-  let api: HttpTestingController;
-  let page: RouterTestingHarness;
-  const loadPage = vi.fn();
-
-  beforeEach(() => {
-    localStorage.clear();
-    loadPage.mockClear();
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes, withComponentInputBinding()),
-        provideHttpClient(withInterceptors([sessionInterceptor])),
-        provideHttpClientTesting(),
-        { provide: SESSION_LOCK, useValue: sharedLock() },
-        { provide: LOAD_PAGE, useValue: loadPage },
-      ],
-    });
-    registerIcons(TestBed.inject(MatIconRegistry), TestBed.inject(DomSanitizer));
-    api = TestBed.inject(HttpTestingController);
-  });
-
-  async function open(url: string): Promise<void> {
-    page = await RouterTestingHarness.create(url);
-    await page.fixture.whenStable();
-  }
-
-  const url = () => TestBed.inject(Router).url;
-  const root = () => page.fixture.nativeElement as HTMLElement;
-  const title = () => root().querySelector('main h1')?.textContent?.trim();
+  const app = testApp();
+  const { open, url, root, title, type, click, loadPage, show: showResult } = app;
   const menu = () =>
     [...root().querySelectorAll('mat-nav-list a')].map((a) => a.getAttribute('href')?.slice(1));
-
-  function type(name: string, value: string): void {
-    const input = root().querySelector<HTMLInputElement>(`[formControlName=${name}]`)!;
-    input.value = value;
-    input.dispatchEvent(new Event('input'));
-  }
-
-  function click(text: string): void {
-    const button = [...root().querySelectorAll('button')].find(
-      (candidate) => candidate.textContent?.trim() === text,
-    );
-    expect(button, text).toBeDefined();
-    button!.click();
-  }
-
-  async function showResult(): Promise<void> {
-    await settle();
-    await page.fixture.whenStable();
-  }
 
   describe('login', () => {
     it('opens the page that the person wanted', async () => {
@@ -72,7 +18,7 @@ describe('App', () => {
       type('userName', 'gestor');
       type('password', 'secret');
       click('Entrar');
-      const call = await expectCall(api, '/api/auth/login');
+      const call = await expectCall(app.api(), '/api/auth/login');
       expect(call.request.body).toEqual({ userName: 'gestor', password: 'secret' });
       call.flush(tokens('1'));
       await showResult();
@@ -85,7 +31,7 @@ describe('App', () => {
       type('userName', 'operador');
       type('password', 'secret');
       click('Entrar');
-      (await expectCall(api, '/api/auth/login')).flush(tokens('1', 'operador', 'Operator'));
+      (await expectCall(app.api(), '/api/auth/login')).flush(tokens('1', 'operador', 'Operator'));
       await showResult();
 
       await vi.waitFor(() => expect(title()).toBe('Sem acesso'));
@@ -97,7 +43,7 @@ describe('App', () => {
       type('userName', 'gestor');
       type('password', 'secret');
       click('Entrar');
-      (await expectCall(api, '/api/auth/login')).flush(tokens('1'));
+      (await expectCall(app.api(), '/api/auth/login')).flush(tokens('1'));
       await showResult();
 
       await vi.waitFor(() => expect(title()).toBe('Página não encontrada'));
@@ -114,7 +60,7 @@ describe('App', () => {
 
       expect(root().textContent).toContain('Informe o usuário.');
       expect(root().textContent).toContain('Informe a senha.');
-      api.verify();
+      app.api().verify();
     });
 
     it.each([
@@ -129,7 +75,7 @@ describe('App', () => {
       type('userName', 'gestor');
       type('password', 'secret');
       click('Entrar');
-      const call = await expectCall(api, '/api/auth/login');
+      const call = await expectCall(app.api(), '/api/auth/login');
       if (status) {
         call.flush(body, { status, statusText: 'No' });
       } else {
@@ -154,7 +100,7 @@ describe('App', () => {
       click('operador');
       click('Entrar');
 
-      const call = await expectCall(api, '/api/auth/login');
+      const call = await expectCall(app.api(), '/api/auth/login');
       expect(call.request.body).toMatchObject({ userName: 'operador' });
       refuse(call, 401);
     });
@@ -168,15 +114,16 @@ describe('App', () => {
   });
 
   // The table of docs/produto/visao.md.
-  const everyone = ['', 'produtos', 'pedidos'];
+  const all = ['', 'produtos', 'reposicao', 'pedidos', 'sugestoes', 'painel'];
   const pages: Record<Role, string[]> = {
-    Operator: everyone,
-    Buyer: [...everyone, 'sugestoes'],
-    Manager: [...everyone, 'sugestoes', 'painel'],
+    Operator: ['', 'produtos', 'pedidos'],
+    Buyer: all.filter((path) => path !== 'painel'),
+    Manager: all,
   };
   const titles: Record<string, string> = {
     '': 'Olá, pessoa',
     produtos: 'Produtos e estoque',
+    reposicao: 'Reposição',
     pedidos: 'Pedidos de venda',
     sugestoes: 'Sugestões de compra',
     painel: 'Painel do gestor',
@@ -217,8 +164,8 @@ describe('App', () => {
 
     click('Sair');
     click('Sair');
-    (await expectCall(api, '/api/auth/refresh')).flush(tokens('1'));
-    (await expectCall(api, '/api/auth/logout')).flush(null);
+    (await expectCall(app.api(), '/api/auth/refresh')).flush(tokens('1'));
+    (await expectCall(app.api(), '/api/auth/logout')).flush(null);
     await showResult();
 
     expect(loadPage).toHaveBeenCalledExactlyOnceWith('/entrar');
