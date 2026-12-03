@@ -220,12 +220,12 @@ Para ver o job da noite sem esperar a noite, com a Api e o Worker rodando:
 4. Cerca de 10 s depois, consulte `GET /api/purchase-suggestions`: a sugestão de 276 unidades está lá. Em `GET /api/replenishment`, o produto ganhou a `abcClass` e a data dela.
 5. Rode o job de novo: a data muda, e a sugestão não se repete.
 
-A lista de produtos e a curva ABC ficam guardadas no Redis por até 10 minutos e são descartadas quando algo muda ([ADR 0012](docs/adr/0012-cache-de-consultas-com-redis.md)). O header `X-Cache` da resposta diz de onde ela veio. Para ver o cache funcionando, com o login do `gestor`:
+A lista de produtos e a curva ABC ficam guardadas no Redis por até 10 minutos e são descartadas quando algo muda ([ADR 0012](docs/adr/0012-cache-de-consultas-com-redis.md)). O header `X-Cache` da resposta diz de onde ela veio. Para ver o cache funcionando, com o login do `gestor` e pelo menos um produto cadastrado:
 
 1. Chame `GET /api/products` duas vezes. A primeira resposta traz `x-cache: MISS` (veio do banco), e a segunda, `x-cache: HIT` (veio do Redis). Se a primeira já for `HIT`, alguém fez a mesma consulta há menos de 10 minutos.
 2. Altere o nome de um produto com `PUT /api/products/{id}`.
 3. Chame `GET /api/products` de novo: é `MISS`, já com o nome novo.
-4. Pare o Redis com `docker compose stop redis` e repita a consulta: ela continua respondendo, sempre com `MISS`. Para voltar, use `docker compose start redis`.
+4. Pare o Redis com `docker compose stop redis` e repita a consulta: ela continua respondendo, sempre com `MISS`. Para voltar, use `docker compose start redis`, espere uns 10 s e consulte duas vezes: a segunda é `HIT` de novo.
 
 Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 

@@ -1,9 +1,15 @@
+using StockFlow.Application.Common;
 using StockFlow.Application.Common.Behaviors;
 using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Products;
 using StockFlow.Application.Reports;
+using StockFlow.Application.Purchasing;
+using StockFlow.Application.Replenishment;
 using StockFlow.Application.Sales;
+using StockFlow.Application.Stock;
+using StockFlow.Application.Users;
+using StockFlow.Domain.Common;
 
 namespace StockFlow.UnitTests.Application.Messaging;
 
@@ -129,36 +135,72 @@ public class CachingBehaviorTests
     }
 
     [Fact]
-    public async Task Command_ShouldInvalidateOnlyAfterItSucceeds()
+    public async Task Command_ShouldInvalidateAfterItSucceeds()
     {
-        await Should.ThrowAsync<TimeoutException>(() => SendAsync(new Change(), () => throw new TimeoutException()));
-        _cache.Invalidated.ShouldBeEmpty();
-
         await SendAsync(new Change(), () =>
         {
             _cache.Invalidated.ShouldBeEmpty();
             return Task.FromResult("changed");
         });
+
         _cache.Invalidated.ShouldBe(["group", "other"]);
     }
 
-    // A new command that changes products or sales has to enter here, so someone decides.
-    [Fact]
-    public void Commands_ShouldInvalidateWhatTheyChange()
+    public static TheoryData<Exception> Refusals => [new DomainException("rule", "No."), new NotFoundException("missing", "No.")];
+
+    [Theory]
+    [MemberData(nameof(Refusals))]
+    public async Task Command_Refused_ShouldNotInvalidate(Exception refusal)
     {
-        IInvalidatesCache[] commands =
+        (await Should.ThrowAsync<Exception>(() => SendAsync(new Change(), () => throw refusal))).ShouldBeSameAs(refusal);
+
+        _cache.Invalidated.ShouldBeEmpty();
+    }
+
+    public static TheoryData<Exception> Doubts =>
+        [new OperationCanceledException(), new TimeoutException(), new ConflictException("conflict", "No.")];
+
+    // The database may have saved the change before the failure.
+    [Theory]
+    [MemberData(nameof(Doubts))]
+    public async Task Command_ThatMayHaveBeenSaved_ShouldInvalidate(Exception doubt)
+    {
+        (await Record.ExceptionAsync(() => SendAsync(new Change(), () => throw doubt))).ShouldBeSameAs(doubt);
+
+        _cache.Invalidated.ShouldBe(["group", "other"]);
+    }
+
+    // A new command has to enter one of the two lists, so someone decides.
+    [Fact]
+    public void EveryCommand_ShouldInvalidateWhatItChanges()
+    {
+        IInvalidatesCache[] products =
         [
             new CreateProductCommand("P-001", "Parafuso", 1, 1, null, null, null),
             new UpdateProductCommand(Guid.Empty, "Parafuso", 1, 1, null, null, null),
             new DeleteProductCommand(Guid.Empty),
         ];
+        Type[] changeNeitherTheListNorTheCurve =
+        [
+            typeof(ApprovePurchaseSuggestionCommand), typeof(RejectPurchaseSuggestionCommand), typeof(RecalculateReplenishmentCommand),
+            typeof(CreateSalesOrderCommand), typeof(ReserveSalesOrderCommand), typeof(CancelSalesOrderCommand),
+            typeof(RegisterStockMovementCommand),
+            typeof(CreateFirstManagerCommand), typeof(CreateMissingUsersCommand),
+            typeof(LoginCommand), typeof(LogoutCommand), typeof(RefreshSessionCommand),
+        ];
 
-        commands.ShouldAllBe(c => c.InvalidatedCacheGroups.Order().SequenceEqual(new[] { CacheGroups.AbcReport, CacheGroups.Catalog }));
+        products.ShouldAllBe(c => c.InvalidatedCacheGroups.Order().SequenceEqual(new[] { CacheGroups.AbcReport, CacheGroups.Catalog }));
         ((IInvalidatesCache)new ShipSalesOrderCommand(Guid.Empty)).InvalidatedCacheGroups.ShouldBe([CacheGroups.AbcReport]);
-        typeof(IInvalidatesCache).Assembly.GetTypes()
-            .Where(type => type is { IsInterface: false } && type.IsAssignableTo(typeof(IInvalidatesCache)))
-            .ShouldBe([.. commands.Select(c => c.GetType()), typeof(ShipSalesOrderCommand)], ignoreOrder: true);
+
+        var commands = typeof(IInvalidatesCache).Assembly.GetTypes()
+            .Where(type => type is { IsInterface: false } && type.GetInterfaces().Any(IsCommand))
+            .ToLookup(type => type.IsAssignableTo(typeof(IInvalidatesCache)));
+        commands[true].ShouldBe([.. products.Select(c => c.GetType()), typeof(ShipSalesOrderCommand)], ignoreOrder: true);
+        commands[false].ShouldBe(changeNeitherTheListNorTheCurve, ignoreOrder: true);
     }
+
+    private static bool IsCommand(Type type) =>
+        type == typeof(ICommand) || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ICommand<>));
 
     [Fact]
     public void ListProducts_ShouldHaveAKeyPerSearchAndPage()

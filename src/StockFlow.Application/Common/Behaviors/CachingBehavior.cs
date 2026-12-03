@@ -1,5 +1,6 @@
 using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
+using StockFlow.Domain.Common;
 
 namespace StockFlow.Application.Common.Behaviors;
 
@@ -15,13 +16,25 @@ internal sealed class CachingBehavior<TRequest, TResponse>(IQueryCache cache, Ca
             return await AnswerAsync(query, nextStep, cancellationToken);
         }
 
-        var response = await nextStep();
-        if (request is IInvalidatesCache command)
+        if (request is not IInvalidatesCache command)
         {
-            // The change is saved, so this happens even if the client gave up meanwhile.
-            await cache.InvalidateAsync(command.InvalidatedCacheGroups);
+            return await nextStep();
         }
 
+        TResponse response;
+        try
+        {
+            response = await nextStep();
+        }
+        catch (Exception exception) when (exception is not (DomainException or NotFoundException))
+        {
+            // Only a refusal proves that nothing changed. In a timeout, a client that gave up or a conflict after the
+            // database repeated the command, the change may have been saved.
+            await cache.InvalidateAsync(command.InvalidatedCacheGroups);
+            throw;
+        }
+
+        await cache.InvalidateAsync(command.InvalidatedCacheGroups);
         return response;
     }
 

@@ -40,11 +40,9 @@ internal sealed partial class RedisQueryCache(
             await InvalidatePendingAsync(database, versionKey, cancellationToken);
             var version = await GetVersionAsync(database, versionKey, cancellationToken);
             var slot = $"{Prefix(group)}:{version}:{Build}:{key}";
-            var answer = await database.StringGetAsync(slot).WaitAsync(cancellationToken);
+            var answer = await database.StringGetAsync(slot).WaitAsync(RedisConnection.CommandTimeout, cancellationToken);
 
-            return answer.IsNull
-                ? new CacheLookup<T>(IsHit: false, Value: default, slot)
-                : new CacheLookup<T>(IsHit: true, JsonSerializer.Deserialize<T>((string)answer!), slot);
+            return Read<T>(answer, slot);
         }
         catch (Exception exception) when (IsCacheFailure(exception, cancellationToken))
         {
@@ -58,7 +56,7 @@ internal sealed partial class RedisQueryCache(
         try
         {
             var database = await redis.GetDatabaseAsync(RedisConnection.CommandTimeout, cancellationToken);
-            await database.StringSetAsync(slot, JsonSerializer.Serialize(value), AnswerLifetime).WaitAsync(cancellationToken);
+            await database.StringSetAsync(slot, JsonSerializer.Serialize(value), AnswerLifetime).WaitAsync(RedisConnection.CommandTimeout, cancellationToken);
         }
         catch (Exception exception) when (IsCacheFailure(exception, cancellationToken))
         {
@@ -78,7 +76,7 @@ internal sealed partial class RedisQueryCache(
         try
         {
             var database = await redis.GetDatabaseAsync(RedisConnection.CommandTimeout, CancellationToken.None);
-            await database.KeyDeleteAsync(versionKeys);
+            await database.KeyDeleteAsync(versionKeys).WaitAsync(RedisConnection.CommandTimeout);
         }
         catch (Exception exception) when (IsCacheFailure(exception, CancellationToken.None))
         {
@@ -87,11 +85,29 @@ internal sealed partial class RedisQueryCache(
         }
     }
 
+    private CacheLookup<T> Read<T>(RedisValue answer, string slot)
+    {
+        try
+        {
+            if (!answer.IsNull)
+            {
+                return new CacheLookup<T>(IsHit: true, JsonSerializer.Deserialize<T>((string)answer!), slot);
+            }
+        }
+        catch (JsonException)
+        {
+            // Redis is fine and only this answer is not, so the one from the database takes its place.
+            LogUnreadable(logger, typeof(T).Name);
+        }
+
+        return new CacheLookup<T>(IsHit: false, Value: default, slot);
+    }
+
     private async Task InvalidatePendingAsync(IDatabase database, string versionKey, CancellationToken cancellationToken)
     {
         if (pending.Find(versionKey) is { } failure)
         {
-            await database.KeyDeleteAsync(versionKey).WaitAsync(cancellationToken);
+            await database.KeyDeleteAsync(versionKey).WaitAsync(RedisConnection.CommandTimeout, cancellationToken);
             pending.Remove(versionKey, failure);
         }
     }
@@ -99,7 +115,7 @@ internal sealed partial class RedisQueryCache(
     // Whoever asks first creates the version. Another one at the same time gets the same.
     private static async Task<string> GetVersionAsync(IDatabase database, string versionKey, CancellationToken cancellationToken)
     {
-        var current = await database.StringGetAsync(versionKey).WaitAsync(cancellationToken);
+        var current = await database.StringGetAsync(versionKey).WaitAsync(RedisConnection.CommandTimeout, cancellationToken);
         if (!current.IsNull)
         {
             return current!;
@@ -108,9 +124,9 @@ internal sealed partial class RedisQueryCache(
         var created = Guid.NewGuid().ToString("N");
         var other = await database
             .StringSetAsync(versionKey, created, VersionLifetime, When.NotExists)
-            .WaitAsync(cancellationToken)
+            .WaitAsync(RedisConnection.CommandTimeout, cancellationToken)
             ? RedisValue.Null
-            : await database.StringGetAsync(versionKey).WaitAsync(cancellationToken);
+            : await database.StringGetAsync(versionKey).WaitAsync(RedisConnection.CommandTimeout, cancellationToken);
 
         // Invalidated between the two commands: a version that nobody else knows, so the answer is not reused.
         return other.IsNull ? created : other!;
@@ -140,4 +156,7 @@ internal sealed partial class RedisQueryCache(
         Level = LogLevel.Warning,
         Message = "The cache of '{Groups}' could not be invalidated. This process tries again before using it, and others can read old answers for up to {Minutes} min: {Reason}")]
     private static partial void LogNotInvalidated(ILogger logger, string groups, double minutes, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The cache had an unreadable {Type}, which is going to be replaced")]
+    private static partial void LogUnreadable(ILogger logger, string type);
 }

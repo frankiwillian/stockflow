@@ -11,7 +11,8 @@ internal sealed class RedisConnection : IAsyncDisposable
 {
     public const string ConnectionStringName = "Redis";
 
-    /// <summary>The longest a request waits for a command. Past it, the database is the better choice.</summary>
+    /// <summary>The longest a request waits for a command. Past it, the database is the better choice. The wait itself
+    /// has this limit, because the client only checks its own about once a second.</summary>
     public static readonly TimeSpan CommandTimeout = TimeSpan.FromMilliseconds(500);
 
     private const int ConnectTimeoutMilliseconds = 2000;
@@ -28,6 +29,15 @@ internal sealed class RedisConnection : IAsyncDisposable
     }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_connectionString);
+
+    /// <summary>Starts to connect without waiting, so the first query already finds the connection.</summary>
+    public void Open()
+    {
+        if (IsConfigured)
+        {
+            _ = _connection.Value;
+        }
+    }
 
     /// <exception cref="TimeoutException">The first connection is taking longer than <paramref name="timeout"/>.</exception>
     public async Task<IDatabase> GetDatabaseAsync(TimeSpan timeout, CancellationToken cancellationToken) =>

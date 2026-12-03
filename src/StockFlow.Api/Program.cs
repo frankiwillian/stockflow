@@ -68,6 +68,8 @@ StockFlow.Infrastructure.DependencyInjection.GetConnectionString(app.Configurati
 app.Services.GetRequiredService<ReplenishmentParameters>();
 app.CheckSigningKey();
 
+app.Services.OpenCacheConnection();
+
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<CacheHeaderMiddleware>();
 app.UseSerilogRequestLogging(options =>

@@ -4,14 +4,17 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Products;
 using StockFlow.Application.Reports;
 using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Stock;
 using StockFlow.Domain.Users;
+using StockFlow.Infrastructure.Caching;
 using StockFlow.IntegrationTests.Api;
 using StockFlow.IntegrationTests.Persistence;
 using Testcontainers.Redis;
@@ -52,6 +55,7 @@ public sealed class QueryCacheTests(SqlServerFixture server, RedisFixture redis)
         }
 
         _factory = CreateApi(redis.Container.GetConnectionString());
+        await ConnectAsync(_factory);
         _manager = _factory.CreateClientAs(UserRole.Manager);
     }
 
@@ -63,6 +67,13 @@ public sealed class QueryCacheTests(SqlServerFixture server, RedisFixture redis)
 
     private ApiFactory CreateApi(string redisConnectionString) => new(
         _database.ConnectionString, new Dictionary<string, string> { ["ConnectionStrings:Redis"] = redisConnectionString });
+
+    // A slow first connection would start the pause, and the test would find no cache.
+    private static async Task ConnectAsync(ApiFactory factory)
+    {
+        var database = await factory.Services.GetRequiredService<RedisConnection>().GetDatabaseAsync(TimeSpan.FromSeconds(30), Ct);
+        await database.PingAsync();
+    }
 
     private static async Task<(string? Cache, T Body)> GetAsync<T>(HttpClient client, string url)
     {
@@ -170,14 +181,39 @@ public sealed class QueryCacheTests(SqlServerFixture server, RedisFixture redis)
     [Fact]
     public async Task RefusedChange_ShouldNotInvalidate()
     {
-        await CreateProductAsync(_manager);
         await FillAsync(_manager);
 
-        using var repeated = await _manager.PostAsJsonAsync(
-            Catalog, new CreateProductRequest { Sku = "P-001", Name = "Parafuso", UnitCost = 2m, LeadTimeDays = 7 }, Json, Ct);
+        using var refused = await _manager.PutAsJsonAsync($"{Catalog}/{Guid.NewGuid()}", Rename("Porca"), Json, Ct);
 
-        repeated.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CacheOfAsync(_manager, Catalog)).ShouldBe("HIT");
+    }
+
+    [Fact]
+    public async Task AnswerReadBeforeAnInvalidation_ShouldNotComeBack()
+    {
+        await using var scope = _factory.Services.CreateCompanyScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IQueryCache>();
+        var reading = await cache.FindAsync<string>(CacheGroups.Catalog, "key", Ct);
+
+        await cache.InvalidateAsync([CacheGroups.Catalog]);
+        await cache.StoreAsync(reading.Slot.ShouldNotBeNull(), "old", Ct);
+
+        (await cache.FindAsync<string>(CacheGroups.Catalog, "key", Ct)).IsHit.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task UnreadableAnswer_ShouldBeReplaced()
+    {
+        await using var scope = _factory.Services.CreateCompanyScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IQueryCache>();
+        var slot = (await cache.FindAsync<int>(CacheGroups.Catalog, "key", Ct)).Slot.ShouldNotBeNull();
+        await cache.StoreAsync(slot, "not a number", Ct);
+
+        (await cache.FindAsync<int>(CacheGroups.Catalog, "key", Ct)).ShouldBe(new CacheLookup<int>(false, 0, slot));
+
+        await cache.StoreAsync(slot, 7, Ct);
+        (await cache.FindAsync<int>(CacheGroups.Catalog, "key", Ct)).Value.ShouldBe(7);
     }
 
     [Fact]
@@ -199,6 +235,7 @@ public sealed class QueryCacheTests(SqlServerFixture server, RedisFixture redis)
     public async Task ChangeInOneApi_ShouldBeSeenInAnother()
     {
         await using var second = CreateApi(redis.Container.GetConnectionString());
+        await ConnectAsync(second);
         using var other = second.CreateClientAs(UserRole.Manager);
         await FillAsync(_manager);
         (await CacheOfAsync(other, Catalog)).ShouldBe("HIT");
@@ -258,15 +295,21 @@ public sealed class QueryCacheTests(SqlServerFixture server, RedisFixture redis)
     public async Task RedisThatStopsAnswering_ShouldNotStopTheSystemAndShouldBeUsedAgainWhenItIsBack()
     {
         await FillAsync(_manager);
+        await using var scope = _factory.Services.CreateCompanyScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IQueryCache>();
         await redis.Container.PauseAsync(Ct);
         try
         {
-            (await CacheOfAsync(_manager, Catalog)).ShouldBe("MISS");
-
-            // During the pause nobody waits for Redis.
+            // The first one waits for the limit of a command, and the next ones do not wait.
             var started = Stopwatch.GetTimestamp();
-            (await CacheOfAsync(_manager, Abc)).ShouldBe("MISS");
-            Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromMilliseconds(400));
+            (await cache.FindAsync<string>(CacheGroups.Catalog, "key", Ct)).Slot.ShouldBeNull();
+            Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromMilliseconds(900));
+
+            started = Stopwatch.GetTimestamp();
+            (await cache.FindAsync<string>(CacheGroups.Catalog, "key", Ct)).Slot.ShouldBeNull();
+            Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromMilliseconds(300));
+
+            (await CacheOfAsync(_manager, Catalog)).ShouldBe("MISS");
         }
         finally
         {
