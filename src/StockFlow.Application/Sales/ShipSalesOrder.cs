@@ -1,4 +1,5 @@
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Stock;
 
@@ -8,7 +9,10 @@ namespace StockFlow.Application.Sales;
 /// Ships a reserved order: its stock leaves the on-hand balance and the reservation, with one Sale movement
 /// per item. Shipping a shipped order changes nothing, so a retried request never takes the stock twice.
 /// </summary>
-public sealed record ShipSalesOrderCommand(Guid Id) : ICommand<SalesOrderResponse>;
+public sealed record ShipSalesOrderCommand(Guid Id) : ICommand<SalesOrderResponse>, IInvalidatesCache
+{
+    public IReadOnlyCollection<string> InvalidatedCacheGroups => [CacheGroups.AbcReport];
+}
 
 internal sealed class ShipSalesOrderHandler(
     ISalesOrderRepository orders,

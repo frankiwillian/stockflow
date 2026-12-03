@@ -20,7 +20,8 @@ internal static class ReportEndpoints
                 "Consumption value is the quantity shipped in sales orders × the current unit cost, today included. " +
                 "The class comes from the percentage accumulated before the product: below 80% is `A`, below 95% is `B` " +
                 "and the rest is `C`, so the product that crosses a line stays in the higher class. " +
-                "Products without sales are always `C`. `classes` sums up every product, not only the page.")
+                "Products without sales are always `C`. `classes` sums up every product, not only the page. " +
+                "`X-Cache` says if the answer came from the cache (`HIT`) or from the database (`MISS`).")
             .ProducesValidationProblem();
 
         return app;

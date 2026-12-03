@@ -1,5 +1,6 @@
 using FluentValidation;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Products;
@@ -15,7 +16,10 @@ public sealed record CreateProductCommand(
     int LeadTimeDays,
     decimal? ServiceLevel,
     int? PackMultiple,
-    decimal? ManualDailyDemand) : ICommand<ProductResponse>;
+    decimal? ManualDailyDemand) : ICommand<ProductResponse>, IInvalidatesCache
+{
+    public IReadOnlyCollection<string> InvalidatedCacheGroups => [CacheGroups.Catalog, CacheGroups.AbcReport];
+}
 
 // Request shape only: the domain still enforces every business rule (and the SKU format).
 public sealed class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>

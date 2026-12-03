@@ -26,7 +26,8 @@ internal static class ProductEndpoints
             .WithName("ListProducts")
             .RequirePolicy(Policies.Read)
             .WithSummary("Lists products ordered by SKU.")
-            .WithDescription("`search` matches part of the name or the exact SKU (up to 200 characters).")
+            .WithDescription("`search` matches part of the name or the exact SKU (up to 200 characters). " +
+                "`X-Cache` says if the answer came from the cache (`HIT`) or from the database (`MISS`).")
             .ProducesValidationProblem();
 
         group.MapGet("/{id:guid}", GetAsync)

@@ -91,7 +91,7 @@ O produto que cruza a linha fica na classe de cima. Sem isso, um produto que soz
 
 - **Custo:** é o custo unitário atual do produto, não o da época da venda. Mudar o custo recalcula os 12 meses.
 - **Período:** 12 meses incluindo hoje, em dias UTC. Na demanda, o dia de hoje fica fora porque distorce a média; aqui é uma soma, e o dia incompleto não atrapalha.
-- **Classe gravada:** o relatório é calculado na hora. A conferência da noite grava a classe de cada produto, e a situação de reposição mostra essa classe com a data do cálculo. Ela pode estar um dia atrasada, e fica vazia até a primeira noite do produto.
+- **Classe gravada:** o relatório usa as vendas de agora, e não a classe gravada. A resposta pode vir do cache, que é descartado a cada expedição e a cada mudança de produto. A conferência da noite grava a classe de cada produto, e a situação de reposição mostra essa classe com a data do cálculo. Ela pode estar um dia atrasada, e fica vazia até a primeira noite do produto.
 
 ### Regras de estoque
 - O saldo físico nunca fica negativo. Uma saída maior que o saldo é rejeitada.

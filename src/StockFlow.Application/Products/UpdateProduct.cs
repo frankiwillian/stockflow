@@ -1,5 +1,6 @@
 using FluentValidation;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Domain.Products;
 
@@ -16,7 +17,10 @@ public sealed record UpdateProductCommand(
     int LeadTimeDays,
     decimal? ServiceLevel,
     int? PackMultiple,
-    decimal? ManualDailyDemand) : ICommand<ProductResponse>;
+    decimal? ManualDailyDemand) : ICommand<ProductResponse>, IInvalidatesCache
+{
+    public IReadOnlyCollection<string> InvalidatedCacheGroups => [CacheGroups.Catalog, CacheGroups.AbcReport];
+}
 
 public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
 {

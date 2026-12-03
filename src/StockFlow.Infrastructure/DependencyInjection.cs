@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Products;
 using StockFlow.Application.Purchasing;
 using StockFlow.Application.Replenishment;
@@ -14,6 +15,7 @@ using StockFlow.Application.Stock;
 using StockFlow.Application.Users;
 using StockFlow.Domain.Common;
 using StockFlow.Domain.Replenishment;
+using StockFlow.Infrastructure.Caching;
 using StockFlow.Infrastructure.HealthChecks;
 using StockFlow.Infrastructure.Jobs;
 using StockFlow.Infrastructure.Messaging;
@@ -30,6 +32,9 @@ public static class DependencyInjection
 
     private const string OrderCostKey = "Replenishment:OrderCost";
     private const string AnnualHoldingRateKey = "Replenishment:AnnualHoldingRate";
+
+    /// <summary>Connects to the cache in the background. The system works without it.</summary>
+    public static void OpenCacheConnection(this IServiceProvider services) => services.GetRequiredService<RedisConnection>().Open();
 
     /// <summary>
     /// Registers persistence and the replenishment parameters. Configuration is read when a service is
@@ -54,6 +59,10 @@ public static class DependencyInjection
         services.AddScoped<IAbcReportReader, AbcReportReader>();
         services.AddScoped<IReplenishmentReader, ReplenishmentReader>();
         services.AddMessaging();
+        services.AddSingleton<RedisConnection>();
+        services.AddSingleton<RedisPause>();
+        services.AddSingleton<PendingInvalidations>();
+        services.AddScoped<IQueryCache, RedisQueryCache>();
         services.AddJobStorage();
 
         // The Worker registers them too, because it has the same handlers, but never needs the key.
@@ -68,7 +77,7 @@ public static class DependencyInjection
         services.AddHealthChecks()
             .AddDbContextCheck<StockFlowDbContext>("sqlserver", customTestQuery: SqlServerHealthCheck.CanConnectAsync)
             .AddCheck<RabbitMqHealthCheck>("rabbitmq")
-            .AddCheck<RedisHealthCheck>("redis");
+            .AddCheck<RedisHealthCheck>("redis", HealthStatus.Degraded);
 
         // Every check (including the EF one, whose registration takes no timeout) gets the same limit.
         // The checks also cap their own connection timeouts below it, because a timeout only cancels the token.
