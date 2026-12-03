@@ -129,6 +129,21 @@ stateDiagram-v2
 - Produto com 30 dias ou mais de histórico que não vendeu nada na janela tem demanda zero, mesmo com demanda manual no cadastro: o histórico vale mais. Isso inclui o produto que não vendeu porque estava em ruptura.
 - Com menos de 30 dias de histórico e sem demanda manual, não há dados para calcular: ES, PP e EOQ ficam em zero e a origem da demanda é `None`.
 
+### Perfis de acesso
+Toda ação exige login, e cada pessoa tem um perfil:
+
+| Ação | Operador | Comprador | Gestor |
+|---|---|---|---|
+| Consultar produtos, saldo, histórico e pedidos | ✅ | ✅ | ✅ |
+| Registrar movimentações | ✅ | ❌ | ✅ |
+| Criar, reservar, expedir e cancelar pedidos | ✅ | ❌ | ✅ |
+| Criar, editar e excluir produtos | ❌ | ✅ | ✅ |
+| Ver a reposição; ver, aprovar e rejeitar sugestões de compra | ❌ | ✅ | ✅ |
+| Ver a curva ABC | ❌ | ❌ | ✅ |
+
+- O nome do usuário assina as movimentações, os pedidos e as decisões de compra. O que o sistema faz sozinho é assinado por `system`, um nome que ninguém pode ter.
+- Os registros feitos antes de existir login continuam assinados por `anonymous`.
+
 ## Glossário
 | Termo | Significado |
 |---|---|

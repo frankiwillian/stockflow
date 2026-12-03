@@ -165,8 +165,11 @@ dotnet run --project src/StockFlow.Api
 
 Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada campo. O documento OpenAPI fica em `/openapi/v1.json`. A interface só é publicada em Development.
 
+Antes de chamar os outros endpoints, entre com um usuário de teste, como explica a seção [Login e perfis](#login-e-perfis).
+
 | Método e rota | O que faz |
 |---|---|
+| `POST /api/auth/login`, `/refresh` e `/logout` | Entra com usuário e senha, renova os tokens e encerra a sessão |
 | `POST /api/products` | Cadastra o produto (e o saldo zerado) |
 | `GET /api/products?search=&page=&pageSize=` | Lista paginada. A busca aceita parte do nome ou o SKU exato |
 | `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação e sem pedido de venda) |
@@ -183,7 +186,7 @@ Abra http://localhost:5130. A raiz leva ao **Swagger UI**, com exemplos em cada 
 | `GET /api/purchase-suggestions?status=&page=&pageSize=` | Sugestões de compra, da mais nova para a mais antiga. `status`: `Open`, `Approved` ou `Rejected` |
 | `POST /api/purchase-suggestions/{id}/approve` e `/reject` | Aprova ou rejeita a sugestão. A decisão é final e não mexe no estoque |
 
-Para ver a reserva funcionando no Swagger, com a Api **e o Worker** rodando:
+Para ver a reserva funcionando no Swagger, com a Api **e o Worker** rodando e o login do `gestor`:
 
 1. Cadastre um produto e crie um pedido de 3 unidades. A resposta mostra `Created`.
 2. Consulte o pedido cerca de 2 s depois: ele está em `AwaitingStock`, porque não há saldo.
@@ -203,9 +206,44 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 | Status | Quando |
 |---|---|
 | 400 | Campos inválidos (`request.validation`, com os erros por campo em `errors`) ou requisição malformada (`request.invalid`) |
+| 401 | Sem login ou com o token vencido (`auth.unauthenticated`), usuário ou senha errados (`auth.invalid_credentials`) ou refresh token que não vale mais (`auth.invalid_refresh_token`) |
+| 403 | O perfil não pode fazer isso (`auth.forbidden`) |
 | 404 | Produto, pedido ou sugestão de compra não encontrado |
 | 409 | SKU duplicado, produto com movimentação ou pedido, ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` ou `sales_order.invalid_status` |
+| 429 | Mais de 10 tentativas de login em um minuto (`auth.too_many_attempts`) |
+
+### Login e perfis
+Todo endpoint exige login, menos o `/health`, o login e o refresh. Em Development, a Api cria um usuário de teste por perfil, e nada precisa ser configurado:
+
+| Usuário | Perfil | O que pode fazer |
+|---|---|---|
+| `operador` | Operador (`Operator`) | Movimentar o estoque e cuidar dos pedidos de venda |
+| `comprador` | Comprador (`Buyer`) | Cadastrar produtos, ver a reposição e decidir as sugestões de compra |
+| `gestor` | Gestor (`Manager`) | Tudo, incluindo a curva ABC |
+
+A senha dos três é `StockFlow-demo-2026`. Ela é pública de propósito, e a Api só cria esses usuários em Development. Nunca leve um banco de Development para produção.
+
+Para entrar pelo Swagger:
+
+1. Abra `POST /api/auth/login`, clique em **Try it out** e em **Execute**. O exemplo já vem com o `gestor`.
+2. Copie o `accessToken` da resposta, sem as aspas.
+3. Clique em **Authorize**, no topo da página, cole o token e confirme.
+
+O token vale 15 minutos. Depois disso, a Api responde 401: entre de novo ou use o `refreshToken` em `POST /api/auth/refresh`. Para ver os perfis funcionando, entre como `operador` e chame `GET /api/reports/abc`: a resposta é 403. A tabela completa está na [visão do produto](docs/produto/visao.md#perfis-de-acesso), e as escolhas técnicas, no [ADR 0009](docs/adr/0009-login-proprio-com-jwt.md).
+
+**Fora de Development**, configure por variáveis de ambiente (`Jwt__Key`, `FirstManager__UserName`, `FirstManager__Password`):
+
+| Chave | Obrigatória | Para quê |
+|---|---|---|
+| `Jwt:Key` | Sim | Assina os tokens. Pelo menos 32 bytes aleatórios. Sem ela, a Api não sobe |
+| `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez | Criam o primeiro gestor, se o banco não tiver nenhum usuário. A senha tem de 12 a 128 caracteres. Remova as duas depois |
+
+Em Development, a `Jwt:Key` é opcional: sem ela, a Api gera uma chave a cada execução, e o token antigo deixa de valer quando ela reinicia. Para manter a mesma chave:
+
+```powershell
+dotnet user-secrets set "Jwt:Key" "$(New-Guid)$(New-Guid)" -p src/StockFlow.Api
+```
 
 ### Saúde e logs
 - **`GET /health`** confere o SQL Server, o RabbitMQ e o Redis e responde 200 (`Healthy`) ou 503, com uma entrada por dependência. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
