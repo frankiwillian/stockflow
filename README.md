@@ -143,7 +143,11 @@ dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow
 
 O teste `Migrations_ShouldMatchModel` falha se o modelo mudar sem uma migration nova.
 
-Se o seu banco é de antes de existirem empresas, a migration `AddCompanies` põe tudo o que já havia na "Empresa 1", a mesma do `gestor`. Deixe o Worker consumir as filas antes de atualizar: uma mensagem publicada pela versão antiga não diz a empresa e vai para a `<fila>.dead`.
+Se o seu banco é de antes de existirem empresas, a migration `AddCompanies` põe tudo o que já havia na "Empresa 1", a mesma do `gestor`. Uma mensagem publicada pela versão antiga não diz a empresa e iria para a `<fila>.dead`. Por isso, atualize nesta ordem:
+
+1. Pare a Api antiga.
+2. Espere uns 3 minutos com o Worker antigo ligado, até as filas (menos as `.dead`) ficarem vazias no painel do RabbitMQ.
+3. Pare o Worker antigo e suba a Api e o Worker novos.
 
 ### Worker
 O Worker publica os eventos gravados pela Api e consome os que chegam pelo RabbitMQ. Rode em outro terminal:
@@ -251,7 +255,7 @@ Configure por variáveis de ambiente (`Jwt__Key`, `FirstManager__Company`, `Firs
 | Chave | Obrigatória | Para quê |
 |---|---|---|
 | `Jwt:Key` | Sim | Assina os tokens. Pelo menos 32 bytes aleatórios. Sem ela, a Api não sobe |
-| `FirstManager:Company`, `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez, as três juntas | Criam a empresa e o primeiro gestor dela, se o banco não tiver nenhum usuário. A senha tem de 12 a 128 caracteres. Aplique as migrations antes (`dotnet ef database update -p src/StockFlow.Infrastructure -s src/StockFlow.Api --connection "<connection string>"`), porque só em Development a Api faz isso sozinha. Remova as três chaves depois: com elas, a Api não sobe se o banco estiver fora |
+| `FirstManager:Company`, `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez, as três juntas | Criam a empresa e o primeiro gestor dela, se o banco não tiver nenhum usuário. Se ele já tinha produtos de antes de existirem empresas, use `Empresa 1` como nome, porque os dados estão nela. A senha tem de 12 a 128 caracteres. Aplique as migrations antes (`dotnet ef database update -p src/StockFlow.Infrastructure -s src/StockFlow.Api --connection "<connection string>"`), porque só em Development a Api faz isso sozinha. Remova as três chaves depois: com elas, a Api não sobe se o banco estiver fora |
 
 Em Development, a `Jwt:Key` é opcional: sem ela, a Api gera uma chave a cada execução, e o token antigo deixa de valer quando ela reinicia. Para manter a mesma chave:
 

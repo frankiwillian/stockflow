@@ -33,6 +33,9 @@ internal sealed class PurchaseSuggestionConfiguration : IEntityTypeConfiguration
             .HasForeignKey(s => s.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The list of a company, newest first.
+        builder.HasIndex(TenantOwnership.TenantId, nameof(PurchaseSuggestion.CreatedAt));
+
         // At most one open suggestion per product, even with two Workers.
         builder.HasIndex(s => s.ProductId).IsUnique().HasFilter("[Status] = 1");
 

@@ -181,17 +181,20 @@ internal sealed class EventConsumerService(
         CancellationToken stoppingToken)
     {
         var properties = delivery.BasicProperties;
+        var tenantId = TenantHeader.TryRead(properties);
         using var scope = logger.BeginScope(new Dictionary<string, object?>
         {
             ["CorrelationId"] = properties.CorrelationId,
             ["EventId"] = properties.MessageId,
+            ["TenantId"] = tenantId,
             ["Queue"] = subscription.Queue,
         });
 
         try
         {
-            var tenantId = TenantHeader.Read(properties);
-            await subscription.DispatchAsync(services, delivery.Body, tenantId, properties.CorrelationId, stoppingToken);
+            // Never guessed, and a retry would not help.
+            var tenant = tenantId ?? throw new UnreadableEventException($"The message has no valid company in the '{TenantHeader.Name}' header.");
+            await subscription.DispatchAsync(services, delivery.Body, tenant, properties.CorrelationId, stoppingToken);
             ConsumerLog.Consumed(logger, subscription.EventType, subscription.Queue);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)

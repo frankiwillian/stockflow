@@ -35,8 +35,9 @@ Adotar a **opção 1**, com proteções para o código não depender da memória
 - Fica mais fácil: criar uma entidade ou um endpoint novo, que já nascem isolados. O teste de isolamento da Api usa a tabela de endpoints da autorização, então um endpoint novo com id entra nele sozinho.
 - Fica mais difícil: escrever SQL à mão. A checagem do Dapper só garante que o `@TenantId` aparece na consulta, não que filtra cada tabela dela. Isso fica para a revisão e para os testes de cada leitura. `FromSql` e `SqlQuery` também precisam desse cuidado.
 - **`IgnoreQueryFilters` desliga a proteção de leitura.** Hoje só um teste o usa.
-- **As chaves estrangeiras não comparam a empresa:** o banco aceitaria um saldo de uma empresa com o produto de outra. Quem impede é o filtro, porque o produto de outra empresa não é encontrado.
+- **As chaves estrangeiras não comparam a empresa:** o banco aceitaria um saldo de uma empresa com o produto de outra. Quem impede é o filtro, porque o produto de outra empresa não é encontrado. Por isso, **um consumidor carrega o registro antes de gravar algo a partir do id do evento**. Uma chave composta com a empresa seria a barreira no banco.
 - **Um token emitido antes desta versão responde 401**, porque não tem empresa. Renovar com o refresh token resolve.
-- **Uma mensagem publicada antes desta versão não tem empresa** e vai para a `.dead`. As filas devem estar vazias na atualização. Os eventos ainda no outbox ganham a empresa na migration.
+- **Uma mensagem publicada antes desta versão não tem empresa** e vai para a `.dead`. As filas devem estar vazias na atualização, e o README dá a ordem. Os eventos ainda no outbox ganham a empresa na migration. Para reprocessar uma mensagem antiga da `.dead`, é preciso acrescentar o header.
+- **A migration só pode ser desfeita com uma empresa.** Com mais de uma, ela para com um erro e não muda nada, porque os SKUs e os números de pedido podem se repetir.
 - **As empresas dividem os recursos:** uma com muitos dados pode deixar as outras mais lentas. Os índices mais usados começam pelo `TenantId`.
 - Revisitar se: um cliente exigir os dados num banco separado, ou se for preciso restaurar o backup de uma empresa só. O Row-Level Security do SQL Server seria uma segunda barreira, dentro do banco.

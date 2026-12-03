@@ -10,11 +10,11 @@ internal static class TenantHeader
 
     public static string Format(Guid tenantId) => tenantId.ToString();
 
-    /// <exception cref="UnreadableEventException">There is no company, or it is not valid. A retry would not help.</exception>
-    public static Guid Read(IReadOnlyBasicProperties properties) =>
+    /// <summary>The company, or null when there is none or it is not valid.</summary>
+    public static Guid? TryRead(IReadOnlyBasicProperties properties) =>
         // The client gives the text of a header as bytes.
         properties.Headers is { } headers && headers.TryGetValue(Name, out var value) && value is byte[] text
             && Guid.TryParse(Encoding.UTF8.GetString(text), out var tenantId) && tenantId != Guid.Empty
             ? tenantId
-            : throw new UnreadableEventException($"The message has no valid company in the '{Name}' header.");
+            : null;
 }

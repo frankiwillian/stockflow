@@ -45,7 +45,7 @@ public class PurchaseSuggestionHandlersTests
             .HandleAsync(new RejectPurchaseSuggestionCommand(id), Ct);
 
     private Task ConsumeAsync() =>
-        new CreatePurchaseSuggestion(suggestions.Object, clock)
+        new CreatePurchaseSuggestion(suggestions.Object, products.Object, clock)
             .ConsumeAsync(new StockBelowReorderPoint(Guid.CreateVersion7(), Created, product.Id, 105, 110, 276), Ct);
 
     [Fact]
@@ -61,6 +61,17 @@ public class PurchaseSuggestionHandlersTests
         (added.Quantity, added.Available, added.ReorderPoint).ShouldBe((276, 105, 110));
         added.Status.ShouldBe(PurchaseSuggestionStatus.Open);
         added.CreatedAt.ShouldBe(Now);
+    }
+
+    // Deleted, or of another company.
+    [Fact]
+    public async Task StockBelowReorderPoint_WithAProductThatIsNotFound_ShouldAddNothing()
+    {
+        products.Setup(p => p.GetByIdAsync(product.Id, It.IsAny<CancellationToken>())).ReturnsAsync((Product?)null);
+
+        await Should.ThrowAsync<NotFoundException>(ConsumeAsync);
+
+        suggestions.Verify(s => s.Add(It.IsAny<PurchaseSuggestion>()), Times.Never);
     }
 
     [Fact]

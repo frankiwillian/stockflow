@@ -12,6 +12,7 @@ using StockFlow.Domain.Purchasing;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 using StockFlow.Domain.Users;
+using StockFlow.Infrastructure.Messaging;
 using StockFlow.IntegrationTests.Persistence;
 
 namespace StockFlow.IntegrationTests.Messaging;
@@ -84,6 +85,7 @@ public sealed class TenantIsolationFlowTests(IsolatedDatabaseFixture database, R
         var product = await CreateWithStockAsync(second, UniqueSku(), 50);
         var order = await OrderAsync(second, product.Id, 10);
 
+        var released = new StockBecameAvailable(Guid.CreateVersion7(), DateTimeOffset.UtcNow, [product.Id]);
         await using (var scope = Services.CreateCompanyScope(TestCompanies.First))
         {
             // Only the events of the first company stay, so nothing else reserves the order.
@@ -93,16 +95,23 @@ public sealed class TenantIsolationFlowTests(IsolatedDatabaseFixture database, R
 
             var outbox = scope.ServiceProvider.GetRequiredService<IEventOutbox>();
             outbox.Add(new SalesOrderCreated(Guid.CreateVersion7(), DateTimeOffset.UtcNow, order.Id));
-            outbox.Add(new StockBecameAvailable(Guid.CreateVersion7(), DateTimeOffset.UtcNow, [product.Id]));
+            outbox.Add(released);
             outbox.Add(new StockBelowReorderPoint(Guid.CreateVersion7(), DateTimeOffset.UtcNow, product.Id, 50, 90, 276));
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         }
 
         using var worker = await StartWorkerAsync();
-        await WaitUntilPublishedAsync();
-        // Some events end in the dead-letter queue after the retries, which take 1.7 s in these tests.
-        await Task.Delay(TimeSpan.FromSeconds(3), Ct);
+        // The order and the product do not exist for the first company, and no order of it waits for stock.
+        await Broker.TakeAsync(RabbitMqTopology.DeadLetterQueue(ReservationConsumers.CreatedOrderQueue), Ct);
+        await Broker.TakeAsync(RabbitMqTopology.DeadLetterQueue(PurchasingConsumers.SuggestionQueue), Ct);
+        await WaitUntilHandledAsync(released.EventId);
         await worker.StopAsync(Ct);
+
+        // Nor a suggestion of one company for the product of the other, which would also block the right one.
+        await using (var first = Database.CreateContext(TestCompanies.First))
+        {
+            (await first.PurchaseSuggestions.AnyAsync(s => s.ProductId == product.Id, Ct)).ShouldBeFalse();
+        }
 
         await using var check = Database.CreateContext(TestCompanies.Second);
         (await check.SalesOrders.SingleAsync(o => o.Id == order.Id, Ct)).Status.ShouldBe(SalesOrderStatus.Created);
@@ -110,13 +119,13 @@ public sealed class TenantIsolationFlowTests(IsolatedDatabaseFixture database, R
         (await check.PurchaseSuggestions.AnyAsync(s => s.ProductId == product.Id, Ct)).ShouldBeFalse();
     }
 
-    private async Task WaitUntilPublishedAsync()
+    private async Task WaitUntilHandledAsync(Guid eventId)
     {
         await using var context = Database.CreateContext();
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (await context.OutboxMessages.AnyAsync(m => m.PublishedAt == null, Ct))
+        while (!await context.ProcessedMessages.AnyAsync(m => m.EventId == eventId, Ct))
         {
-            (DateTime.UtcNow < deadline).ShouldBeTrue("Some event was not published.");
+            (DateTime.UtcNow < deadline).ShouldBeTrue("The event was not handled.");
             await Task.Delay(50, Ct);
         }
     }

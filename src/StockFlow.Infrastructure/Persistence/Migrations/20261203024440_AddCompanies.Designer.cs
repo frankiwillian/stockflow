@@ -140,7 +140,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[Status] = 1");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "CreatedAt");
 
                     b.ToTable("PurchaseSuggestions", null, t =>
                         {

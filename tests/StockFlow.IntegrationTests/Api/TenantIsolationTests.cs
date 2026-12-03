@@ -23,6 +23,10 @@ public class TenantIsolationTests(IsolatedDatabaseFixture database)
     public static TheoryData<string, string> EndpointsWithId =>
         [.. AuthorizationTests.Endpoints.Select(row => row.Data).Where(row => row.Item2.Contains('{', StringComparison.Ordinal))];
 
+    /// <summary>The lists of the same table. A new one fails here until this test knows how to call it.</summary>
+    public static TheoryData<string> Lists =>
+        [.. AuthorizationTests.Endpoints.Select(row => row.Data).Where(row => row is ("GET", var route) && !route.Contains('{', StringComparison.Ordinal)).Select(row => row.Item2)];
+
     private HttpClient OfSecondCompany() => CreateClientAs(UserRole.Manager, TestCompanies.Second);
 
     /// <summary>One of each, in the first company: 7 units on hand, a sale of 3, an order of 3 and an open suggestion.</summary>
@@ -116,15 +120,17 @@ public class TenantIsolationTests(IsolatedDatabaseFixture database)
     }
 
     [Theory]
-    [InlineData("/api/products?pageSize=100&search={sku}")]
-    [InlineData("/api/replenishment?pageSize=100")]
-    [InlineData("/api/purchase-suggestions?pageSize=100")]
-    [InlineData("/api/reports/abc")]
-    public async Task List_ShouldNotShowTheDataOfAnotherCompany(string path)
+    [MemberData(nameof(Lists))]
+    public async Task List_ShouldNotShowTheDataOfAnotherCompany(string route)
     {
         var data = await GivenDataOfTheFirstCompanyAsync();
         using var intruder = OfSecondCompany();
-        var url = path.Replace("{sku}", data.Product.Sku, StringComparison.Ordinal);
+        var url = route switch
+        {
+            "/api/products" => $"{route}?search={data.Product.Sku}",
+            "/api/replenishment" or "/api/purchase-suggestions" or "/api/reports/abc" => $"{route}?pageSize=100",
+            _ => throw new InvalidOperationException($"Tell this test how '{route}' shows the product."),
+        };
 
         (await Client.GetStringAsync(url, Ct)).ShouldContain(data.Product.Sku);
         (await intruder.GetStringAsync(url, Ct)).ShouldNotContain(data.Product.Sku);

@@ -156,9 +156,9 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                 filter: "[Status] IN (1, 2)");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PurchaseSuggestions_TenantId",
+                name: "IX_PurchaseSuggestions_TenantId_CreatedAt",
                 table: "PurchaseSuggestions",
-                column: "TenantId");
+                columns: new[] { "TenantId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_TenantId_Sku",
@@ -224,6 +224,13 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // They may share SKUs and order numbers, and their data would be mixed.
+            migrationBuilder.Sql(
+                """
+                IF (SELECT COUNT(*) FROM Companies) > 1
+                    THROW 50000, 'There is more than one company, so this migration cannot be undone.', 1;
+                """);
+
             migrationBuilder.DropForeignKey(
                 name: "FK_Products_Companies_TenantId",
                 table: "Products");
@@ -276,7 +283,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                 table: "SalesOrders");
 
             migrationBuilder.DropIndex(
-                name: "IX_PurchaseSuggestions_TenantId",
+                name: "IX_PurchaseSuggestions_TenantId_CreatedAt",
                 table: "PurchaseSuggestions");
 
             migrationBuilder.DropIndex(

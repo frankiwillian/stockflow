@@ -92,4 +92,43 @@ public class AddCompaniesMigrationTests(SqlServerFixture server)
 
         (await QueryAsync<int>("SELECT NEXT VALUE FOR SalesOrderNumbers AS [Value]")).ShouldBe([8]);
     }
+
+    // Two companies may have the same SKU and the same order numbers, which the older version does not allow.
+    [Fact]
+    public async Task Undoing_WithMoreThanOneCompany_ShouldBeRefusedAndChangeNothing()
+    {
+        await MigrateAsync();
+        await TestCompanies.CreateAsync(_connectionString);
+
+        (await Should.ThrowAsync<SqlException>(() => MigrateAsync(Before))).Message.ShouldContain("more than one company");
+
+        (await QueryAsync<Guid>("SELECT Id AS [Value] FROM Companies")).Count.ShouldBe(2);
+    }
+
+    // What a deploy runs, instead of the Api.
+    [Fact]
+    public async Task IdempotentScript_ShouldWorkTwiceOnADatabaseFromBefore()
+    {
+        await GivenDataFromBeforeAsync();
+        await using var context = TestCompanies.CreateContext(_connectionString);
+        var script = context.GetService<IMigrator>().GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+        var batches = script.ReplaceLineEndings("\n").Split("\nGO\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(Ct);
+        for (var run = 0; run < 2; run++)
+        {
+            foreach (var batch in batches)
+            {
+                await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Made by EF Core from the migrations.
+                command.CommandText = batch;
+#pragma warning restore CA2100
+                await command.ExecuteNonQueryAsync(Ct);
+            }
+        }
+
+        var company = (await QueryAsync<Guid>("SELECT Id AS [Value] FROM Companies")).ShouldHaveSingleItem();
+        (await QueryAsync<Guid>("SELECT TenantId AS [Value] FROM Products")).ShouldBe([company]);
+    }
 }
