@@ -1,0 +1,58 @@
+<div class="heading">
+  <h1>Pedidos de venda</h1>
+  @if (canManage) {
+    <a matButton="filled" routerLink="/pedidos/novo">Novo pedido</a>
+  }
+</div>
+
+<app-status-filter [options]="filters" [selected]="filter()" />
+<app-load-state [of]="orders" />
+
+@if (result(); as result) {
+  @if (result.items.length) {
+    <table #table class="data">
+      <caption>
+        {{
+          result.totalCount | number
+        }}
+        {{
+          result.totalCount === 1 ? 'pedido' : 'pedidos, do mais novo para o mais antigo'
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Pedido</th>
+          <th scope="col">Cliente</th>
+          <th scope="col">Situação</th>
+          <th scope="col" class="number wide">Produtos</th>
+          <th scope="col" class="wide">Criado em</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (order of result.items; track order.id) {
+          <tr>
+            <td class="code">
+              <a [routerLink]="['/pedidos', order.id]">{{ order.documentNumber }}</a>
+            </td>
+            <td class="fluid">{{ order.customerName }}</td>
+            <td><app-status-tag [of]="status[order.status]" /></td>
+            <td class="number wide">{{ order.itemCount | number }}</td>
+            <td class="wide">{{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <app-pager [result]="result" [above]="table" />
+  } @else if (!orders.isLoading()) {
+    <p #empty>
+      @if (result.totalCount) {
+        Não há nada nesta página.
+      } @else if (filter().status) {
+        Nenhum pedido nesta situação.
+      } @else {
+        Ainda não há pedidos. {{ canManage ? 'Comece por “Novo pedido”.' : '' }}
+      }
+    </p>
+    <app-pager [result]="result" [above]="empty" />
+  }
+}

@@ -1,0 +1,94 @@
+<h1>Sugestões de compra</h1>
+<p class="legend">
+  O sistema sugere uma compra quando o saldo disponível chega ao ponto de pedido. A quantidade é o
+  lote econômico, calculado na hora da sugestão.
+</p>
+
+<app-status-filter [options]="filters" [selected]="filter()" />
+
+<div #outcome class="outcome" tabindex="-1">
+  <p class="error" role="alert">{{ error() }}</p>
+  <p role="status">
+    @if (decided(); as decided) {
+      @if (decided.status === 'Approved') {
+        Compra de {{ decided.quantity | number }} de {{ decided.productName }} aprovada. Quando a
+        mercadoria chegar, registre a entrada
+        <a [routerLink]="['/produtos', decided.productId]">na página do produto</a>.
+      } @else {
+        Compra de {{ decided.productName }} rejeitada.
+      }
+    }
+  </p>
+</div>
+
+<app-load-state [of]="suggestions" />
+
+@if (result(); as result) {
+  @if (result.items.length) {
+    <p #count class="legend">
+      {{ result.totalCount | number }}
+      {{ result.totalCount === 1 ? 'sugestão' : 'sugestões, da mais nova para a mais antiga' }}
+    </p>
+    <ul>
+      @for (item of result.items; track item.id) {
+        <li>
+          <div class="heading">
+            <h2>
+              <a [routerLink]="['/produtos', item.productId]">{{ item.productName }}</a>
+              <span class="sku">{{ item.sku }}</span>
+            </h2>
+            <app-status-tag [of]="status[item.status]" />
+          </div>
+          <p class="quantity">
+            Comprar <strong>{{ item.quantity | number }}</strong>
+          </p>
+          <p class="why">
+            Em {{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}, o disponível era
+            {{ item.available | number }} e o ponto de pedido era {{ item.reorderPoint | number }}.
+          </p>
+          @if (item.status === 'Open') {
+            <div class="actions">
+              <button
+                matButton="filled"
+                type="button"
+                [attr.aria-label]="'Aprovar a compra de ' + item.productName"
+                [disabled]="isSending()"
+                disabledInteractive
+                (click)="decide(item, 'approve')"
+              >
+                Aprovar
+              </button>
+              <button
+                matButton="outlined"
+                type="button"
+                [attr.aria-label]="'Rejeitar a compra de ' + item.productName"
+                [disabled]="isSending()"
+                disabledInteractive
+                (click)="decide(item, 'reject')"
+              >
+                Rejeitar
+              </button>
+            </div>
+          } @else {
+            <p class="why">
+              {{ status[item.status].text }} em {{ item.decidedAt | date: 'dd/MM/yyyy HH:mm' }}, por
+              {{ item.decidedBy }}.
+            </p>
+          }
+        </li>
+      }
+    </ul>
+    <app-pager [result]="result" [above]="count" />
+  } @else if (!suggestions.isLoading()) {
+    <p #empty>
+      @if (result.totalCount) {
+        Não há nada nesta página.
+      } @else if (filter().status === 'Open') {
+        Nenhuma compra para decidir agora.
+      } @else {
+        Nenhuma sugestão aqui ainda.
+      }
+    </p>
+    <app-pager [result]="result" [above]="empty" />
+  }
+}

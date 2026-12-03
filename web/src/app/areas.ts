@@ -53,6 +53,7 @@ export const AREAS = {
 export const ACTIONS = {
   manageProducts: { roles: ['Buyer', 'Manager'] },
   moveStock: { roles: ['Operator', 'Manager'] },
+  manageOrders: { roles: ['Operator', 'Manager'] },
 } as const satisfies Record<string, Pick<Area, 'roles'>>;
 
 export const ROLE_NAMES: Record<Role, string> = {

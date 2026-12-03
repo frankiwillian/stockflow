@@ -29,12 +29,7 @@
       <tbody>
         @for (item of result.items; track item.productId) {
           <tr>
-            <td>
-              <span class="status" [class]="item.status">
-                <mat-icon [svgIcon]="status[item.status].icon" aria-hidden="true" />
-                {{ status[item.status].text }}
-              </span>
-            </td>
+            <td><app-status-tag [of]="status[item.status]" /></td>
             <td class="fluid">
               <a [routerLink]="['/produtos', item.productId]">{{ item.name }}</a>
               <span class="sku">{{ item.sku }}</span>

@@ -1,0 +1,94 @@
+<h1>Novo pedido</h1>
+
+<form appFocusInvalid [formGroup]="form" (ngSubmit)="create()">
+  <mat-form-field appearance="outline">
+    <mat-label>Cliente</mat-label>
+    <input matInput formControlName="customerName" autocomplete="off" [readonly]="isSending()" />
+    <mat-error>{{ form.controls.customerName.getError('message') }}</mat-error>
+  </mat-form-field>
+
+  <h2 id="items">Produtos</h2>
+  @if (items.length) {
+    <ul #lines aria-labelledby="items">
+      @for (line of items.controls; track line; let index = $index) {
+        @let product = line.controls.product.value;
+        <li>
+          <span class="product">
+            {{ product.name }}
+            <span class="sku">{{ product.sku }}</span>
+          </span>
+          <mat-form-field appearance="outline" class="quantity">
+            <mat-label>Quantidade</mat-label>
+            <input
+              matInput
+              [formControl]="line.controls.quantity"
+              inputmode="numeric"
+              autocomplete="off"
+              [attr.aria-label]="'Quantidade de ' + product.name"
+              [readonly]="isSending()"
+            />
+            <mat-error>{{ line.controls.quantity.getError('message') }}</mat-error>
+          </mat-form-field>
+          <button
+            matButton
+            type="button"
+            [attr.aria-label]="'Tirar ' + product.name"
+            [disabled]="isSending()"
+            (click)="remove(index)"
+          >
+            Tirar
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  <!-- Enter in the search chooses an option and never sends the order. -->
+  <mat-form-field appearance="outline">
+    <mat-label>{{ items.length ? 'Incluir outro produto' : 'Incluir produto' }}</mat-label>
+    <input
+      #searchInput
+      matInput
+      formControlName="search"
+      autocomplete="off"
+      spellcheck="false"
+      maxlength="200"
+      [matAutocomplete]="options"
+      [matAutocompleteDisabled]="isSending() || isFull()"
+      [readonly]="isSending() || isFull()"
+      (keydown.enter)="$event.preventDefault()"
+    />
+    <mat-hint>
+      {{ isFull() ? 'Um pedido tem até 100 produtos.' : 'Parte do nome ou SKU exato.' }}
+    </mat-hint>
+    <mat-error>{{ form.controls.search.getError('message') }}</mat-error>
+  </mat-form-field>
+  <mat-autocomplete
+    #options="matAutocomplete"
+    autoActiveFirstOption
+    [displayWith]="nameOf"
+    (optionSelected)="add($event)"
+  >
+    @for (product of found()?.items; track product.id) {
+      <mat-option [value]="product" [disabled]="has(product)">
+        {{ product.name }} · {{ product.sku }}{{ has(product) ? ' (já está no pedido)' : '' }}
+      </mat-option>
+    }
+  </mat-autocomplete>
+  <app-load-state [of]="products" />
+  <p class="note" role="status">{{ searchNote() }}</p>
+
+  <p class="error" role="alert">
+    {{ error() }}
+    @if (isUncertain()) {
+      <a routerLink="/pedidos">Procure por ele na lista</a> antes de criar de novo.
+    }
+  </p>
+
+  <div class="actions">
+    <button matButton="filled" type="submit" [disabled]="isSending()" disabledInteractive>
+      {{ isSending() ? 'Criando…' : 'Criar pedido' }}
+    </button>
+    <a matButton routerLink="/pedidos">Cancelar</a>
+  </div>
+</form>

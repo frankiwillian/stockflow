@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   'request.validation': 'Algum valor não foi aceito. Confira os campos.',
   'product.not_found': 'Este produto não existe.',
   'product.duplicate_sku': 'Já existe um produto com este SKU.',
+  'sales_order.not_found': 'Este pedido não existe.',
   'stock.insufficient_stock':
     'Não há saldo disponível para essa retirada. O que está reservado é dos pedidos.',
   'stock.concurrency_conflict':
@@ -22,8 +23,8 @@ const MESSAGES: Record<string, string> = {
 
 const OUT_OF_REACH = 'O sistema não está respondendo. Confira se a Api está no ar e tente de novo.';
 
-/** What to tell the person when a call fails. */
-export function messageOf(error: unknown): string {
+/** What to tell the person when a call fails. A screen can have its own words for some codes. */
+export function messageOf(error: unknown, messages: Record<string, string> = {}): string {
   if (!(error instanceof HttpErrorResponse) || isOutOfReach(error)) {
     return OUT_OF_REACH; // Not a response: the time limit of the call.
   }
@@ -35,6 +36,7 @@ export function messageOf(error: unknown): string {
   }
 
   return (
+    messages[problem.code ?? ''] ??
     MESSAGES[problem.code ?? ''] ??
     'Algo deu errado. Tente de novo.' +
       (problem.correlationId ? ` Se continuar, informe o código ${problem.correlationId}.` : '')

@@ -33,14 +33,26 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/replenishment/replenishment').then((page) => page.ReplenishmentPage),
       },
-      // The screens of the next stories of sprint 5 take the place of ComingSoon.
-      ...[orders, suggestions, dashboard].map((area) => ({
-        path: area.path,
-        title: `${area.title} · StockFlow`,
-        canActivate: [allowed(area)],
+      {
+        path: orders.path,
+        canActivate: [allowed(orders)],
+        loadChildren: () => import('./pages/orders/orders.routes').then((file) => file.routes),
+      },
+      {
+        path: suggestions.path,
+        title: `${suggestions.title} · StockFlow`,
+        canActivate: [allowed(suggestions)],
+        loadComponent: () =>
+          import('./pages/suggestions/suggestions').then((page) => page.SuggestionsPage),
+      },
+      // The screen of the next story of sprint 5 takes the place of ComingSoon.
+      {
+        path: dashboard.path,
+        title: `${dashboard.title} · StockFlow`,
+        canActivate: [allowed(dashboard)],
         component: ComingSoon,
-        data: { title: area.title },
-      })),
+        data: { title: dashboard.title },
+      },
       {
         path: 'sem-acesso',
         title: 'Sem acesso · StockFlow',
