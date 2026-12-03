@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
 using Serilog.Events;
 using StockFlow.Application.Products;
+using StockFlow.Domain.Users;
 using StockFlow.IntegrationTests.Persistence;
 
 namespace StockFlow.IntegrationTests.Api;
@@ -32,6 +33,7 @@ public sealed class ApiFactory(
         // SQL command logs (Information in Development) would flood the test output.
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("ConnectionStrings:SqlServer", connectionString);
+        builder.UseSetting("Jwt:Key", "only-for-tests-only-for-tests-only-for-tests");
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
@@ -71,7 +73,12 @@ public abstract class ApiTestBase(string connectionString) : IAsyncDisposable
     private readonly ApiFactory _factory = new(connectionString);
     private HttpClient? _client;
 
-    protected HttpClient Client => _client ??= _factory.CreateClient();
+    /// <summary>Enters as the manager, who can call everything.</summary>
+    protected HttpClient Client => _client ??= _factory.CreateClientAs(UserRole.Manager);
+
+    protected HttpClient CreateClientAs(UserRole role) => _factory.CreateClientAs(role);
+
+    protected HttpClient CreateAnonymousClient() => _factory.CreateClient();
 
     /// <summary>The Api's DI container, for tests that drive the Application layer directly.</summary>
     protected IServiceProvider Services => _factory.Services;

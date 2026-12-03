@@ -124,4 +124,18 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
         response.RequestMessage!.RequestUri!.AbsolutePath.ShouldStartWith("/swagger");
         swagger.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task OpenApiDocument_ShouldDescribeTheLoginAndWhoCanCallEachOperation()
+    {
+        var document = await GetDocumentAsync();
+        var abc = document["paths"]!["/api/reports/abc"]!["get"]!;
+        var login = document["paths"]!["/api/auth/login"]!["post"]!;
+
+        document["components"]!["securitySchemes"]!["Bearer"]!["scheme"]!.GetValue<string>().ShouldBe("bearer");
+        abc["security"]!.AsArray().ShouldHaveSingleItem()!.AsObject().Select(scheme => scheme.Key).ShouldBe(["Bearer"]);
+        abc["description"]!.GetValue<string>().ShouldStartWith("**Roles:** Manager.");
+        abc["responses"]!.AsObject().Select(response => response.Key).ShouldBe(["200", "401", "403", "400"], ignoreOrder: true);
+        login["security"].ShouldBeNull();
+    }
 }

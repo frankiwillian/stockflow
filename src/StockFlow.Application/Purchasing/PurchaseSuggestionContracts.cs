@@ -41,7 +41,7 @@ public sealed record PurchaseSuggestionResponse
     public DateTimeOffset? DecidedAt { get; init; }
 
     /// <summary>Who approved or rejected it. Null while it is open.</summary>
-    /// <example>anonymous</example>
+    /// <example>comprador</example>
     public string? DecidedBy { get; init; }
 
     internal static PurchaseSuggestionResponse From(SuggestedProduct item) => From(item.Suggestion, item.Product);

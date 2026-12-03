@@ -14,6 +14,7 @@ using StockFlow.Application.Common;
 using StockFlow.Application.Common.Events;
 using StockFlow.Application.Products;
 using StockFlow.Domain.Products;
+using StockFlow.Domain.Users;
 using StockFlow.Infrastructure;
 using StockFlow.Infrastructure.Messaging;
 using StockFlow.Infrastructure.Persistence;
@@ -101,7 +102,12 @@ internal sealed class UnitOfWorkWithEvent(StockFlowDbContext context, IEventOutb
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
-        outbox.Add(SomethingHappened.New());
+        // Not when the Api saves the test users, on startup.
+        if (context.ChangeTracker.Entries<Product>().Any())
+        {
+            outbox.Add(SomethingHappened.New());
+        }
+
         return context.SaveChangesAsync(cancellationToken);
     }
 }
@@ -376,7 +382,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
         await using var api = new ApiFactory(_database.ConnectionString);
         await using var apiWithEvent = api.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddScoped<IUnitOfWork, UnitOfWorkWithEvent>()));
-        using var client = apiWithEvent.CreateClient();
+        using var client = apiWithEvent.CreateClientAs(UserRole.Manager);
         client.DefaultRequestHeaders.Add("X-Correlation-Id", "request-42");
         var product = new { Sku = "OUTBOX-1", Name = "Parafuso", UnitCost = 1.25m, LeadTimeDays = 7 };
         (await client.PostAsJsonAsync("/api/products", product, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);

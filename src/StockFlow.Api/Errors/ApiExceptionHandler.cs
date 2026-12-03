@@ -7,7 +7,7 @@ namespace StockFlow.Api.Errors;
 
 /// <summary>
 /// Turns known exceptions into ProblemDetails (RFC 9457) with a stable <c>code</c> extension:
-/// 400 validation (ValidationProblemDetails with the errors by field), 404 not found, 409 conflict,
+/// 400 validation (ValidationProblemDetails with the errors by field), 401 refused login, 404 not found, 409 conflict,
 /// 422 business rule, 400 malformed request. Anything else stays a 500.
 /// </summary>
 internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
@@ -31,6 +31,7 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
 
         var (status, title, code) = exception switch
         {
+            AuthenticationFailedException e => (StatusCodes.Status401Unauthorized, "Authentication failed", e.Code),
             NotFoundException e => (StatusCodes.Status404NotFound, "Resource not found", e.Code),
             ConflictException e => (StatusCodes.Status409Conflict, "Conflict", e.Code),
             DomainException e => (StatusCodes.Status422UnprocessableEntity, "Business rule violated", e.Code),

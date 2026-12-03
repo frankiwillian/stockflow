@@ -4,6 +4,7 @@ using StockFlow.Application.Common;
 using StockFlow.Domain.Purchasing;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
+using StockFlow.Domain.Users;
 using StockFlow.Infrastructure.Persistence.Configurations;
 
 namespace StockFlow.Infrastructure.Persistence;
@@ -29,6 +30,7 @@ internal sealed class UnitOfWork(StockFlowDbContext context) : IUnitOfWork
             var code = exception.Entries.Any(e => e.Entity is StockItem) ? "stock.concurrency_conflict"
                 : exception.Entries.Any(e => e.Entity is SalesOrder) ? "sales_order.concurrency_conflict"
                 : exception.Entries.Any(e => e.Entity is PurchaseSuggestion) ? "purchase_suggestion.concurrency_conflict"
+                : exception.Entries.Any(e => e.Entity is UserSession) ? "auth.concurrency_conflict"
                 : "concurrency_conflict";
 
             throw new ConflictException(code, "The data was changed by another request. Read it again and retry.", exception);

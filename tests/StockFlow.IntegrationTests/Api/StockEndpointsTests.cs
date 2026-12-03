@@ -29,7 +29,7 @@ public class StockEndpointsTests(SqlServerFixture database) : ApiTestBase(databa
         result.Movement.Type.ShouldBe(StockMovementType.Inbound);
         result.Movement.Quantity.ShouldBe(100);
         result.Movement.BalanceAfter.ShouldBe(100);
-        result.Movement.User.ShouldBe("anonymous");
+        result.Movement.User.ShouldBe("gestor");
         result.Movement.SourceDocument.ShouldBe("NF-1");
         result.Balance.OnHand.ShouldBe(100);
     }

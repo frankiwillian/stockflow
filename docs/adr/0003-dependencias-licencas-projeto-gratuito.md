@@ -48,6 +48,7 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Logs estruturados | `Serilog.AspNetCore` (traz o sink de console e o formatador JSON compacto) | Apache 2.0 | — |
 | Health checks | `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` (SQL Server) e checks próprios de RabbitMQ (`RabbitMQ.Client`) e Redis (`StackExchange.Redis`) | MIT / Apache 2.0 ou MPL 2.0 / MIT | Pacotes `AspNetCore.HealthChecks.*` (Apache 2.0): gratuitos, mas sem versão nova desde 2024, compilados contra o `StackExchange.Redis` 2.x e trazendo um `Microsoft.Data.SqlClient` antigo |
 | Documentação da API | `Microsoft.AspNetCore.OpenApi` (documento) + `Swashbuckle.AspNetCore.SwaggerUI` (só a interface) | MIT | Scalar (MIT): também gratuito. O Swagger UI ficou por ser a interface que avaliadores reconhecem |
+| Autenticação | Login próprio ([ADR 0009](0009-login-proprio-com-jwt.md)) com `Microsoft.AspNetCore.Authentication.JwtBearer` (validação do JWT), `Microsoft.IdentityModel.JsonWebTokens` (emissão) e `Microsoft.Extensions.Identity.Core` (só o hash de senha) | MIT | Auth0 e Microsoft Entra ID (gratuidade com limites, e exigem conta de quem avalia) |
 | Front-end | Angular | MIT | — |
 | CI | GitHub Actions | Grátis em repositório público | — |
 | Relatório de cobertura local | ReportGenerator (ferramenta `dotnet-reportgenerator-globaltool`) | Apache 2.0 | — |

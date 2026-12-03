@@ -91,7 +91,7 @@ public class PurchaseSuggestionsEndpointsTests(IsolatedDatabaseFixture database)
 
         decided.Status.ShouldBe(expected);
         decided.Sku.ShouldBe(product.Sku);
-        decided.DecidedBy.ShouldBe("anonymous");
+        decided.DecidedBy.ShouldBe("gestor");
         decided.DecidedAt.ShouldNotBeNull();
 
         (await DecidedAsync(id, decision)).ShouldBe(decided);

@@ -13,6 +13,7 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0006](0006-mensageria-retry-e-dead-letter.md) | Mensageria: topologia do RabbitMQ, retry e dead-letter | Proposto |
 | [0007](0007-outbox-transacional.md) | Outbox transacional e publicação pelo Worker | Proposto |
 | [0008](0008-consumidores-idempotentes-reserva-assincrona.md) | Consumidores idempotentes e reserva de estoque assíncrona | Proposto |
+| [0009](0009-login-proprio-com-jwt.md) | Login próprio com JWT e refresh token rotativo | Proposto |
 
 ## Modelo
 

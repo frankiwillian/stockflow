@@ -1,3 +1,4 @@
+using StockFlow.Api.Auth;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Replenishment;
@@ -13,6 +14,7 @@ internal static class ReplenishmentEndpoints
 
         group.MapGet("/", ListAsync)
             .WithName("ListReplenishment")
+            .RequirePolicy(Policies.Purchase)
             .WithSummary("Lists when and how much to buy of each product, the most urgent first.")
             .WithDescription(
                 "`Stockout`: nothing available. `Attention`: available at or below the reorder point, so it is time to buy " +

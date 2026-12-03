@@ -1,3 +1,4 @@
+using StockFlow.Api.Auth;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Reports;
@@ -13,6 +14,7 @@ internal static class ReportEndpoints
 
         group.MapGet("/abc", GetAbcAsync)
             .WithName("GetAbcReport")
+            .RequirePolicy(Policies.ViewReports)
             .WithSummary("Ranks the products by consumption value in the last 12 months (ABC curve).")
             .WithDescription(
                 "Consumption value is the quantity shipped in sales orders × the current unit cost, today included. " +

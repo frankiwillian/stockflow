@@ -1,3 +1,4 @@
+using StockFlow.Api.Auth;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Purchasing;
@@ -18,6 +19,7 @@ internal static class PurchaseSuggestionEndpoints
 
         group.MapGet("/", ListAsync)
             .WithName("ListPurchaseSuggestions")
+            .RequirePolicy(Policies.Purchase)
             .WithSummary("Lists the purchase suggestions, newest first.")
             .WithDescription(
                 "The Worker makes one when the available balance of a product reaches the reorder point, or when goods arrive and " +
@@ -28,6 +30,7 @@ internal static class PurchaseSuggestionEndpoints
 
         group.MapPost("/{id:guid}/approve", ApproveAsync)
             .WithName("ApprovePurchaseSuggestion")
+            .RequirePolicy(Policies.Purchase)
             .WithSummary("Approves a suggestion.")
             .WithDescription(
                 "It records who decided and when. The stock does not change: register an inbound movement when the goods arrive. " +
@@ -38,6 +41,7 @@ internal static class PurchaseSuggestionEndpoints
 
         group.MapPost("/{id:guid}/reject", RejectAsync)
             .WithName("RejectPurchaseSuggestion")
+            .RequirePolicy(Policies.Purchase)
             .WithSummary("Rejects a suggestion.")
             .WithDescription(
                 "It records who decided and when. Selling more of the product while it is below the reorder point does not suggest it again. " +

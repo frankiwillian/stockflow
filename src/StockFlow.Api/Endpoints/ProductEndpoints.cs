@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using StockFlow.Api.Auth;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Products;
@@ -14,6 +15,7 @@ internal static class ProductEndpoints
 
         group.MapPost("/", CreateAsync)
             .WithName("CreateProduct")
+            .RequirePolicy(Policies.ManageProducts)
             .WithSummary("Creates a product and its stock with zero balance.")
             .WithDescription("The SKU is stored in upper case and must be unique (409 `product.duplicate_sku` when it already exists).")
             .ProducesValidationProblem()
@@ -22,17 +24,20 @@ internal static class ProductEndpoints
 
         group.MapGet("/", ListAsync)
             .WithName("ListProducts")
+            .RequirePolicy(Policies.Read)
             .WithSummary("Lists products ordered by SKU.")
             .WithDescription("`search` matches part of the name or the exact SKU (up to 200 characters).")
             .ProducesValidationProblem();
 
         group.MapGet("/{id:guid}", GetAsync)
             .WithName("GetProduct")
+            .RequirePolicy(Policies.Read)
             .WithSummary("Gets one product.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateProduct")
+            .RequirePolicy(Policies.ManageProducts)
             .WithSummary("Updates a product. The SKU never changes.")
             .WithDescription("PUT semantics: an omitted optional field goes back to its default.")
             .ProducesValidationProblem()
@@ -41,6 +46,7 @@ internal static class ProductEndpoints
 
         group.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("DeleteProduct")
+            .RequirePolicy(Policies.ManageProducts)
             .WithSummary("Deletes a product that never had stock movements.")
             .WithDescription("Products with movements answer 409 `product.has_movements`, to keep the audit trail.")
             .ProducesProblem(StatusCodes.Status404NotFound)

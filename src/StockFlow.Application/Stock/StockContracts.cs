@@ -72,7 +72,7 @@ public sealed record StockMovementResponse
     /// <example>2026-12-01T10:30:00-03:00</example>
     public DateTimeOffset OccurredAt { get; init; }
 
-    /// <example>anonymous</example>
+    /// <example>operador</example>
     public required string User { get; init; }
 
     /// <example>Recebimento do fornecedor</example>
