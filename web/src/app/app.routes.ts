@@ -1,0 +1,52 @@
+import { Routes } from '@angular/router';
+import { AREAS } from './areas';
+import { allowed, signedIn, signedOut } from './auth/guards';
+import { Shell } from './layout/shell';
+import { ComingSoon } from './pages/coming-soon/coming-soon';
+import { Home } from './pages/home/home';
+import { Notice } from './pages/notice/notice';
+
+const { products, orders, suggestions, dashboard } = AREAS;
+
+export const routes: Routes = [
+  {
+    path: 'entrar',
+    title: 'Entrar · StockFlow',
+    canActivate: [signedOut],
+    loadComponent: () => import('./pages/login/login').then((page) => page.Login),
+  },
+  {
+    path: '',
+    component: Shell,
+    canActivate: [signedIn],
+    children: [
+      { path: '', pathMatch: 'full', title: 'StockFlow', component: Home },
+      // The screens of the next stories of sprint 5 take the place of ComingSoon.
+      ...[products, orders, suggestions, dashboard].map((area) => ({
+        path: area.path,
+        title: `${area.title} · StockFlow`,
+        canActivate: [allowed(area)],
+        component: ComingSoon,
+        data: { title: area.title },
+      })),
+      {
+        path: 'sem-acesso',
+        title: 'Sem acesso · StockFlow',
+        component: Notice,
+        data: {
+          title: 'Sem acesso',
+          text: 'O seu perfil não pode abrir esta página. Se precisar dela, fale com o gestor da sua empresa.',
+        },
+      },
+      {
+        path: '**',
+        title: 'Página não encontrada · StockFlow',
+        component: Notice,
+        data: {
+          title: 'Página não encontrada',
+          text: 'O endereço está errado ou a página não existe mais.',
+        },
+      },
+    ],
+  },
+];
