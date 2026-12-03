@@ -20,8 +20,8 @@ Regras de negócio e fórmulas: [`docs/produto/visao.md`](docs/produto/visao.md)
 | Dados | EF Core + SQL Server (escrita), Dapper (relatórios) | Persistência e consultas pesadas |
 | Mensageria | RabbitMQ (`RabbitMQ.Client`) com outbox | Eventos de estoque e alertas de reposição |
 | Cache e jobs | Redis, Hangfire | Cache de consultas e conferência noturna da reposição e da curva ABC |
-| Front-end | Angular | Painel web |
-| Testes | xUnit, Moq, Shouldly, Testcontainers, NetArchTest | Unitários, integração e regras de arquitetura |
+| Front-end | Angular, Angular Material | Painel web |
+| Testes | xUnit, Moq, Shouldly, Testcontainers, NetArchTest, Vitest | Unitários, integração, regras de arquitetura e front-end |
 | Entrega | Docker Compose, GitHub Actions, Azure (planos gratuitos) | Ambiente local, CI e deploy |
 
 Todo o projeto usa só ferramentas e serviços gratuitos. As licenças e os limites estão no [ADR 0003](docs/adr/0003-dependencias-licencas-projeto-gratuito.md).
@@ -76,13 +76,15 @@ flowchart LR
 | 2 | Pedidos de venda, CQRS, cálculos de reposição e curva ABC | ✅ Concluído (18/18 pontos) |
 | 3 | Mensageria: outbox, reserva por eventos e sugestão de compra | ✅ Concluído (19/19 pontos) |
 | 4 | Login e perfis, multiempresa, job noturno e cache | ✅ Concluído (18/18 pontos) |
-| 5+ | Painel Angular e deploy | ⏳ No [backlog](docs/scrum/backlog.md) |
+| 5 | Painel Angular | 🚧 [Em andamento](docs/scrum/sprints/sprint-5.md) |
+| 6+ | Deploy e acabamento | ⏳ No [backlog](docs/scrum/backlog.md) |
 
 ## Como rodar
 
 ### Pré-requisitos
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (com Docker Compose v2 ou mais recente). Se a licença do Docker Desktop não cobrir o seu caso, use Podman ou Rancher Desktop ([ADR 0003](docs/adr/0003-dependencias-licencas-projeto-gratuito.md))
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Node.js](https://nodejs.org/) 24 LTS (24.15 ou mais recente), só para o painel web
 
 ### Infraestrutura local
 SQL Server, RabbitMQ e Redis sobem com o Docker Compose:
@@ -285,6 +287,19 @@ Em Development, a `Jwt:Key` é opcional: sem ela, a Api gera uma chave a cada ex
 dotnet user-secrets set "Jwt:Key" "$(New-Guid)$(New-Guid)" -p src/StockFlow.Api
 ```
 
+### Painel web
+Com a Api rodando, em outro terminal:
+
+```powershell
+cd web
+npm ci
+npm start
+```
+
+Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê as sugestões de compra nem o painel do gestor. As telas de produtos, pedidos, sugestões e painel ainda são provisórias e chegam nas próximas histórias da Sprint 5.
+
+O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma vez. As escolhas estão no [ADR 0013](docs/adr/0013-sessao-no-front-end.md).
+
 ### Saúde e logs
 - **`GET /health`** confere o SQL Server, o RabbitMQ e o Redis, com uma entrada por dependência. Responde 200 (`Healthy`) com tudo no ar e 503 (`Unhealthy`) sem o SQL Server ou o RabbitMQ. Se só o Redis faltar, responde 200 com `Degraded`, porque a Api continua funcionando sem o cache. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
 
@@ -309,6 +324,14 @@ dotnet build StockFlow.sln -warnaserror
 dotnet test --solution StockFlow.sln
 ```
 
+Os do painel web, dentro de `web/`:
+
+```powershell
+npm run lint
+npm test -- --watch=false
+npm run build
+```
+
 Os testes de integração sobem um SQL Server descartável com o Testcontainers, então o **Docker precisa estar rodando**. O compose não é necessário para os testes. Na primeira execução, a imagem do SQL Server é baixada (cerca de 1,5 GB).
 
 Cobertura de testes (o mesmo relatório que o CI publica em cada PR):
@@ -320,7 +343,7 @@ dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.*.xml" -targe
 start coverage/index.html
 ```
 
-O CI (GitHub Actions) roda restore, build com `-warnaserror` e os testes com cobertura em cada PR e em cada push na `main`.
+O CI (GitHub Actions) roda restore, build com `-warnaserror` e os testes com cobertura em cada PR e em cada push na `main`. Outro job confere o lint, os testes e o build do painel web.
 
 ---
 

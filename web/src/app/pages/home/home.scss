@@ -1,0 +1,46 @@
+.areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+mat-card {
+  position: relative;
+  height: 100%;
+
+  &:hover {
+    background: var(--mat-sys-surface-container);
+  }
+}
+
+mat-card-content {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+}
+
+mat-icon {
+  flex: none;
+  color: var(--mat-sys-primary);
+}
+
+a {
+  color: inherit;
+  font: var(--mat-sys-title-medium);
+  text-decoration: none;
+
+  // The whole card opens the area.
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+}
+
+p {
+  margin: 4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}

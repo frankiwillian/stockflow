@@ -17,6 +17,7 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0010](0010-multiempresa-por-coluna.md) | Multiempresa com uma coluna por registro | Aceito |
 | [0011](0011-recalculo-noturno-com-hangfire.md) | Recálculo noturno com Hangfire | Aceito |
 | [0012](0012-cache-de-consultas-com-redis.md) | Cache de consultas com Redis | Aceito |
+| [0013](0013-sessao-no-front-end.md) | Sessão no front-end: token na memória e renovação única entre as abas | Aceito |
 
 ## Modelo
 

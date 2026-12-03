@@ -1,0 +1,59 @@
+<main>
+  <h1>StockFlow</h1>
+  <p class="slogan">Gestão de estoque com reposição inteligente</p>
+
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      @if (sessao() === 'encerrada' && !error()) {
+        <p class="info" role="status">A sua sessão terminou. Entre de novo para continuar.</p>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="enter()">
+        <mat-form-field appearance="outline">
+          <mat-label>Usuário</mat-label>
+          <input
+            matInput
+            formControlName="userName"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+          <mat-error>Informe o usuário.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Senha</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="password"
+            autocomplete="current-password"
+          />
+          <mat-error>Informe a senha.</mat-error>
+        </mat-form-field>
+
+        <p class="error" role="alert">{{ error() }}</p>
+
+        <button matButton="filled" type="submit" [disabled]="isSending()">
+          {{ isSending() ? 'Entrando…' : 'Entrar' }}
+        </button>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  @if (testUsers.length) {
+    <section aria-labelledby="test-users">
+      <h2 id="test-users">Usuários de teste</h2>
+      <p>Só existem em desenvolvimento. Escolha um para preencher o login:</p>
+      <ul>
+        @for (user of testUsers; track user.userName) {
+          <li>
+            <button matButton="outlined" type="button" (click)="fill(user.userName)">
+              {{ user.userName }}
+            </button>
+            <span>{{ user.description }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</main>

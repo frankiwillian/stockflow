@@ -1,0 +1,18 @@
+<h1>Olá, {{ user()?.userName }}</h1>
+<p>O seu perfil é {{ roleName() }}. Escolha por onde começar:</p>
+
+<ul class="areas">
+  @for (area of areas(); track area.path) {
+    <li>
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <mat-icon [svgIcon]="area.icon" aria-hidden="true" />
+          <div>
+            <a [routerLink]="['/', area.path]">{{ area.title }}</a>
+            <p>{{ area.description }}</p>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </li>
+  }
+</ul>

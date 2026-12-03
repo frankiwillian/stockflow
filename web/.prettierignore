@@ -1,0 +1,5 @@
+dist
+.angular
+coverage
+package-lock.json
+src/styles/_theme-colors.scss

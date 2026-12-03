@@ -1,0 +1,58 @@
+<mat-toolbar>
+  @if (isSmall()) {
+    <button matIconButton type="button" aria-label="Abrir o menu" (click)="menu.toggle()">
+      <mat-icon svgIcon="menu" />
+    </button>
+  }
+  <a class="brand" routerLink="/">StockFlow</a>
+  <span class="space"></span>
+  <span class="user">
+    <strong>{{ user()?.userName }}</strong>
+    <span>{{ roleName() }}</span>
+  </span>
+  <button matButton type="button" [disabled]="isLeaving()" (click)="logout()">
+    <mat-icon svgIcon="logout" />
+    Sair
+  </button>
+</mat-toolbar>
+
+<mat-sidenav-container>
+  <mat-sidenav #menu [mode]="isSmall() ? 'over' : 'side'" [opened]="!isSmall()">
+    <nav aria-label="Menu principal">
+      <mat-nav-list>
+        <a
+          mat-list-item
+          routerLink="/"
+          routerLinkActive
+          #home="routerLinkActive"
+          [routerLinkActiveOptions]="{ exact: true }"
+          [activated]="home.isActive"
+          ariaCurrentWhenActive="page"
+          (click)="isSmall() && menu.close()"
+        >
+          <mat-icon matListItemIcon svgIcon="home" />
+          Início
+        </a>
+        @for (area of areas(); track area.path) {
+          <a
+            mat-list-item
+            [routerLink]="['/', area.path]"
+            routerLinkActive
+            #link="routerLinkActive"
+            [activated]="link.isActive"
+            ariaCurrentWhenActive="page"
+            (click)="isSmall() && menu.close()"
+          >
+            <mat-icon matListItemIcon [svgIcon]="area.icon" />
+            {{ area.title }}
+          </a>
+        }
+      </mat-nav-list>
+    </nav>
+  </mat-sidenav>
+  <mat-sidenav-content>
+    <main>
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

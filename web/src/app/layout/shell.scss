@@ -1,0 +1,51 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+mat-toolbar {
+  flex: none;
+  gap: 8px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.brand {
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-title-large);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.space {
+  flex: 1;
+}
+
+.user {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: 8px;
+  font: var(--mat-sys-body-small);
+  text-align: right;
+
+  strong {
+    overflow: hidden;
+    font: var(--mat-sys-label-large);
+    text-overflow: ellipsis;
+  }
+}
+
+mat-sidenav-container {
+  flex: 1;
+}
+
+mat-sidenav {
+  width: 260px;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
