@@ -3,12 +3,14 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
@@ -59,6 +61,7 @@ export class OrderPage {
   protected readonly error = signal('');
   protected readonly done = signal('');
 
+  private readonly now = viewChild<ElementRef<HTMLElement>>('now');
   private readonly current = computed(() =>
     this.order.hasValue() ? this.order.value() : undefined,
   );
@@ -134,6 +137,8 @@ export class OrderPage {
     } finally {
       this.isSending.set(false);
     }
+    // The button that was used may go away.
+    this.now()?.nativeElement.focus();
   }
 
   private async askAndSend(action: Action, question: Question): Promise<void> {

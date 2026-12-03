@@ -191,6 +191,7 @@ Antes de chamar os outros endpoints, entre com um usuário de teste, como explic
 | `GET /api/products/{id}/stock` | Saldo físico, reservado e disponível |
 | `GET /api/products/{id}/stock/movements` | Histórico paginado, do mais recente para o mais antigo |
 | `POST /api/sales-orders` | Cria o pedido de venda (`Created`). O Worker reserva em seguida: tudo ou nada (`Reserved` ou `AwaitingStock`) |
+| `GET /api/sales-orders?status=&page=&pageSize=` | Pedidos, do mais novo para o mais antigo. `status`: `Created`, `AwaitingStock`, `Reserved`, `Shipped` ou `Cancelled` |
 | `GET /api/sales-orders/{id}` | Detalhe do pedido, com o status e os itens |
 | `POST /api/sales-orders/{id}/ship` | Expede: baixa o físico e a reserva, com uma saída `Sale` por item (documento `SO-000123`) |
 | `POST /api/sales-orders/{id}/cancel` | Cancela um pedido não expedido e devolve a reserva |
@@ -298,14 +299,17 @@ npm start
 
 Se o PowerShell disser que a execução de scripts foi desabilitada, use `npm.cmd` no lugar de `npm`. O painel espera a Api em http://localhost:5130, o endereço do `dotnet run`. No Visual Studio, escolha o perfil `http`.
 
-Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê a reposição, as sugestões de compra nem o painel do gestor. As telas de pedidos, sugestões e painel do gestor ainda são provisórias e chegam nas próximas histórias da Sprint 5.
+Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê a reposição, as sugestões de compra nem o painel do gestor. A tela do painel do gestor ainda é provisória e chega na próxima história da Sprint 5.
 
-Para ver o estoque funcionando, entre como `gestor`:
+Para ver uma venda gerar a sugestão de compra, com a Api **e o Worker** rodando, entre como `gestor`:
 
 1. Em **Produtos e estoque**, clique em **Novo produto**. Preencha SKU, nome, custo `20`, prazo `9`, embalagem `12` e demanda por dia `10`.
 2. Abra **Reposição**: o produto está em **Ruptura**, com ponto de pedido 90 e lote de compra 276.
 3. Clique no nome dele e registre uma entrada de 100. Em **Reposição**, ele passou a **OK**.
-4. Registre uma saída de 10 e volte à **Reposição**: com 90 disponíveis, o status é **Atenção**.
+4. Em **Pedidos de venda**, clique em **Novo pedido**. Preencha o cliente, escolha o produto e informe a quantidade 10. Depois de **Criar pedido**, a página passa de **Criado** a **Reservado** sozinha, em poucos segundos.
+5. Em **Reposição**, com 90 disponíveis, o produto passou a **Atenção**. Em **Sugestões de compra**, há uma compra de 276 para decidir. Se ela ainda não estiver lá, espere uns 5 s e abra a tela de novo.
+6. Aprove a compra. O estoque não muda: a entrada é registrada quando a mercadoria chega.
+7. Volte ao pedido e clique em **Expedir**. No histórico do produto, aparece a venda com o número do pedido.
 
 O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma vez. As escolhas estão no [ADR 0013](docs/adr/0013-sessao-no-front-end.md).
 

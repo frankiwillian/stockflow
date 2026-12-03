@@ -26,7 +26,13 @@ export interface Status {
       border-radius: 999px;
       font: var(--mat-sys-body-medium);
       font-weight: 600;
-      white-space: nowrap;
+    }
+
+    // On a phone, the text breaks instead of pushing the table out.
+    @media (min-width: 600px) {
+      .status {
+        white-space: nowrap;
+      }
     }
 
     mat-icon {

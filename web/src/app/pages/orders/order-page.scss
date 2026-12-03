@@ -4,6 +4,11 @@
   align-items: center;
   gap: 8px 12px;
   margin: 16px 0 8px;
+
+  // Not a control: it only takes who did something to the result.
+  &:focus {
+    outline: none;
+  }
 }
 
 .actions {

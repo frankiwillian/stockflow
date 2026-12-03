@@ -384,6 +384,7 @@ describe('orders', () => {
         'POST',
       );
       expect(text()).toContain('O estoque saiu');
+      expect(document.activeElement?.className).toContain('status-now');
       expect(has('button', 'Expedir')).toBe(false);
     });
 

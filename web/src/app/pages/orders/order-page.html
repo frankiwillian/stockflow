@@ -7,7 +7,7 @@
     <button matButton type="button" (click)="refresh()">Atualizar</button>
   </div>
 
-  <div class="status-now" role="status">
+  <div #now class="status-now" role="status" tabindex="-1">
     <app-status-tag [of]="status[data.status]" />
     <span>
       {{
