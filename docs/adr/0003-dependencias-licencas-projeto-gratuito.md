@@ -1,6 +1,6 @@
 # 0003. Dependências, licenças e a regra "projeto 100% gratuito"
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-01
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 

@@ -1,6 +1,6 @@
 # 0002. .NET 10 (LTS) como plataforma
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-01
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 

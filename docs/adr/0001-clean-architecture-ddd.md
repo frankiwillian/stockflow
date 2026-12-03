@@ -1,6 +1,6 @@
 # 0001. Clean Architecture com DDD
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-01
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 

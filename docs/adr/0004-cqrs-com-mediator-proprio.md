@@ -1,6 +1,6 @@
 # 0004. CQRS com mediator próprio na camada Application
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-01
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 
