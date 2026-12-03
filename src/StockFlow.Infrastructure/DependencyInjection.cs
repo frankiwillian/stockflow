@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
 using StockFlow.Application.Purchasing;
@@ -10,6 +11,7 @@ using StockFlow.Application.Replenishment;
 using StockFlow.Application.Reports;
 using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
+using StockFlow.Application.Users;
 using StockFlow.Domain.Common;
 using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure.HealthChecks;
@@ -17,6 +19,7 @@ using StockFlow.Infrastructure.Messaging;
 using StockFlow.Infrastructure.Persistence;
 using StockFlow.Infrastructure.Persistence.Reports;
 using StockFlow.Infrastructure.Persistence.Repositories;
+using StockFlow.Infrastructure.Security;
 
 namespace StockFlow.Infrastructure;
 
@@ -42,10 +45,19 @@ public static class DependencyInjection
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
         services.AddScoped<IPurchaseSuggestionRepository, PurchaseSuggestionRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUserSessionRepository, UserSessionRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IAbcReportReader, AbcReportReader>();
         services.AddScoped<IReplenishmentReader, ReplenishmentReader>();
         services.AddMessaging();
+
+        // The Worker registers them too, because it has the same handlers, but never needs the key.
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
+        services.AddSingleton(provider => JwtSigningKey.Create(
+            provider.GetRequiredService<IConfiguration>(),
+            provider.GetRequiredService<IHostEnvironment>().IsDevelopment()));
 
         services.AddSingleton(provider => GetReplenishmentParameters(provider.GetRequiredService<IConfiguration>()));
 

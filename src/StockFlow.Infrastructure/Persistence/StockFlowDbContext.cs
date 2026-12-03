@@ -3,6 +3,7 @@ using StockFlow.Domain.Products;
 using StockFlow.Domain.Purchasing;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
+using StockFlow.Domain.Users;
 using StockFlow.Infrastructure.Messaging;
 using StockFlow.Infrastructure.Persistence.Configurations;
 
@@ -19,6 +20,10 @@ public sealed class StockFlowDbContext(DbContextOptions<StockFlowDbContext> opti
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
 
     public DbSet<PurchaseSuggestion> PurchaseSuggestions => Set<PurchaseSuggestion>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
