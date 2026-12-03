@@ -26,6 +26,7 @@ internal static partial class AuthExtensions
         {
             // Keeps the names of the claims as they are in the token.
             options.MapInboundClaims = false;
+            options.Events = new JwtBearerEvents { OnTokenValidated = TokenCompany.SetTenantAsync };
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidIssuer = JwtNames.Issuer,

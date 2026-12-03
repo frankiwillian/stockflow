@@ -22,7 +22,29 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.HasSequence<int>("SalesOrderNumbers");
+            modelBuilder.Entity("StockFlow.Domain.Companies.Company", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("LastSalesOrderNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Companies", (string)null);
+                });
 
             modelBuilder.Entity("StockFlow.Domain.Products.Product", b =>
                 {
@@ -55,15 +77,18 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("UnitCost")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Sku")
+                    b.HasIndex("TenantId", "Sku")
                         .IsUnique()
-                        .HasDatabaseName("IX_Products_Sku");
+                        .HasDatabaseName("IX_Products_TenantId_Sku");
 
                     b.ToTable("Products", (string)null);
                 });
@@ -103,11 +128,16 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId")
                         .IsUnique()
                         .HasFilter("[Status] = 1");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("PurchaseSuggestions", null, t =>
                         {
@@ -152,12 +182,15 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Number")
+                    b.HasIndex("TenantId", "Number")
                         .IsUnique();
 
-                    b.HasIndex("Status")
+                    b.HasIndex("TenantId", "Status")
                         .HasFilter("[Status] IN (1, 2)");
 
                     b.ToTable("SalesOrders", (string)null);
@@ -182,10 +215,15 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("StockItems", null, t =>
                         {
@@ -223,6 +261,9 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("StockItemId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte>("Type")
                         .HasColumnType("tinyint");
 
@@ -237,9 +278,11 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StockItemId", "OccurredAt");
 
-                    b.HasIndex("Type", "OccurredAt");
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("StockItemId", "OccurredAt"), new[] { "TenantId" });
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Type", "OccurredAt"), new[] { "ProductId", "Quantity" });
+                    b.HasIndex("TenantId", "Type", "OccurredAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "Type", "OccurredAt"), new[] { "ProductId", "Quantity" });
 
                     b.ToTable("StockMovements", (string)null);
                 });
@@ -247,6 +290,9 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("StockFlow.Domain.Users.User", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -266,6 +312,8 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("UserName")
                         .IsUnique();
@@ -338,6 +386,9 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Id")
@@ -367,6 +418,15 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("ProcessedMessages", (string)null);
                 });
 
+            modelBuilder.Entity("StockFlow.Domain.Products.Product", b =>
+                {
+                    b.HasOne("StockFlow.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("StockFlow.Domain.Purchasing.PurchaseSuggestion", b =>
                 {
                     b.HasOne("StockFlow.Domain.Products.Product", null)
@@ -374,10 +434,22 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("StockFlow.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StockFlow.Domain.Sales.SalesOrder", b =>
                 {
+                    b.HasOne("StockFlow.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.OwnsMany("StockFlow.Domain.Sales.SalesOrderItem", "Items", b1 =>
                         {
                             b1.Property<Guid>("SalesOrderId")
@@ -418,6 +490,12 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasForeignKey("StockFlow.Domain.Stock.StockItem", "ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("StockFlow.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StockFlow.Domain.Stock.StockMovement", b =>
@@ -431,6 +509,21 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasOne("StockFlow.Domain.Stock.StockItem", null)
                         .WithMany()
                         .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("StockFlow.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StockFlow.Domain.Users.User", b =>
+                {
+                    b.HasOne("StockFlow.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

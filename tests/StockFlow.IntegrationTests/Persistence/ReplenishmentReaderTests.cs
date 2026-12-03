@@ -61,7 +61,7 @@ public sealed class ReplenishmentReaderTests : IClassFixture<IsolatedDatabaseFix
 
     private async Task<T> ReadAsync<T>(Func<IReplenishmentReader, Task<T>> read)
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = _services.CreateCompanyScope();
         return await read(scope.ServiceProvider.GetRequiredService<IReplenishmentReader>());
     }
 

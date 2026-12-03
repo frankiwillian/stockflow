@@ -56,6 +56,7 @@ public static class MessagingServiceCollectionExtensions
         services.TryAddSingleton<RabbitMqEventPublisher>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<CorrelationContext>();
+        services.TryAddScoped<TenantContext>();
         services.TryAddScoped<IEventOutbox, EventOutbox>();
         return services;
     }

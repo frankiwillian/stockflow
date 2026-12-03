@@ -20,6 +20,7 @@ internal sealed class StockItemConfiguration : IEntityTypeConfiguration<StockIte
 
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Id).ValueGeneratedNever();
+        builder.OwnedByTenant();
         builder.Property(i => i.ProductId);
 
         builder.HasOne<Product>()

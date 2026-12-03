@@ -18,8 +18,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     public string ConnectionString => _container.GetConnectionString();
 
-    public StockFlowDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<StockFlowDbContext>().UseSqlServer(ConnectionString).Options);
+    public StockFlowDbContext CreateContext(Guid? companyId = null) => TestCompanies.CreateContext(ConnectionString, companyId);
 
     public async ValueTask InitializeAsync()
     {
@@ -27,6 +26,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         await using var context = CreateContext();
         await context.Database.MigrateAsync();
+        await TestCompanies.CreateAsync(ConnectionString);
     }
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();

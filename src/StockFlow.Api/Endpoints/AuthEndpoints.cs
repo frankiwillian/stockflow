@@ -19,7 +19,8 @@ internal static class AuthEndpoints
             .WithSummary("Starts a session with the user name and the password.")
             .WithDescription(
                 "Copy the `accessToken` of the answer to the **Authorize** button. It lasts 15 minutes. " +
-                "In Development there are three test users, `operador`, `comprador` and `gestor`, with the password of the example. " +
+                "In Development there are test users, all with the password of the example: `operador`, `comprador` and `gestor` in one company, and `gestor2` in another. " +
+                "Each person only sees the data of their own company. " +
                 "An unknown user and a wrong password answer the same 401 `auth.invalid_credentials`. " +
                 "After 10 attempts in a minute from the same address, the answer is 429 `auth.too_many_attempts`.")
             .AllowAnonymous()

@@ -22,13 +22,19 @@ public sealed class RabbitMqFixture : IAsyncLifetime
         new ConnectionFactory { Uri = new Uri(ConnectionString) }.CreateConnectionAsync(cancellationToken);
 
     /// <summary>Puts a raw message in a queue, without going through the publisher.</summary>
-    public async Task SendRawAsync(string queue, byte[] body, CancellationToken cancellationToken)
+    public async Task SendRawAsync(string queue, byte[] body, string? tenant, CancellationToken cancellationToken)
     {
         await using var connection = await ConnectAsync(cancellationToken);
         await using var channel = await connection.CreateChannelAsync(
             new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
             cancellationToken);
-        await channel.BasicPublishAsync(string.Empty, queue, mandatory: true, new BasicProperties(), body, cancellationToken);
+        var properties = new BasicProperties();
+        if (tenant is not null)
+        {
+            properties.Headers = new Dictionary<string, object?> { ["x-stockflow-tenant"] = tenant };
+        }
+
+        await channel.BasicPublishAsync(string.Empty, queue, mandatory: true, properties, body, cancellationToken);
     }
 
     /// <summary>Waits until a consumer is listening: events published before that have no queue to go to.</summary>

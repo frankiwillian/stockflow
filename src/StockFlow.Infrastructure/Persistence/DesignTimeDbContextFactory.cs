@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using StockFlow.Application.Common;
 
 namespace StockFlow.Infrastructure.Persistence;
 
@@ -15,6 +16,6 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<S
             .UseSqlServer("Server=design-time-only;Database=StockFlow")
             .Options;
 
-        return new StockFlowDbContext(options);
+        return new StockFlowDbContext(options, new TenantContext());
     }
 }

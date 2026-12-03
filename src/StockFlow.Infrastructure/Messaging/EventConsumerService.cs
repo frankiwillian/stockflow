@@ -190,7 +190,8 @@ internal sealed class EventConsumerService(
 
         try
         {
-            await subscription.DispatchAsync(services, delivery.Body, properties.CorrelationId, stoppingToken);
+            var tenantId = TenantHeader.Read(properties);
+            await subscription.DispatchAsync(services, delivery.Body, tenantId, properties.CorrelationId, stoppingToken);
             ConsumerLog.Consumed(logger, subscription.EventType, subscription.Queue);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
@@ -219,16 +220,23 @@ internal sealed class EventConsumerService(
     /// </summary>
     private Task MoveAsync(string queue, BasicDeliverEventArgs delivery, int retries, Exception exception)
     {
+        // Only the type of the error: the message may carry personal data, and the log has the rest.
+        var headers = new Dictionary<string, object?>
+        {
+            [RetriesHeader] = retries,
+            [ErrorHeader] = exception.GetType().Name,
+        };
+
+        // Without it, the copy would belong to nobody.
+        if (delivery.BasicProperties.Headers?.TryGetValue(TenantHeader.Name, out var tenant) is true)
+        {
+            headers[TenantHeader.Name] = tenant;
+        }
+
         var properties = new BasicProperties(delivery.BasicProperties)
         {
             DeliveryMode = DeliveryModes.Persistent,
-
-            // Only the type of the error: the message may carry personal data, and the log has the rest.
-            Headers = new Dictionary<string, object?>
-            {
-                [RetriesHeader] = retries,
-                [ErrorHeader] = exception.GetType().Name,
-            },
+            Headers = headers,
         };
 
         return sender.SendAsync(string.Empty, queue, mandatory: true, properties, delivery.Body, CancellationToken.None);

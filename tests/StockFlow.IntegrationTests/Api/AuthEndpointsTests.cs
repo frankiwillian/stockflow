@@ -6,6 +6,8 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using StockFlow.Api.Auth;
 using StockFlow.Application.Users;
 using StockFlow.Domain.Users;
@@ -165,7 +167,7 @@ public class AuthEndpointsTests : ApiTestBase
     public async Task Logout_AtOnceWithARefresh_ShouldAlwaysEndTheSession()
     {
         using var client = CreateAnonymousClient();
-        var user = User.Create($"u-{Guid.NewGuid():N}", UserRole.Operator, "unused", DateTimeOffset.UtcNow);
+        var user = User.Create(TestCompanies.First, $"u-{Guid.NewGuid():N}", UserRole.Operator, "unused", DateTimeOffset.UtcNow);
         var sessions = Enumerable.Range(0, 20).Select(_ => UserSession.Start(user.Id, DateTimeOffset.UtcNow)).ToList();
         await using (var context = _database.CreateContext())
         {
@@ -212,8 +214,8 @@ public class AuthEndpointsTests : ApiTestBase
         using var client = CreateAnonymousClient();
         await LoginAsync(client);
         await using var context = _database.CreateContext();
-        var user = User.Create($"u-{Guid.NewGuid():N}", UserRole.Operator, new PasswordHasher().Hash(InitialUsers.TestPassword), DateTimeOffset.UtcNow);
-        var other = User.Create($"u-{Guid.NewGuid():N}", UserRole.Operator, "unused", DateTimeOffset.UtcNow);
+        var user = User.Create(TestCompanies.First, $"u-{Guid.NewGuid():N}", UserRole.Operator, new PasswordHasher().Hash(InitialUsers.TestPassword), DateTimeOffset.UtcNow);
+        var other = User.Create(TestCompanies.First, $"u-{Guid.NewGuid():N}", UserRole.Operator, "unused", DateTimeOffset.UtcNow);
         var now = DateTimeOffset.UtcNow;
         var expired = UserSession.Start(user.Id, now.AddDays(-8)).Session;
         var revoked = UserSession.Start(user.Id, now).Session;
@@ -235,7 +237,7 @@ public class AuthEndpointsTests : ApiTestBase
     public async Task AccessToken_ExpiredForgedOrFromAnotherKey_ShouldReturn401()
     {
         using var client = CreateAnonymousClient();
-        var user = User.Create("gestor", UserRole.Manager, "unused", DateTimeOffset.UtcNow);
+        var user = User.Create(TestCompanies.First, "gestor", UserRole.Manager, "unused", DateTimeOffset.UtcNow);
         var key = Services.GetRequiredService<JwtSigningKey>();
         var otherKey = JwtSigningKey.Create(new ConfigurationBuilder().Build(), isDevelopment: true);
         var valid = new AccessTokenIssuer(key, TimeProvider.System).Issue(user, Guid.NewGuid()).Value;
@@ -258,5 +260,38 @@ public class AuthEndpointsTests : ApiTestBase
             response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, name);
             await ShouldBeRefusedAsync(response, "auth.unauthenticated");
         }
+    }
+
+    // Issued before the users had companies: there is nobody to answer for. A refresh gives a new one.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-an-id")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task AccessToken_WithoutAValidCompany_ShouldReturn401(string? company)
+    {
+        using var client = CreateAnonymousClient();
+        var claims = new Dictionary<string, object>
+        {
+            [AccessTokenClaims.UserId] = Guid.NewGuid().ToString(),
+            [AccessTokenClaims.UserName] = "gestor",
+            [AccessTokenClaims.Role] = nameof(UserRole.Manager),
+            [AccessTokenClaims.SessionId] = Guid.NewGuid().ToString(),
+        };
+        if (company is not null)
+        {
+            claims[AccessTokenClaims.CompanyId] = company;
+        }
+
+        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = JwtNames.Issuer,
+            Audience = JwtNames.Audience,
+            Expires = DateTime.UtcNow.AddMinutes(5),
+            Claims = claims,
+            SigningCredentials = new SigningCredentials(Services.GetRequiredService<JwtSigningKey>().SecurityKey, SecurityAlgorithms.HmacSha256),
+        });
+
+        await ShouldBeRefusedAsync(await GetProductsAsync(client, token), "auth.unauthenticated");
     }
 }

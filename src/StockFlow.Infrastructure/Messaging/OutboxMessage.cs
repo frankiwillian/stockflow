@@ -23,6 +23,9 @@ public sealed class OutboxMessage
 
     public Guid EventId { get; private init; }
 
+    /// <summary>The company where it happened. It goes to the broker with the event, so the consumers work for the same one.</summary>
+    public Guid TenantId { get; private init; }
+
     public string EventType { get; private init; }
 
     /// <summary>The event in JSON, exactly as it goes to the broker.</summary>
@@ -35,10 +38,11 @@ public sealed class OutboxMessage
     /// <summary>When the broker confirmed the event. Null while it is pending.</summary>
     public DateTimeOffset? PublishedAt { get; private set; }
 
-    public static OutboxMessage From<TEvent>(TEvent integrationEvent, string? correlationId)
+    public static OutboxMessage From<TEvent>(TEvent integrationEvent, Guid tenantId, string? correlationId)
         where TEvent : IIntegrationEvent => new()
         {
             EventId = integrationEvent.EventId,
+            TenantId = tenantId,
             EventType = TEvent.EventType,
             Payload = Encoding.UTF8.GetString(EventSerializer.Serialize(integrationEvent)),
             OccurredAt = integrationEvent.OccurredAt,

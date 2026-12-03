@@ -152,7 +152,7 @@ public sealed class PurchaseSuggestionFlowTests(IsolatedDatabaseFixture database
     public async Task SeveralAlertsWithTwoWorkers_ShouldLeaveOneOpenSuggestionAndNoFailure()
     {
         var product = await CreateProductWithDemandAsync();
-        await using (var scope = Services.CreateAsyncScope())
+        await using (var scope = Services.CreateCompanyScope())
         {
             var outbox = scope.ServiceProvider.GetRequiredService<IEventOutbox>();
             for (var i = 0; i < 10; i++)

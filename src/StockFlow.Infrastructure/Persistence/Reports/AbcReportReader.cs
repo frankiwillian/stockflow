@@ -13,7 +13,7 @@ internal sealed class AbcReportReader(StockFlowDbContext context) : IAbcReportRe
         (
             SELECT ProductId, -SUM(CAST(Quantity AS bigint)) AS QuantitySold
             FROM StockMovements
-            WHERE [Type] = @SaleType AND OccurredAt >= @Start AND OccurredAt < @End
+            WHERE TenantId = @TenantId AND [Type] = @SaleType AND OccurredAt >= @Start AND OccurredAt < @End
             GROUP BY ProductId
         )
         SELECT
@@ -24,7 +24,8 @@ internal sealed class AbcReportReader(StockFlowDbContext context) : IAbcReportRe
             COALESCE(s.QuantitySold, 0) AS QuantitySold,
             COALESCE(s.QuantitySold, 0) * p.UnitCost AS ConsumptionValue
         FROM Products AS p
-        LEFT JOIN Sales AS s ON s.ProductId = p.Id;
+        LEFT JOIN Sales AS s ON s.ProductId = p.Id
+        WHERE p.TenantId = @TenantId;
         """;
 
     public Task<IReadOnlyList<ProductSales>> ListSalesAsync(

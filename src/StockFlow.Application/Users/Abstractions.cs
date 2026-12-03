@@ -1,3 +1,4 @@
+using StockFlow.Domain.Companies;
 using StockFlow.Domain.Users;
 
 namespace StockFlow.Application.Users;
@@ -13,6 +14,15 @@ public interface IUserRepository
     Task<bool> AnyAsync(CancellationToken cancellationToken);
 
     void Add(User user);
+}
+
+public interface ICompanyRepository
+{
+    /// <param name="name">Already normalized by <see cref="Company.NormalizeName"/>.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    Task<Company?> GetByNameAsync(string name, CancellationToken cancellationToken);
+
+    void Add(Company company);
 }
 
 public interface IUserSessionRepository

@@ -7,9 +7,6 @@ namespace StockFlow.Infrastructure.Persistence.Configurations;
 
 internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOrder>
 {
-    /// <summary>Database sequence that numbers the orders (SO-000001, SO-000002...).</summary>
-    public const string NumberSequence = "SalesOrderNumbers";
-
     /// <summary>Shadow property: optimistic concurrency stays out of the domain model.</summary>
     public const string RowVersion = "RowVersion";
 
@@ -19,10 +16,11 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
 
         builder.HasKey(o => o.Id);
         builder.Property(o => o.Id).ValueGeneratedNever();
+        builder.OwnedByTenant();
 
-        // The number comes from the sequence before the order is created (ISalesOrderRepository.NextNumberAsync).
+        // Each company has its own numbers (SO-000001, SO-000002...). The number is taken before the order is created (ISalesOrderRepository.NextNumberAsync).
         builder.Property(o => o.Number).ValueGeneratedNever();
-        builder.HasIndex(o => o.Number).IsUnique();
+        builder.HasIndex(TenantOwnership.TenantId, nameof(SalesOrder.Number)).IsUnique();
         builder.Ignore(o => o.DocumentNumber);
         builder.Ignore(o => o.IsPendingReservation);
 
@@ -34,7 +32,7 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
         builder.Property(o => o.StatusChangedBy).HasMaxLength(SalesOrder.UserMaxLength).IsRequired();
 
         // The few orders still without a reservation (Created and AwaitingStock). Read every time stock arrives.
-        builder.HasIndex(o => o.Status).HasFilter("[Status] IN (1, 2)");
+        builder.HasIndex(TenantOwnership.TenantId, nameof(SalesOrder.Status)).HasFilter("[Status] IN (1, 2)");
 
         // Two requests changing the same order (ship and cancel, say) cannot both win.
         builder.Property<byte[]>(RowVersion).IsRowVersion();

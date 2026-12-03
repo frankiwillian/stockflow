@@ -161,7 +161,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     /// <summary>Saves a product and an event in one use case, without any broker.</summary>
     private static async Task<SomethingHappened> SaveProductWithEventAsync(IHost host, string sku, string? correlationId = null)
     {
-        await using var scope = host.Services.CreateAsyncScope();
+        await using var scope = host.Services.CreateCompanyScope();
         scope.ServiceProvider.GetRequiredService<CorrelationContext>().CorrelationId = correlationId;
 
         var integrationEvent = SomethingHappened.New();
@@ -210,6 +210,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
         message.EventType.ShouldBe(SomethingHappened.EventType);
         message.OccurredAt.ShouldBe(sent.OccurredAt);
         message.CorrelationId.ShouldBe("request-42");
+        message.TenantId.ShouldBe(TestCompanies.First);
         message.PublishedAt.ShouldBeNull();
         await using var context = _database.CreateContext();
         (await context.Products.CountAsync(Ct)).ShouldBe(1);
@@ -295,7 +296,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
     public async Task FailureInTheMiddleOfABatch_ShouldMarkOnlyTheEventsAlreadyConfirmed()
     {
         using var host = BuildWorker();
-        await using (var scope = host.Services.CreateAsyncScope())
+        await using (var scope = host.Services.CreateCompanyScope())
         {
             var outbox = scope.ServiceProvider.GetRequiredService<IEventOutbox>();
             outbox.Add(SomethingHappened.New());
@@ -328,7 +329,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
 
         async Task SaveEventAsync()
         {
-            await using var scope = host.Services.CreateAsyncScope();
+            await using var scope = host.Services.CreateCompanyScope();
             scope.ServiceProvider.GetRequiredService<IEventOutbox>().Add(new SingleListenerEvent(Guid.CreateVersion7(), DateTimeOffset.UtcNow));
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         }
@@ -341,7 +342,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
         // Without the consumers, which would ignore a repeated event, every copy stays in the queue.
         using var first = BuildWorker(configure: services => WithoutConsumers(services));
         using var second = BuildWorker(configure: services => WithoutConsumers(services));
-        await using (var scope = first.Services.CreateAsyncScope())
+        await using (var scope = first.Services.CreateCompanyScope())
         {
             var outbox = scope.ServiceProvider.GetRequiredService<IEventOutbox>();
             for (var i = 0; i < count; i++)
@@ -425,7 +426,7 @@ public sealed class OutboxTests(SqlServerFixture server, RabbitMqFixture broker)
 
     private static OutboxMessage NewMessage(DateTimeOffset occurredAt, DateTimeOffset? publishedAt)
     {
-        var message = OutboxMessage.From(new SomethingHappened(Guid.CreateVersion7(), occurredAt, "Parafuso"), correlationId: null);
+        var message = OutboxMessage.From(new SomethingHappened(Guid.CreateVersion7(), occurredAt, "Parafuso"), TestCompanies.First, correlationId: null);
         if (publishedAt is { } date)
         {
             message.MarkAsPublished(date);

@@ -17,6 +17,7 @@ internal sealed class PurchaseSuggestionConfiguration : IEntityTypeConfiguration
 
         builder.HasKey(s => s.Id);
         builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.OwnedByTenant();
 
         builder.Property(s => s.ProductId);
         builder.Property(s => s.Quantity);
