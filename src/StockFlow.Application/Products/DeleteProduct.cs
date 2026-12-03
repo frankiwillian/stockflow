@@ -1,4 +1,5 @@
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Purchasing;
 using StockFlow.Application.Stock;
@@ -9,7 +10,10 @@ namespace StockFlow.Application.Products;
 /// Deletes a product. Only products that never moved stock and have no approved purchase can go:
 /// movements are an audit trail, and approved goods may be on their way. Other suggestions go with the product.
 /// </summary>
-public sealed record DeleteProductCommand(Guid Id) : ICommand;
+public sealed record DeleteProductCommand(Guid Id) : ICommand, IInvalidatesCache
+{
+    public IReadOnlyCollection<string> InvalidatedCacheGroups => [CacheGroups.Catalog, CacheGroups.AbcReport];
+}
 
 internal sealed class DeleteProductHandler(
     IProductRepository products,

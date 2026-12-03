@@ -121,7 +121,7 @@ dotnet user-secrets set "ConnectionStrings:RabbitMQ" "amqp://<usuario>:<senha>@1
 dotnet user-secrets set "ConnectionStrings:Redis" "127.0.0.1:6379,password=<senha>" -p src/StockFlow.Api
 ```
 
-Sem a `ConnectionStrings:SqlServer`, a Api não sobe e diz o que falta. Se você já tinha configurado com `localhost`, rode os comandos de novo com `127.0.0.1`.
+Sem a `ConnectionStrings:SqlServer`, a Api não sobe e diz o que falta. A do Redis é opcional: sem ela, tudo funciona, e as consultas vão sempre ao banco. Se você já tinha configurado com `localhost`, rode os comandos de novo com `127.0.0.1`.
 
 ### Parâmetros de reposição (opcional)
 O lote econômico usa dois valores que valem para todos os produtos. Nada precisa ser configurado: sem eles, vale o padrão.
@@ -220,6 +220,13 @@ Para ver o job da noite sem esperar a noite, com a Api e o Worker rodando:
 4. Cerca de 10 s depois, consulte `GET /api/purchase-suggestions`: a sugestão de 276 unidades está lá. Em `GET /api/replenishment`, o produto ganhou a `abcClass` e a data dela.
 5. Rode o job de novo: a data muda, e a sugestão não se repete.
 
+A lista de produtos e a curva ABC ficam guardadas no Redis por até 10 minutos e são descartadas quando algo muda ([ADR 0012](docs/adr/0012-cache-de-consultas-com-redis.md)). O header `X-Cache` da resposta diz de onde ela veio. Para ver o cache funcionando, com o login do `gestor`:
+
+1. Chame `GET /api/products` duas vezes. A primeira resposta traz `x-cache: MISS` (veio do banco), e a segunda, `x-cache: HIT` (veio do Redis). Se a primeira já for `HIT`, alguém fez a mesma consulta há menos de 10 minutos.
+2. Altere o nome de um produto com `PUT /api/products/{id}`.
+3. Chame `GET /api/products` de novo: é `MISS`, já com o nome novo.
+4. Pare o Redis com `docker compose stop redis` e repita a consulta: ela continua respondendo, sempre com `MISS`. Para voltar, use `docker compose start redis`.
+
 Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 
 | Status | Quando |
@@ -278,7 +285,7 @@ dotnet user-secrets set "Jwt:Key" "$(New-Guid)$(New-Guid)" -p src/StockFlow.Api
 ```
 
 ### Saúde e logs
-- **`GET /health`** confere o SQL Server, o RabbitMQ e o Redis e responde 200 (`Healthy`) ou 503, com uma entrada por dependência. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
+- **`GET /health`** confere o SQL Server, o RabbitMQ e o Redis, com uma entrada por dependência. Responde 200 (`Healthy`) com tudo no ar e 503 (`Unhealthy`) sem o SQL Server ou o RabbitMQ. Se só o Redis faltar, responde 200 com `Degraded`, porque a Api continua funcionando sem o cache. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
 
 ```json
 {

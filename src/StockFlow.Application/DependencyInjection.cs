@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using StockFlow.Application.Common.Behaviors;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
 
 namespace StockFlow.Application;
@@ -16,6 +17,8 @@ public static class DependencyInjection
         // Order matters: the first behavior registered runs outermost, so validation failures are logged too.
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(CachingBehavior<,>));
+        services.AddScoped<CacheOutcome>();
 
         services.AddRequestHandlers(typeof(AssemblyMarker).Assembly);
         services.TryAddSingleton(TimeProvider.System);

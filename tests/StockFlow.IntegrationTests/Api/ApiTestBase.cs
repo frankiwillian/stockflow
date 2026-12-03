@@ -33,6 +33,8 @@ public sealed class ApiFactory(
         // SQL command logs (Information in Development) would flood the test output.
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("ConnectionStrings:SqlServer", connectionString);
+        // The user-secrets of the developer are loaded in Development, and their Redis would mix the databases of the tests.
+        builder.UseSetting("ConnectionStrings:Redis", "");
         builder.UseSetting("Jwt:Key", "only-for-tests-only-for-tests-only-for-tests");
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())

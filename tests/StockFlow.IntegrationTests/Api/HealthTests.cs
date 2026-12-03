@@ -77,16 +77,16 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
     }
 
     [Fact]
-    public async Task Health_WithRedisDown_ShouldReturn503AndNameTheFailingCheck()
+    public async Task Health_WithRedisDown_ShouldReturn200DegradedAndNameTheFailingCheck()
     {
         var settings = AllUp();
         settings["ConnectionStrings:Redis"] = "127.0.0.1:1"; // nothing listens there
 
         var (status, body) = await GetHealthAsync(settings);
 
-        status.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        body["status"]!.GetValue<string>().ShouldBe("Unhealthy");
-        StatusOf(body, "redis").ShouldBe("Unhealthy");
+        status.ShouldBe(HttpStatusCode.OK);
+        body["status"]!.GetValue<string>().ShouldBe("Degraded");
+        StatusOf(body, "redis").ShouldBe("Degraded");
         StatusOf(body, "sqlserver").ShouldBe("Healthy");
         StatusOf(body, "rabbitmq").ShouldBe("Healthy");
     }
@@ -105,6 +105,19 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
     }
 
     [Fact]
+    public async Task Health_WithoutRedisConfigured_ShouldBeDegraded()
+    {
+        var settings = AllUp();
+        settings.Remove("ConnectionStrings:Redis");
+
+        var (status, body) = await GetHealthAsync(settings);
+
+        status.ShouldBe(HttpStatusCode.OK);
+        StatusOf(body, "redis").ShouldBe("Degraded");
+        body["checks"]!["redis"]!["description"]!.GetValue<string>().ShouldContain("Not configured");
+    }
+
+    [Fact]
     public async Task Health_WithRedisNotResponding_ShouldAnswerWithinTimeout()
     {
         var settings = AllUp();
@@ -112,8 +125,8 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
 
         var (status, body) = await GetHealthAsync(settings);
 
-        status.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        StatusOf(body, "redis").ShouldBe("Unhealthy");
+        status.ShouldBe(HttpStatusCode.OK);
+        StatusOf(body, "redis").ShouldBe("Degraded");
         Duration(body).ShouldBeLessThan(MaxHealthDuration);
     }
 
@@ -138,6 +151,6 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
 
         var (_, body) = await GetHealthAsync(settings);
 
-        body["checks"]!["redis"]!["description"]!.GetValue<string>().ShouldBe("Cannot connect to Redis.");
+        body["checks"]!["redis"]!["description"]!.GetValue<string>().ShouldBe("Cannot connect to Redis. The queries go to the database.");
     }
 }

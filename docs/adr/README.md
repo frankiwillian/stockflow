@@ -16,6 +16,7 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0009](0009-login-proprio-com-jwt.md) | Login próprio com JWT e refresh token rotativo | Proposto |
 | [0010](0010-multiempresa-por-coluna.md) | Multiempresa com uma coluna por registro | Proposto |
 | [0011](0011-recalculo-noturno-com-hangfire.md) | Recálculo noturno com Hangfire | Proposto |
+| [0012](0012-cache-de-consultas-com-redis.md) | Cache de consultas com Redis | Proposto |
 
 ## Modelo
 

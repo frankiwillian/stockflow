@@ -1,12 +1,19 @@
 using FluentValidation;
 using StockFlow.Application.Common;
+using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Domain.Abc;
 
 namespace StockFlow.Application.Reports;
 
 /// <summary>ABC curve of the last 12 months, today included.</summary>
-public sealed record GetAbcReportQuery(int Page, int PageSize) : IQuery<AbcReportResponse>, IPagedRequest;
+public sealed record GetAbcReportQuery(int Page, int PageSize) : IQuery<AbcReportResponse>, IPagedRequest, ICachedQuery
+{
+    public string CacheGroup => CacheGroups.AbcReport;
+
+    // The period ends today, so every day has its own curve.
+    public string GetCacheKey(DateOnly today) => $"{today:yyyy-MM-dd}:{Page}:{PageSize}";
+}
 
 public sealed class GetAbcReportQueryValidator : AbstractValidator<GetAbcReportQuery>
 {

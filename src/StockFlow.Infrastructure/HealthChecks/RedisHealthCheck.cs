@@ -1,45 +1,33 @@
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using StackExchange.Redis;
+using StockFlow.Infrastructure.Caching;
 
 namespace StockFlow.Infrastructure.HealthChecks;
 
-/// <summary>Healthy when Redis answers a PING.</summary>
-/// <remarks>Opens a short-lived connection; the cache story (S4-03) will share one multiplexer.</remarks>
-internal sealed class RedisHealthCheck(IConfiguration configuration) : IHealthCheck
+/// <summary>Healthy when Redis answers a PING. Without it the system is only slower, so the failure is Degraded.</summary>
+internal sealed class RedisHealthCheck(RedisConnection redis) : IHealthCheck
 {
-    public const string ConnectionStringName = "Redis";
-
-    // The client does not take a CancellationToken, so its own limits must fit in the check timeout.
-    private const int TimeoutMilliseconds = 2000;
+    // Must fit in the timeout of the check.
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(2);
 
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
-        if (string.IsNullOrWhiteSpace(connectionString))
+        if (!redis.IsConfigured)
         {
-            return HealthCheckResult.Unhealthy($"Not configured: set 'ConnectionStrings:{ConnectionStringName}'.");
+            return new HealthCheckResult(
+                context.Registration.FailureStatus,
+                $"Not configured: set 'ConnectionStrings:{RedisConnection.ConnectionStringName}'. The queries go to the database.");
         }
 
         try
         {
-            var options = ConfigurationOptions.Parse(connectionString);
-            options.ConnectTimeout = TimeoutMilliseconds;
-            options.AsyncTimeout = TimeoutMilliseconds;
-            options.SyncTimeout = TimeoutMilliseconds;
-            options.ConnectRetry = 1;
-            options.AbortOnConnectFail = true;
-            options.ClientName = "stockflow-health";
-
-            await using var connection = await ConnectionMultiplexer.ConnectAsync(options);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var latency = await connection.GetDatabase().PingAsync();
+            var database = await redis.GetDatabaseAsync(ConnectTimeout, cancellationToken);
+            var latency = await database.PingAsync().WaitAsync(cancellationToken);
             return HealthCheckResult.Healthy($"PING {latency.TotalMilliseconds:F0} ms");
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            return HealthCheckResult.Unhealthy("Cannot connect to Redis.", exception);
+            return new HealthCheckResult(
+                context.Registration.FailureStatus, "Cannot connect to Redis. The queries go to the database.", exception);
         }
     }
 }

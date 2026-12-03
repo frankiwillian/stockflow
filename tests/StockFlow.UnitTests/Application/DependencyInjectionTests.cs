@@ -27,14 +27,14 @@ public class DependencyInjectionTests
     }
 
     [Fact]
-    public void AddApplication_ShouldRegisterLoggingBeforeValidation()
+    public void AddApplication_ShouldRegisterLoggingThenValidationThenCaching()
     {
         var services = new ServiceCollection().AddApplication();
 
         services
             .Where(descriptor => descriptor.ServiceType == typeof(IPipelineBehavior<,>))
             .Select(descriptor => descriptor.ImplementationType)
-            .ShouldBe([typeof(LoggingBehavior<,>), typeof(ValidationBehavior<,>)]);
+            .ShouldBe([typeof(LoggingBehavior<,>), typeof(ValidationBehavior<,>), typeof(CachingBehavior<,>)]);
     }
 
     private static bool IsRequestContract(Type contract) =>

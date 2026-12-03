@@ -69,6 +69,7 @@ app.Services.GetRequiredService<ReplenishmentParameters>();
 app.CheckSigningKey();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<CacheHeaderMiddleware>();
 app.UseSerilogRequestLogging(options =>
 {
     options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
