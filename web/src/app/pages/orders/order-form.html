@@ -78,10 +78,11 @@
   <app-load-state [of]="products" />
   <p class="note" role="status">{{ searchNote() }}</p>
 
+  <p class="error" role="alert">{{ error() }}</p>
   <p class="error" role="alert">
-    {{ error() }}
     @if (isUncertain()) {
-      <a routerLink="/pedidos">Procure por ele na lista</a> antes de criar de novo.
+      Não deu para confirmar, e o pedido pode ter sido criado. Antes de criar de novo,
+      <a routerLink="/pedidos" target="_blank">procure por ele na lista (abre em outra aba)</a>.
     }
   </p>
 
@@ -89,6 +90,9 @@
     <button matButton="filled" type="submit" [disabled]="isSending()" disabledInteractive>
       {{ isSending() ? 'Criando…' : 'Criar pedido' }}
     </button>
-    <a matButton routerLink="/pedidos">Cancelar</a>
+    <!-- Leaving would not stop an order that is already on its way. -->
+    @if (!isSending()) {
+      <a matButton routerLink="/pedidos">Cancelar</a>
+    }
   </div>
 </form>

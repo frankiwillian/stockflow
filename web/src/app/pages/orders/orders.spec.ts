@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { testApp } from '../../../testing/app';
 import { save } from '../../../testing/auth';
 import { Order, OrderStatus, OrderSummary, Paged, Product } from '../../shared/api';
@@ -199,6 +201,38 @@ describe('orders', () => {
       expect(text()).toContain('A lista mostra 1 de 45 produtos.');
     });
 
+    it('never chooses a product of the search before with a quick Enter', async () => {
+      await openForm();
+      const search = root().querySelector<HTMLInputElement>('[formControlName=search]')!;
+      const enter = async () => {
+        search.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, cancelable: true }),
+        );
+        await show();
+      };
+      search.dispatchEvent(new Event('focusin'));
+      await show();
+      type('search', 'porca');
+      await show();
+      await enter();
+      expect(quantities()).toHaveLength(0);
+
+      await vi.waitFor(async () => {
+        await show();
+        const call = api().expectOne('/api/products?page=1&search=porca');
+        await enter();
+        expect(quantities()).toHaveLength(0);
+        call.flush(pageOf([nut]));
+      });
+      // The list of options marks its first one a moment after it changes.
+      await vi.waitFor(() =>
+        expect(document.querySelector('.mat-mdc-option-active')).not.toBeNull(),
+      );
+      await enter();
+      expect(quantities()).toHaveLength(1);
+      expect(root().querySelector('.product')?.textContent).toContain('Porca');
+    });
+
     it('asks for what is missing and sends nothing', async () => {
       await openForm();
       click('Criar pedido');
@@ -240,8 +274,46 @@ describe('orders', () => {
       click('Criar pedido');
       await fail('/api/sales-orders', status, undefined, 'POST');
 
-      expect(text()).toContain('o pedido pode ter sido criado. Procure por ele na lista');
+      expect(text()).toContain('o pedido pode ter sido criado.');
+      expect(root().querySelector('.error a')?.getAttribute('target')).toBe('_blank');
       expect(url()).toBe('/pedidos/novo');
+    });
+
+    it('asks before another attempt while one of them is in doubt', async () => {
+      await openForm();
+      type('customerName', 'Loja');
+      await choose('Parafuso');
+      click('Criar pedido');
+      await fail('/api/sales-orders', 504, undefined, 'POST');
+
+      click('Criar pedido');
+      await dialog('Voltar');
+      api().expectNone('/api/sales-orders');
+
+      click('Criar pedido');
+      await dialog('Criar mesmo assim');
+      await fail('/api/sales-orders', 404, 'product.not_found', 'POST');
+      expect(text()).toContain('Um dos produtos não existe mais.');
+      expect(text()).toContain('o pedido pode ter sido criado.');
+
+      click('Criar pedido');
+      await dialog('Voltar');
+      api().expectNone('/api/sales-orders');
+    });
+
+    it('does not offer to cancel an order on its way, nor opens it for who left', async () => {
+      await openForm();
+      type('customerName', 'Loja');
+      await choose('Parafuso');
+      click('Criar pedido');
+      await show();
+      const sent = api().expectOne('/api/sales-orders');
+      expect(has('a', 'Cancelar')).toBe(false);
+
+      await TestBed.inject(Router).navigateByUrl('/');
+      sent.flush({ ...order, status: 'Created' });
+      await show();
+      expect(url()).toBe('/');
     });
 
     it('says why the Api refused', async () => {
@@ -366,6 +438,60 @@ describe('orders', () => {
 
       expect(text()).toContain('Cancelado');
       expect(text()).not.toContain('Reservando');
+    });
+
+    it('never shows the answer of an order in the page of another', async () => {
+      await openAs('Operator', '/pedidos/o2');
+      await answer('/api/sales-orders/o2', { ...order, id: 'o2', documentNumber: 'SO-000008' });
+      click('Expedir');
+      await dialog('Expedir');
+      const sent = api().expectOne('/api/sales-orders/o2/ship');
+      await TestBed.inject(Router).navigateByUrl('/pedidos/o1');
+      await answer(ORDER, order);
+      sent.flush({ ...order, id: 'o2', documentNumber: 'SO-000008', status: 'Shipped' });
+      await show();
+
+      expect(title()).toBe('Pedido SO-000007');
+      expect(text()).not.toContain('Expedido');
+      expect(has('button', 'Expedir')).toBe(true);
+    });
+
+    it('shows the newest of two readings, whatever arrives first', async () => {
+      await openAs('Operator', '/pedidos/o1');
+      await answer(ORDER, order);
+      click('Atualizar');
+      await show();
+      const old = api().expectOne(ORDER);
+      click('Expedir');
+      await dialog('Expedir');
+      await fail(`${ORDER}/ship`, 504, undefined, 'POST');
+      const newest = api().expectOne(ORDER);
+      old.flush(order);
+      await show();
+      newest.flush({ ...order, status: 'Shipped' });
+      await show();
+
+      expect(text()).toContain('O estoque saiu');
+    });
+
+    it.each([
+      ['Reserved', true],
+      ['AwaitingStock', false],
+    ] as const)('says that cancelling %s gives stock back: %s', async (status, givesBack) => {
+      await openAs('Operator', '/pedidos/o1');
+      await answer(ORDER, { ...order, status });
+      click('Cancelar pedido');
+
+      expect((await dialog('Voltar')).includes('volta para o saldo disponível')).toBe(givesBack);
+    });
+
+    it('says that it was refreshed, even if nothing changed', async () => {
+      await openAs('Buyer', '/pedidos/o1');
+      await answer(ORDER, order);
+      click('Atualizar');
+      await answer(ORDER, order);
+
+      expect(text()).toContain('Atualizado às');
     });
 
     it('ships only after the confirmation', async () => {

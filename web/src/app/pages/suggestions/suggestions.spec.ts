@@ -93,8 +93,8 @@ describe('purchase suggestions', () => {
   });
 
   it.each([
-    [422, 'purchase_suggestion.already_decided', 'Outra pessoa já decidiu'],
-    [409, 'purchase_suggestion.concurrency_conflict', 'Outra pessoa já decidiu'],
+    [422, 'purchase_suggestion.already_decided', 'já tinha sido decidida'],
+    [409, 'purchase_suggestion.concurrency_conflict', 'já tinha sido decidida'],
     [0, undefined, 'Não deu para confirmar'],
     [500, 'any', 'Não deu para confirmar'],
   ])('reads the list again after the failure %s %s', async (status, code, message) => {
@@ -133,6 +133,36 @@ describe('purchase suggestions', () => {
 
     expect(text()).toContain('não está respondendo');
     expect(text()).not.toContain('Nenhuma compra');
+  });
+
+  it('reads the list again even if it was loading when the decision arrived', async () => {
+    await openAs('Buyer', '/sugestoes');
+    await answer(OPEN, pageOf([open]));
+    press('Aprovar a compra de Parafuso');
+    await dialog('Aprovar');
+    const sent = api().expectOne('/api/purchase-suggestions/s1/approve');
+    follow('Todas');
+    await show();
+    const old = api().expectOne('/api/purchase-suggestions?page=1');
+    sent.flush(approved);
+    await show();
+
+    expect(old.cancelled).toBe(true);
+    await answer('/api/purchase-suggestions?page=1', pageOf([approved]));
+    expect(root().querySelector('li button')).toBeNull();
+  });
+
+  it('forgets the last decision in another filter', async () => {
+    await openAs('Buyer', '/sugestoes');
+    await answer(OPEN, pageOf([open]));
+    press('Aprovar a compra de Parafuso');
+    await dialog('Aprovar');
+    await answer('/api/purchase-suggestions/s1/approve', approved, 'POST');
+    await answer(OPEN, pageOf([]));
+    follow('Rejeitadas');
+    await answer('/api/purchase-suggestions?page=1&status=Rejected', pageOf([]));
+
+    expect(text()).not.toContain('aprovada.');
   });
 
   it('does nothing in the page that the person went to while it was sending', async () => {

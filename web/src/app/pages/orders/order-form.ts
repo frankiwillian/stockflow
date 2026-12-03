@@ -31,9 +31,9 @@ import { Router, RouterLink } from '@angular/router';
 import { debounceTime, filter, firstValueFrom, map } from 'rxjs';
 import { messageOf, wasRefused } from '../../api-error';
 import { Order, Paged, Product } from '../../shared/api';
+import { Confirm } from '../../shared/confirm';
 import { FocusInvalid } from '../../shared/focus-invalid';
 import { positiveInteger, readInteger, refuse, text } from '../../shared/form-rules';
-import { lastValue } from '../../shared/last-value';
 import { LoadState } from '../../shared/load-state';
 
 /** The most that the Api accepts. */
@@ -64,12 +64,13 @@ type Line = FormGroup<{ product: FormControl<Product>; quantity: FormControl<str
 export class OrderForm {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly confirm = inject(Confirm);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
   protected readonly isSending = signal(false);
   protected readonly error = signal('');
-  /** It may have been saved, so sending again could sell twice. */
+  /** One of the attempts may have been saved, so another could sell twice. It stays until the person leaves. */
   protected readonly isUncertain = signal(false);
 
   protected readonly items = new FormArray<Line>([]);
@@ -89,23 +90,24 @@ export class OrderForm {
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly lines = viewChild<ElementRef<HTMLElement>>('lines');
 
-  private readonly term = toSignal(
-    this.form.controls.search.valueChanges.pipe(
-      filter((value) => typeof value === 'string'),
-      map((value) => value.trim()),
-      debounceTime(300),
-    ),
-    { initialValue: '' },
+  private readonly typing = this.form.controls.search.valueChanges.pipe(
+    filter((value) => typeof value === 'string'),
+    map((value) => value.trim()),
   );
+  private readonly typed = toSignal(this.typing, { initialValue: '' });
+  private readonly term = toSignal(this.typing.pipe(debounceTime(300)), { initialValue: '' });
   protected readonly products = httpResource<Paged<Product>>(() => ({
     url: '/api/products',
     params: { page: 1, ...(this.term() && { search: this.term() }) },
   }));
-  protected readonly found = lastValue(this.products);
+  /** Only for what is written now: a quick Enter would choose a product of the search before. */
+  protected readonly found = computed(() =>
+    this.typed() === this.term() && this.products.hasValue() ? this.products.value() : undefined,
+  );
   /** Why the product may not be among the options. */
   protected readonly searchNote = computed(() => {
     const found = this.found();
-    if (!found || this.products.isLoading()) {
+    if (!found) {
       return '';
     }
     if (!found.totalCount) {
@@ -154,13 +156,12 @@ export class OrderForm {
   }
 
   protected async create(): Promise<void> {
-    if (this.form.invalid || this.isSending()) {
+    if (this.form.invalid || this.isSending() || !(await this.canRisk())) {
       return;
     }
 
     this.isSending.set(true);
     this.error.set('');
-    this.isUncertain.set(false);
     try {
       const order = await firstValueFrom(
         this.http.post<Order>('/api/sales-orders', {
@@ -176,19 +177,30 @@ export class OrderForm {
         await this.router.navigate(['/pedidos', order.id], { replaceUrl: true });
       }
     } catch (error) {
-      const refused = wasRefused(error);
-      this.isUncertain.set(!refused);
-      this.error.set(
-        refused
-          ? messageOf(error, {
-              'product.not_found':
-                'Um dos produtos não existe mais. Tire-o do pedido e tente de novo.',
-            })
-          : 'Não deu para confirmar, e o pedido pode ter sido criado.',
-      );
+      if (wasRefused(error)) {
+        this.error.set(
+          messageOf(error, {
+            'product.not_found':
+              'Um dos produtos não existe mais. Tire-o do pedido e tente de novo.',
+          }),
+        );
+      } else {
+        this.isUncertain.set(true);
+      }
     } finally {
       this.isSending.set(false);
     }
+  }
+
+  private async canRisk(): Promise<boolean> {
+    return (
+      !this.isUncertain() ||
+      (await this.confirm.ask({
+        title: 'Criar outro pedido?',
+        text: 'O pedido que você já enviou pode ter sido criado. Se ele estiver na lista, este seria uma segunda venda.',
+        action: 'Criar mesmo assim',
+      }))
+    );
   }
 
   private checkSearch({ value }: AbstractControl<string | Product>) {

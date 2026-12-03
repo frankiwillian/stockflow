@@ -1,6 +1,15 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -29,7 +38,7 @@ const FILTERS: readonly FilterOption<SuggestionStatus>[] = [
   { param: 'todas', text: 'Todas' },
 ];
 
-const ALREADY_DECIDED = 'Outra pessoa já decidiu esta sugestão, e a decisão dela vale.';
+const ALREADY_DECIDED = 'Esta sugestão já tinha sido decidida, e a primeira decisão vale.';
 const MESSAGES = {
   'purchase_suggestion.already_decided': ALREADY_DECIDED,
   'purchase_suggestion.concurrency_conflict': ALREADY_DECIDED,
@@ -62,7 +71,10 @@ export class SuggestionsPage {
   protected readonly status = STATUS;
   protected readonly filters = FILTERS;
   protected readonly filter = computed(() => optionOf(FILTERS, this.situacao()));
+  /** Asks for the list again, even while it is loading: that one may be from before the decision. */
+  private readonly attempts = signal(0);
   protected readonly suggestions = httpResource<Paged<Suggestion>>(() => {
+    this.attempts();
     const { status } = this.filter();
     return {
       url: '/api/purchase-suggestions',
@@ -72,9 +84,12 @@ export class SuggestionsPage {
   protected readonly result = lastValue(this.suggestions);
 
   protected readonly isSending = signal(false);
-  protected readonly error = signal('');
+  protected readonly error = linkedSignal({ source: this.filter, computation: () => '' });
   /** The last one decided here. */
-  protected readonly decided = signal<Suggestion | null>(null);
+  protected readonly decided = linkedSignal<unknown, Suggestion | null>({
+    source: this.filter,
+    computation: () => null,
+  });
 
   private readonly outcome = viewChild.required<ElementRef<HTMLElement>>('outcome');
 
@@ -107,7 +122,7 @@ export class SuggestionsPage {
     }
     // The suggestion leaves the list, with the button that was used.
     this.outcome().nativeElement.focus();
-    this.suggestions.reload();
+    this.attempts.update((attempts) => attempts + 1);
   }
 }
 

@@ -58,13 +58,16 @@ export class OrderPage {
   protected readonly status = ORDER_STATUS;
   protected readonly order = httpResource<Order>(() => orderUrl(this.id()));
   protected readonly isSending = signal(false);
-  protected readonly error = signal('');
-  protected readonly done = signal('');
+  protected readonly error = linkedSignal({ source: this.id, computation: () => '' });
+  protected readonly done = linkedSignal({ source: this.id, computation: () => '' });
 
   private readonly now = viewChild<ElementRef<HTMLElement>>('now');
   private readonly current = computed(() =>
     this.order.hasValue() ? this.order.value() : undefined,
   );
+  /** Each reading has a number, so an older one never takes the place of a newer one. */
+  private lastReading = 0;
+  private shownReading = 0;
   private readonly looks = linkedSignal({ source: this.id, computation: () => 0 });
   /** While the Worker is about to reserve, the page looks for the change by itself. */
   protected readonly isFollowing = computed(
@@ -87,6 +90,8 @@ export class OrderPage {
     const failure = await this.update();
     if (failure) {
       this.error.set(messageOf(failure));
+    } else {
+      this.done.set(`Atualizado às ${new Date().toLocaleTimeString('pt-BR')}.`);
     }
     // Follows again: the Worker may be back.
     this.looks.set(0);
@@ -115,18 +120,25 @@ export class OrderPage {
       return;
     }
 
+    const id = this.id();
     this.isSending.set(true);
     this.error.set('');
     this.done.set('');
     try {
-      const order = await firstValueFrom(
-        this.http.post<Order>(`${orderUrl(this.id())}/${action}`, null),
-      );
+      const order = await firstValueFrom(this.http.post<Order>(`${orderUrl(id)}/${action}`, null));
+      // The same page shows another order when the address changes.
+      if (this.id() !== id) {
+        return;
+      }
+      this.shownReading = ++this.lastReading;
       this.order.set(order);
       if (order.status === 'AwaitingStock') {
         this.done.set('O saldo ainda não é suficiente.');
       }
     } catch (error) {
+      if (this.id() !== id) {
+        return;
+      }
       // Repeating any of them is safe: the Api does it only once.
       this.error.set(
         wasRefused(error)
@@ -155,13 +167,14 @@ export class OrderPage {
 
   /** Reads the order again, and keeps the one on the screen if it fails. Returns the failure. */
   private async update(): Promise<unknown> {
-    const before = this.current();
+    const id = this.id();
+    const reading = ++this.lastReading;
     try {
       const now = await firstValueFrom(
-        this.http.get<Order>(orderUrl(this.id())).pipe(takeUntilDestroyed(this.destroyRef)),
+        this.http.get<Order>(orderUrl(id)).pipe(takeUntilDestroyed(this.destroyRef)),
       );
-      // Something newer may have arrived first, such as the answer of an action.
-      if (this.current() === before) {
+      if (this.id() === id && reading > this.shownReading) {
+        this.shownReading = reading;
         this.order.set(now);
       }
       return null;
