@@ -21,3 +21,9 @@ public sealed class ConflictException(string code, string message, Exception? in
 {
     public string Code { get; } = code;
 }
+
+/// <summary>The password or the refresh token was refused (HTTP 401). The message never says which part is wrong.</summary>
+public sealed class AuthenticationFailedException(string code, string message) : Exception(message)
+{
+    public string Code { get; } = code;
+}

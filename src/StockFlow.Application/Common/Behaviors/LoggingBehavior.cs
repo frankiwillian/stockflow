@@ -7,7 +7,7 @@ namespace StockFlow.Application.Common.Behaviors;
 
 /// <summary>
 /// Logs the name of each request and how long it took. Never the request content, which may carry
-/// personal data. Expected rejections (validation, not found, conflict, business rule, cancellation)
+/// personal data. Expected rejections (validation, refused login, not found, conflict, business rule, cancellation)
 /// are logged as information, anything else as a warning; both are rethrown, because the Api decides
 /// the HTTP answer and logs unexpected errors.
 /// </summary>
@@ -48,6 +48,7 @@ internal sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavi
         is RequestValidationException
         or NotFoundException
         or ConflictException
+        or AuthenticationFailedException
         or DomainException
         or OperationCanceledException;
 }

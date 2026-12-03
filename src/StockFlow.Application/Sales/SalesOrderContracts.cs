@@ -53,7 +53,7 @@ public sealed record SalesOrderResponse
     /// <example>2026-12-02T09:00:00-03:00</example>
     public DateTimeOffset CreatedAt { get; init; }
 
-    /// <example>anonymous</example>
+    /// <example>operador</example>
     public required string CreatedBy { get; init; }
 
     /// <summary>When the status last changed.</summary>
@@ -61,7 +61,7 @@ public sealed record SalesOrderResponse
     public DateTimeOffset StatusChangedAt { get; init; }
 
     /// <summary>Who changed the status last.</summary>
-    /// <example>anonymous</example>
+    /// <example>operador</example>
     public required string StatusChangedBy { get; init; }
 
     internal static SalesOrderResponse From(SalesOrder order) => new()
