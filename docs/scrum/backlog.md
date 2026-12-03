@@ -170,7 +170,7 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 - [ ] Chave de cache separada por tenant
 
 ### S4-04 · Job noturno de recálculo
-`type:feature` `area:infra` `sp:3`
+`type:feature` `area:infra` `sp:5`
 - [ ] Hangfire com dashboard protegido
 - [ ] Job diário recalculando demanda média, desvio, ES, PP, EOQ e curva ABC de todos os produtos
 - [ ] O job cria a sugestão de compra dos produtos no PP ou abaixo dele que não geraram uma: PP que subiu e passou do saldo, ou produto sem movimentação. Sem repetir uma sugestão aberta nem uma já decidida para a mesma falta (limite deixado pela S3-04)
