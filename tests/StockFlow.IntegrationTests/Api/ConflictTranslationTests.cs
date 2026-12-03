@@ -24,8 +24,8 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
     public async Task ConcurrentStockChange_ShouldBecomeConcurrencyConflict()
     {
         var product = await CreateProductAsync();
-        await using var first = Services.CreateAsyncScope();
-        await using var second = Services.CreateAsyncScope();
+        await using var first = Services.CreateCompanyScope();
+        await using var second = Services.CreateCompanyScope();
         var firstStock = first.ServiceProvider.GetRequiredService<IStockRepository>();
         var secondStock = second.ServiceProvider.GetRequiredService<IStockRepository>();
         var firstItem = (await firstStock.GetByProductIdAsync(product.Id, Ct))!;
@@ -47,8 +47,8 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
         // Both requests see 5 available, so the domain lets each reserve; only one can win.
         var product = await CreateProductAsync();
         await ReceiveAsync(product.Id, 5);
-        await using var first = Services.CreateAsyncScope();
-        await using var second = Services.CreateAsyncScope();
+        await using var first = Services.CreateCompanyScope();
+        await using var second = Services.CreateCompanyScope();
         var firstOrder = await NewReservedOrderAsync(first, product.Id, 4);
         var secondOrder = await NewReservedOrderAsync(second, product.Id, 3);
         firstOrder.Status.ShouldBe(SalesOrderStatus.Reserved);
@@ -59,7 +59,7 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
             second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
 
         exception.Code.ShouldBe("stock.concurrency_conflict");
-        await using var read = Services.CreateAsyncScope();
+        await using var read = Services.CreateCompanyScope();
         var item = (await read.ServiceProvider.GetRequiredService<IStockRepository>().GetByProductIdAsync(product.Id, Ct))!;
         item.Reserved.ShouldBe(4);
         (await read.ServiceProvider.GetRequiredService<ISalesOrderRepository>().GetByIdAsync(secondOrder.Id, Ct)).ShouldBeNull();
@@ -70,7 +70,7 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
     {
         var product = await CreateProductAsync();
         Guid orderId;
-        await using (var setup = Services.CreateAsyncScope())
+        await using (var setup = Services.CreateCompanyScope())
         {
             var order = await NewReservedOrderAsync(setup, product.Id, 3);
             order.Status.ShouldBe(SalesOrderStatus.AwaitingStock);
@@ -79,8 +79,8 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
         }
 
         await ReceiveAsync(product.Id, 5);
-        await using var reserving = Services.CreateAsyncScope();
-        await using var cancelling = Services.CreateAsyncScope();
+        await using var reserving = Services.CreateCompanyScope();
+        await using var cancelling = Services.CreateCompanyScope();
         var reservingOrder = (await reserving.ServiceProvider.GetRequiredService<ISalesOrderRepository>().GetByIdAsync(orderId, Ct))!;
         var reservingStock = (await reserving.ServiceProvider.GetRequiredService<IStockRepository>().GetByProductIdAsync(product.Id, Ct))!;
         var cancellingOrder = (await cancelling.ServiceProvider.GetRequiredService<ISalesOrderRepository>().GetByIdAsync(orderId, Ct))!;
@@ -94,7 +94,7 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
             reserving.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
 
         exception.Code.ShouldBe("sales_order.concurrency_conflict");
-        await using var read = Services.CreateAsyncScope();
+        await using var read = Services.CreateCompanyScope();
         (await read.ServiceProvider.GetRequiredService<IStockRepository>().GetByProductIdAsync(product.Id, Ct))!.Reserved.ShouldBe(0);
     }
 
@@ -112,7 +112,7 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
 
     private async Task ReceiveAsync(Guid productId, int quantity)
     {
-        await using var scope = Services.CreateAsyncScope();
+        await using var scope = Services.CreateCompanyScope();
         var stock = scope.ServiceProvider.GetRequiredService<IStockRepository>();
         var item = (await stock.GetByProductIdAsync(productId, Ct))!;
         stock.AddMovement(item.Receive(quantity, User, Now));
@@ -124,8 +124,8 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
     {
         // Both requests passed the "SKU exists?" check before either saved.
         var sku = Sku.Create(UniqueSku());
-        await using var first = Services.CreateAsyncScope();
-        await using var second = Services.CreateAsyncScope();
+        await using var first = Services.CreateCompanyScope();
+        await using var second = Services.CreateCompanyScope();
 
         first.ServiceProvider.GetRequiredService<IProductRepository>().Add(Product.Create(sku, "Primeiro", 1m, 1));
         await first.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
@@ -141,8 +141,8 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
     public async Task DeleteRacingWithMovement_ShouldBecomeConflict()
     {
         var product = await CreateProductAsync();
-        await using var deleting = Services.CreateAsyncScope();
-        await using var moving = Services.CreateAsyncScope();
+        await using var deleting = Services.CreateCompanyScope();
+        await using var moving = Services.CreateCompanyScope();
         var deletingStock = deleting.ServiceProvider.GetRequiredService<IStockRepository>();
         var deletingProducts = deleting.ServiceProvider.GetRequiredService<IProductRepository>();
         var item = (await deletingStock.GetByProductIdAsync(product.Id, Ct))!;
@@ -166,8 +166,8 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
         var product = await CreateProductAsync();
         var suggestion = PurchaseSuggestion.Create(product.Id, 276, 110, 110, Now);
         await AddSuggestionAsync(suggestion);
-        await using var approving = Services.CreateAsyncScope();
-        await using var rejecting = Services.CreateAsyncScope();
+        await using var approving = Services.CreateCompanyScope();
+        await using var rejecting = Services.CreateCompanyScope();
         var approved = (await approving.ServiceProvider.GetRequiredService<IPurchaseSuggestionRepository>().GetByIdAsync(suggestion.Id, Ct))!;
         var rejected = (await rejecting.ServiceProvider.GetRequiredService<IPurchaseSuggestionRepository>().GetByIdAsync(suggestion.Id, Ct))!;
 
@@ -196,7 +196,7 @@ public class ConflictTranslationTests(SqlServerFixture database) : ApiTestBase(d
 
     private async Task AddSuggestionAsync(PurchaseSuggestion suggestion)
     {
-        await using var scope = Services.CreateAsyncScope();
+        await using var scope = Services.CreateCompanyScope();
         scope.ServiceProvider.GetRequiredService<IPurchaseSuggestionRepository>().Add(suggestion);
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
     }

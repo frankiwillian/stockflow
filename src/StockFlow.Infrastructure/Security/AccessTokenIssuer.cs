@@ -19,6 +19,7 @@ public static class AccessTokenClaims
     public const string UserName = JwtRegisteredClaimNames.Name;
     public const string Role = "role";
     public const string SessionId = JwtRegisteredClaimNames.Sid;
+    public const string CompanyId = "company";
 }
 
 /// <summary>
@@ -47,6 +48,7 @@ internal sealed class AccessTokenIssuer(JwtSigningKey key, TimeProvider clock) :
             Claims = new Dictionary<string, object>
             {
                 [AccessTokenClaims.UserId] = user.Id.ToString(),
+                [AccessTokenClaims.CompanyId] = user.CompanyId.ToString(),
                 [AccessTokenClaims.UserName] = user.UserName,
                 [AccessTokenClaims.Role] = user.Role.ToString(),
                 [AccessTokenClaims.SessionId] = sessionId.ToString(),

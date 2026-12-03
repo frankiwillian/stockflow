@@ -7,7 +7,7 @@ namespace StockFlow.Infrastructure.Persistence.Configurations;
 internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     /// <summary>Name of the unique SKU index; the unit of work uses it to report duplicate SKUs.</summary>
-    public const string SkuIndexName = "IX_Products_Sku";
+    public const string SkuIndexName = "IX_Products_TenantId_Sku";
 
     private static readonly int DecimalScale = Product.MaxDecimalPlaces;
 
@@ -17,13 +17,14 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.OwnedByTenant();
 
         builder.Property(p => p.Sku)
             .HasConversion(sku => sku.Value, value => Sku.Create(value))
             .HasMaxLength(Sku.MaxLength)
             .IsUnicode(false)
             .IsRequired();
-        builder.HasIndex(p => p.Sku).IsUnique().HasDatabaseName(SkuIndexName);
+        builder.HasIndex(TenantOwnership.TenantId, nameof(Product.Sku)).IsUnique().HasDatabaseName(SkuIndexName);
 
         builder.Property(p => p.Name).HasMaxLength(Product.NameMaxLength).IsRequired();
         builder.Property(p => p.UnitCost).HasPrecision(18, DecimalScale);

@@ -164,7 +164,7 @@ public sealed class MessagingTests(SqlServerFixture database, RabbitMqFixture br
     }
 
     private static Task PublishAsync(IHost host, SomethingHappened integrationEvent, string? correlationId = null) =>
-        host.Services.GetRequiredService<RabbitMqEventPublisher>().PublishAsync(OutboxMessage.From(integrationEvent, correlationId), Ct);
+        host.Services.GetRequiredService<RabbitMqEventPublisher>().PublishAsync(OutboxMessage.From(integrationEvent, TestCompanies.First, correlationId), Ct);
 
     [Fact]
     public async Task Publish_ShouldDeliverTheEventToTheConsumer()
@@ -325,6 +325,8 @@ public sealed class MessagingTests(SqlServerFixture database, RabbitMqFixture br
         dead.BasicProperties.MessageId.ShouldBe(sent.EventId.ToString());
         dead.BasicProperties.Type.ShouldBe(SomethingHappened.EventType);
         dead.BasicProperties.CorrelationId.ShouldBe("request-42");
+        var tenant = dead.BasicProperties.Headers!["x-stockflow-tenant"].ShouldBeOfType<byte[]>();
+        Encoding.UTF8.GetString(tenant).ShouldBe(TestCompanies.First.ToString());
         var error = dead.BasicProperties.Headers!["x-stockflow-error"].ShouldBeOfType<byte[]>();
         Encoding.UTF8.GetString(error).ShouldBe(nameof(InvalidOperationException));
 
@@ -339,7 +341,7 @@ public sealed class MessagingTests(SqlServerFixture database, RabbitMqFixture br
         var inbox = new Inbox();
         using var host = await StartHostAsync(inbox);
 
-        await broker.SendRawAsync(_queue, "not json"u8.ToArray(), Ct);
+        await broker.SendRawAsync(_queue, "not json"u8.ToArray(), TestCompanies.First.ToString(), Ct);
 
         var dead = await broker.TakeAsync(RabbitMqTopology.DeadLetterQueue(_queue), Ct);
         Encoding.UTF8.GetString(dead.Body.Span).ShouldBe("not json");
@@ -349,6 +351,26 @@ public sealed class MessagingTests(SqlServerFixture database, RabbitMqFixture br
         var sent = SomethingHappened.New();
         await PublishAsync(host, sent);
         (await inbox.ConsumedBy(nameof(FirstConsumer))).ShouldBe(sent);
+        await host.StopAsync(Ct);
+    }
+
+    // Guessing the company could change the data of the wrong one.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-an-id")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task Message_WithoutAValidCompany_ShouldGoStraightToTheDeadLetterQueue(string? tenant)
+    {
+        var inbox = new Inbox();
+        using var host = await StartHostAsync(inbox);
+
+        await broker.SendRawAsync(_queue, EventSerializer.Serialize(SomethingHappened.New()), tenant, Ct);
+
+        var dead = await broker.TakeAsync(RabbitMqTopology.DeadLetterQueue(_queue), Ct);
+        var error = dead.BasicProperties.Headers!["x-stockflow-error"].ShouldBeOfType<byte[]>();
+        Encoding.UTF8.GetString(error).ShouldBe(nameof(UnreadableEventException));
+        inbox.Attempts(nameof(FirstConsumer)).ShouldBe(0);
         await host.StopAsync(Ct);
     }
 

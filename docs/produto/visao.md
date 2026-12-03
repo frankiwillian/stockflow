@@ -144,6 +144,14 @@ Toda ação exige login, e cada pessoa tem um perfil:
 - O nome do usuário assina as movimentações, os pedidos e as decisões de compra. O que o sistema faz sozinho é assinado por `system`, um nome que ninguém pode ter.
 - Os registros feitos antes de existir login continuam assinados por `anonymous`.
 
+### Empresas
+- Cada produto, saldo, movimentação, pedido e sugestão de compra pertence a uma empresa. Cada pessoa também, e só a uma.
+- Ninguém vê nem altera os dados de outra empresa, qualquer que seja o perfil. Para quem é de fora, um registro de outra empresa não existe.
+- O **SKU** é único por empresa. O **nome de usuário** é único no sistema todo, porque o login não pergunta a empresa.
+- Os **pedidos** são numerados por empresa, a partir do `SO-000001`. A numeração pode ter falhas, mas nunca se repete dentro da empresa.
+- O custo de pedido e a taxa de manutenção ainda valem para todas as empresas.
+- Não há cadastro de empresas: a primeira nasce com o primeiro gestor.
+
 ## Glossário
 | Termo | Significado |
 |---|---|

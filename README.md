@@ -143,6 +143,12 @@ dotnet ef migrations add <Nome> -p src/StockFlow.Infrastructure -s src/StockFlow
 
 O teste `Migrations_ShouldMatchModel` falha se o modelo mudar sem uma migration nova.
 
+Se o seu banco é de antes de existirem empresas, a migration `AddCompanies` põe tudo o que já havia na "Empresa 1", a mesma do `gestor`. Uma mensagem publicada pela versão antiga não diz a empresa e iria para a `<fila>.dead`. Por isso, atualize nesta ordem:
+
+1. Pare a Api antiga.
+2. Espere uns 3 minutos com o Worker antigo ligado, até as filas (menos as `.dead`) ficarem vazias no painel do RabbitMQ.
+3. Pare o Worker antigo e suba a Api e o Worker novos.
+
 ### Worker
 O Worker publica os eventos gravados pela Api e consome os que chegam pelo RabbitMQ. Rode em outro terminal:
 
@@ -208,21 +214,22 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 | 400 | Campos inválidos (`request.validation`, com os erros por campo em `errors`) ou requisição malformada (`request.invalid`) |
 | 401 | Sem login ou com o token vencido (`auth.unauthenticated`), usuário ou senha errados (`auth.invalid_credentials`) ou refresh token que não vale mais (`auth.invalid_refresh_token`) |
 | 403 | O perfil não pode fazer isso (`auth.forbidden`) |
-| 404 | Produto, pedido ou sugestão de compra não encontrado |
+| 404 | Produto, pedido ou sugestão de compra não encontrado, ou de outra empresa |
 | 409 | SKU duplicado, produto com movimentação ou pedido, ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` ou `sales_order.invalid_status` |
 | 429 | Mais de 10 tentativas de login em um minuto (`auth.too_many_attempts`) |
 
 ### Login e perfis
-Todo endpoint exige login, menos o `/health`, o login e o refresh. Em Development, a Api cria um usuário de teste por perfil, e nada precisa ser configurado:
+Todo endpoint exige login, menos o `/health`, o login e o refresh. Em Development, a Api cria os usuários de teste, e nada precisa ser configurado:
 
-| Usuário | Perfil | O que pode fazer |
-|---|---|---|
-| `operador` | Operador (`Operator`) | Movimentar o estoque e cuidar dos pedidos de venda |
-| `comprador` | Comprador (`Buyer`) | Cadastrar produtos, ver a reposição e decidir as sugestões de compra |
-| `gestor` | Gestor (`Manager`) | Tudo, incluindo a curva ABC |
+| Usuário | Empresa | Perfil | O que pode fazer |
+|---|---|---|---|
+| `operador` | Empresa 1 | Operador (`Operator`) | Movimentar o estoque e cuidar dos pedidos de venda |
+| `comprador` | Empresa 1 | Comprador (`Buyer`) | Cadastrar produtos, ver a reposição e decidir as sugestões de compra |
+| `gestor` | Empresa 1 | Gestor (`Manager`) | Tudo, incluindo a curva ABC |
+| `gestor2` | Empresa 2 | Gestor (`Manager`) | Tudo, mas só na empresa 2 |
 
-A senha dos três é `StockFlow-demo-2026`. Ela é pública de propósito, e a Api só cria esses usuários em Development. Nunca leve um banco de Development para produção.
+A senha dos quatro é `StockFlow-demo-2026`. Ela é pública de propósito, e a Api só cria esses usuários em Development. Nunca leve um banco de Development para produção.
 
 Para entrar pelo Swagger:
 
@@ -232,12 +239,23 @@ Para entrar pelo Swagger:
 
 O token vale 15 minutos. Depois disso, a Api responde 401: entre de novo ou use o `refreshToken` em `POST /api/auth/refresh`. Para ver os perfis funcionando, entre como `operador` e chame `GET /api/reports/abc`: a resposta é 403. A tabela completa está na [visão do produto](docs/produto/visao.md#perfis-de-acesso), e as escolhas técnicas, no [ADR 0009](docs/adr/0009-login-proprio-com-jwt.md).
 
-**Fora de Development**, configure por variáveis de ambiente (`Jwt__Key`, `FirstManager__UserName`, `FirstManager__Password`):
+#### Várias empresas
+Cada usuário pertence a uma empresa e só vê os dados dela. A empresa sai do token, e nenhum endpoint a recebe como parâmetro. Para ver o isolamento no Swagger:
+
+1. Com o `gestor`, cadastre um produto e copie o `id` da resposta.
+2. Faça login com o `gestor2` e troque o token no **Authorize** (**Logout** e depois cole o novo).
+3. Chame `GET /api/products/{id}` com o `id` copiado: a resposta é 404, como se o produto não existisse. Ele também não aparece em `GET /api/products`.
+4. Cadastre um produto com o mesmo SKU: funciona, porque o SKU é único por empresa. O primeiro pedido da empresa 2 é o `SO-000001`.
+
+O Worker atende todas as empresas, e cada evento leva a sua. As escolhas estão no [ADR 0010](docs/adr/0010-multiempresa-por-coluna.md).
+
+#### Fora de Development
+Configure por variáveis de ambiente (`Jwt__Key`, `FirstManager__Company`, `FirstManager__UserName`, `FirstManager__Password`):
 
 | Chave | Obrigatória | Para quê |
 |---|---|---|
 | `Jwt:Key` | Sim | Assina os tokens. Pelo menos 32 bytes aleatórios. Sem ela, a Api não sobe |
-| `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez | Criam o primeiro gestor, se o banco não tiver nenhum usuário. A senha tem de 12 a 128 caracteres. Aplique as migrations antes (`dotnet ef database update -p src/StockFlow.Infrastructure -s src/StockFlow.Api --connection "<connection string>"`), porque só em Development a Api faz isso sozinha. Remova as duas chaves depois: com elas, a Api não sobe se o banco estiver fora |
+| `FirstManager:Company`, `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez, as três juntas | Criam a empresa e o primeiro gestor dela, se o banco não tiver nenhum usuário. Se ele já tinha produtos de antes de existirem empresas, use `Empresa 1` como nome, porque os dados estão nela. A senha tem de 12 a 128 caracteres. Aplique as migrations antes (`dotnet ef database update -p src/StockFlow.Infrastructure -s src/StockFlow.Api --connection "<connection string>"`), porque só em Development a Api faz isso sozinha. Remova as três chaves depois: com elas, a Api não sobe se o banco estiver fora |
 
 Em Development, a `Jwt:Key` é opcional: sem ela, a Api gera uma chave a cada execução, e o token antigo deixa de valer quando ela reinicia. Para manter a mesma chave:
 

@@ -20,6 +20,7 @@ internal sealed class RabbitMqEventPublisher(
             CorrelationId = message.CorrelationId,
             ContentType = "application/json",
             DeliveryMode = DeliveryModes.Persistent,
+            Headers = new Dictionary<string, object?> { [TenantHeader.Name] = TenantHeader.Format(message.TenantId) },
         };
 
         // With a consumer registered here, at least one queue must receive the event: the broker also confirms what it

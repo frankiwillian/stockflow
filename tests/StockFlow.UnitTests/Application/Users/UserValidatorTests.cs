@@ -32,6 +32,6 @@ public class UserValidatorTests
     [InlineData(128, true)]
     [InlineData(129, false)]
     public void FirstManager_ShouldCheckTheLengthOfThePassword(int length, bool valid) =>
-        new CreateFirstManagerCommandValidator().TestValidate(new CreateFirstManagerCommand("ana", new string('x', length)))
+        new CreateFirstManagerCommandValidator().TestValidate(new CreateFirstManagerCommand("Loja Centro", "ana", new string('x', length)))
             .IsValid.ShouldBe(valid);
 }

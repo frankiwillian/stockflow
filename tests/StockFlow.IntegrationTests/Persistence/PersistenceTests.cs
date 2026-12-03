@@ -4,6 +4,7 @@ using StockFlow.Domain.Products;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 using StockFlow.Infrastructure.Persistence;
+using StockFlow.Infrastructure.Persistence.Repositories;
 
 namespace StockFlow.IntegrationTests.Persistence;
 
@@ -219,18 +220,6 @@ public class PersistenceTests(SqlServerFixture database)
     }
 
     [Fact]
-    public async Task SalesOrder_NumberSequence_ShouldGiveIncreasingNumbers()
-    {
-        await using var context = database.CreateContext();
-
-        var first = await NextOrderNumberAsync(context);
-        var second = await NextOrderNumberAsync(context);
-
-        first.ShouldBeGreaterThan(0);
-        second.ShouldBeGreaterThan(first);
-    }
-
-    [Fact]
     public async Task SalesOrder_WithDuplicateNumber_ShouldBeRejected()
     {
         var item = await SaveStockItemAsync(onHand: 0);
@@ -301,9 +290,7 @@ public class PersistenceTests(SqlServerFixture database)
         balance.Reserved.ShouldBe(0);
     }
 
-    /// <summary>Same query as the repository; also proves the migration created the sequence.</summary>
-    private static async Task<int> NextOrderNumberAsync(StockFlowDbContext context) =>
-        (await context.Database.SqlQueryRaw<int>("SELECT NEXT VALUE FOR [SalesOrderNumbers] AS [Value]").ToListAsync(Ct)).Single();
+    private static Task<int> NextOrderNumberAsync(StockFlowDbContext context) => new SalesOrderRepository(context).NextNumberAsync(Ct);
 
     /// <summary>Saves an order of one unit of the item's product. With no stock, it waits for stock.</summary>
     private async Task<Guid> SaveAwaitingOrderAsync(StockItem item)
@@ -380,8 +367,8 @@ public class PersistenceTests(SqlServerFixture database)
         // ProductId must exist in Products even though the domain derives it from the stock item.
         var exception = await Should.ThrowAsync<SqlException>(() => context.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO StockMovements (Id, StockItemId, ProductId, Type, Quantity, BalanceAfter, OccurredAt, [User])
-            VALUES ({Guid.NewGuid()}, {item.Id}, {Guid.NewGuid()}, 1, 1, 1, SYSDATETIMEOFFSET(), 'test')
+            INSERT INTO StockMovements (Id, StockItemId, ProductId, Type, Quantity, BalanceAfter, OccurredAt, [User], TenantId)
+            VALUES ({Guid.NewGuid()}, {item.Id}, {Guid.NewGuid()}, 1, 1, 1, SYSDATETIMEOFFSET(), 'test', {TestCompanies.First})
             """,
             Ct));
 

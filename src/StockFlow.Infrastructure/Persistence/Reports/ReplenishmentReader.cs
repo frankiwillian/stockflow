@@ -21,7 +21,7 @@ internal sealed class ReplenishmentReader(StockFlowDbContext context) : IRepleni
         (
             SELECT ProductId, MIN(OccurredAt) AS FirstSaleAt
             FROM StockMovements
-            WHERE [Type] = @SaleType {filter}
+            WHERE TenantId = @TenantId AND [Type] = @SaleType {filter}
             GROUP BY ProductId
         ),
         SalesByDay AS
@@ -29,7 +29,7 @@ internal sealed class ReplenishmentReader(StockFlowDbContext context) : IRepleni
             SELECT ProductId, utc.[Day], -SUM(CAST(Quantity AS bigint)) AS Quantity
             FROM StockMovements
             CROSS APPLY (SELECT CAST(SWITCHOFFSET(OccurredAt, '+00:00') AS date) AS [Day]) AS utc
-            WHERE [Type] = @SaleType AND OccurredAt >= @Start AND OccurredAt < @End {filter}
+            WHERE TenantId = @TenantId AND [Type] = @SaleType AND OccurredAt >= @Start AND OccurredAt < @End {filter}
             GROUP BY ProductId, utc.[Day]
         )
         SELECT f.ProductId, f.FirstSaleAt, d.[Day], d.Quantity

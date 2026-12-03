@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using StockFlow.Application.Common;
 using StockFlow.Infrastructure.Persistence;
 
 namespace StockFlow.IntegrationTests.Persistence;
@@ -16,14 +17,15 @@ public class DapperQueriesTests(SqlServerFixture database)
             .UseSqlServer(
                 database.ConnectionString,
                 sql => sql.EnableRetryOnFailure(maxRetryCount: 2, TimeSpan.FromMilliseconds(50), errorNumbersToAdd: [FakeTransientError]))
-            .Options);
+            .Options,
+            TestCompanies.TenantOf(TestCompanies.First));
 
     /// <summary>Counts its own executions in a table, fails on the first one and answers the count after that.</summary>
     private static string FailOnce(string table, int errorNumber) =>
         $"""
         INSERT INTO [{table}] DEFAULT VALUES;
         IF (SELECT COUNT(*) FROM [{table}]) = 1 THROW {errorNumber}, 'Failed on purpose.', 1;
-        SELECT COUNT(*) FROM [{table}];
+        SELECT COUNT(*) FROM [{table}] WHERE @TenantId IS NOT NULL;
         """;
 
     private static async Task<string> CreateAttemptsTableAsync(StockFlowDbContext context)
@@ -55,5 +57,27 @@ public class DapperQueriesTests(SqlServerFixture database)
             () => context.QueryWithDapperAsync<int>(FailOnce(table, 50_002), parameters: null, Ct));
 
         exception.Number.ShouldBe(50_002);
+    }
+
+    // Dapper does not know the filter by company of EF Core.
+    [Fact]
+    public async Task QueryWithDapper_WithoutTheCompanyInTheSql_ShouldBeRefused()
+    {
+        await using var context = CreateContext();
+
+        var exception = await Should.ThrowAsync<InvalidOperationException>(
+            () => context.QueryWithDapperAsync<int>("SELECT COUNT(*) FROM Products", parameters: null, Ct));
+
+        exception.Message.ShouldContain("@TenantId");
+    }
+
+    [Fact]
+    public async Task QueryWithDapper_WithoutACompanyInTheScope_ShouldFail()
+    {
+        await using var context = new StockFlowDbContext(
+            new DbContextOptionsBuilder<StockFlowDbContext>().UseSqlServer(database.ConnectionString).Options, new TenantContext());
+
+        await Should.ThrowAsync<InvalidOperationException>(
+            () => context.QueryWithDapperAsync<int>("SELECT COUNT(*) FROM Products WHERE TenantId = @TenantId", parameters: null, Ct));
     }
 }

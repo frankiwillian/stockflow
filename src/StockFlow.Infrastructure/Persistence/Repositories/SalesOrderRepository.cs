@@ -7,8 +7,14 @@ namespace StockFlow.Infrastructure.Persistence.Repositories;
 
 internal sealed class SalesOrderRepository(StockFlowDbContext context) : ISalesOrderRepository
 {
-    // Not composable: SQL Server does not allow NEXT VALUE FOR inside the subquery EF would wrap it in.
-    private const string NextNumberSql = $"SELECT NEXT VALUE FOR [{SalesOrderConfiguration.NumberSequence}] AS [Value]";
+    // One statement, so two orders at once never take the same number. One that fails after it leaves a gap.
+    private const string NextNumberSql =
+        $$"""
+        UPDATE [{{CompanyConfiguration.Table}}]
+        SET [{{CompanyConfiguration.LastSalesOrderNumber}}] += 1
+        OUTPUT inserted.[{{CompanyConfiguration.LastSalesOrderNumber}}] AS [Value]
+        WHERE [Id] = {0}
+        """;
 
     // The owned items are loaded with the order.
     public Task<SalesOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
@@ -25,7 +31,7 @@ internal sealed class SalesOrderRepository(StockFlowDbContext context) : ISalesO
 
     public async Task<int> NextNumberAsync(CancellationToken cancellationToken)
     {
-        var values = await context.Database.SqlQueryRaw<int>(NextNumberSql).ToListAsync(cancellationToken);
+        var values = await context.Database.SqlQueryRaw<int>(NextNumberSql, context.TenantId).ToListAsync(cancellationToken);
         return values.Single();
     }
 

@@ -76,7 +76,7 @@ public abstract class ApiTestBase(string connectionString) : IAsyncDisposable
     /// <summary>Enters as the manager, who can call everything.</summary>
     protected HttpClient Client => _client ??= _factory.CreateClientAs(UserRole.Manager);
 
-    protected HttpClient CreateClientAs(UserRole role) => _factory.CreateClientAs(role);
+    protected HttpClient CreateClientAs(UserRole role, Guid? companyId = null) => _factory.CreateClientAs(role, companyId);
 
     protected HttpClient CreateAnonymousClient() => _factory.CreateClient();
 

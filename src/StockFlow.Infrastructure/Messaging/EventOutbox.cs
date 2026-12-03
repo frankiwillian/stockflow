@@ -4,9 +4,9 @@ using StockFlow.Infrastructure.Persistence;
 
 namespace StockFlow.Infrastructure.Messaging;
 
-internal sealed class EventOutbox(StockFlowDbContext context, CorrelationContext correlation) : IEventOutbox
+internal sealed class EventOutbox(StockFlowDbContext context, TenantContext tenant, CorrelationContext correlation) : IEventOutbox
 {
     public void Add<TEvent>(TEvent integrationEvent)
         where TEvent : IIntegrationEvent =>
-        context.OutboxMessages.Add(OutboxMessage.From(integrationEvent, correlation.CorrelationId));
+        context.OutboxMessages.Add(OutboxMessage.From(integrationEvent, tenant.TenantId, correlation.CorrelationId));
 }

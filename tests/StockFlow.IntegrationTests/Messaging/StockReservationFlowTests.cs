@@ -105,7 +105,7 @@ public sealed class StockReservationFlowTests(IsolatedDatabaseFixture database, 
         var created = await CreateOrderAsync(product.Id, 3);
         await CreateOrderAsync(other.Id, 3);
 
-        await using var scope = Services.CreateAsyncScope();
+        await using var scope = Services.CreateCompanyScope();
         var pending = await scope.ServiceProvider.GetRequiredService<ISalesOrderRepository>()
             .ListPendingReservationAsync([product.Id], Ct);
 

@@ -17,9 +17,10 @@ public sealed class User
     // Names that already sign records with no person behind them: the Worker, and the Api before it had a login.
     private static readonly string[] ReservedUserNames = ["system", "anonymous"];
 
-    private User(Guid id, string userName, UserRole role, string passwordHash, DateTimeOffset createdAt)
+    private User(Guid id, Guid companyId, string userName, UserRole role, string passwordHash, DateTimeOffset createdAt)
     {
         Id = id;
+        CompanyId = companyId;
         UserName = userName;
         Role = role;
         PasswordHash = passwordHash;
@@ -35,6 +36,9 @@ public sealed class User
 
     public Guid Id { get; }
 
+    /// <summary>The only company whose data this person sees.</summary>
+    public Guid CompanyId { get; }
+
     /// <summary>In lower case.</summary>
     public string UserName { get; }
 
@@ -44,7 +48,7 @@ public sealed class User
 
     public DateTimeOffset CreatedAt { get; }
 
-    public static User Create(string userName, UserRole role, string passwordHash, DateTimeOffset createdAt)
+    public static User Create(Guid companyId, string userName, UserRole role, string passwordHash, DateTimeOffset createdAt)
     {
         var normalized = NormalizeUserName(userName);
         if (normalized.Length is 0 or > UserNameMaxLength || normalized.AsSpan().ContainsAnyExcept(AllowedInUserName))
@@ -65,8 +69,9 @@ public sealed class User
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        ArgumentOutOfRangeException.ThrowIfEqual(companyId, Guid.Empty);
 
-        return new User(Guid.CreateVersion7(), normalized, role, passwordHash, createdAt);
+        return new User(Guid.CreateVersion7(), companyId, normalized, role, passwordHash, createdAt);
     }
 
 #pragma warning disable CA1308 // Lower case is how the name is stored and shown, not a step of a comparison.

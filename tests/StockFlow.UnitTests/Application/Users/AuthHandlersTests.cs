@@ -10,6 +10,7 @@ public class AuthHandlersTests
 {
     private const string Password = "a right password";
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid CompanyId = Guid.NewGuid();
 
     private readonly Mock<IUserRepository> users = new();
     private readonly Mock<IUserSessionRepository> sessions = new();
@@ -17,7 +18,7 @@ public class AuthHandlersTests
     private readonly Mock<IAccessTokenIssuer> accessTokens = new();
     private readonly Mock<IUnitOfWork> unitOfWork = new();
     private readonly FixedTimeProvider clock = new(Now);
-    private readonly User user = User.Create("comprador", UserRole.Buyer, "hash", Now.AddDays(-1));
+    private readonly User user = User.Create(CompanyId, "comprador", UserRole.Buyer, "hash", Now.AddDays(-1));
 
     public AuthHandlersTests()
     {

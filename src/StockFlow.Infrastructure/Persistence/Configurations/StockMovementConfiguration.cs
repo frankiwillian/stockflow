@@ -13,6 +13,7 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
 
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.OwnedByTenant();
 
         // Properties are get-only in the domain, so each one is mapped explicitly (EF uses the backing fields).
         builder.Property(m => m.StockItemId);
@@ -36,10 +37,11 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
             .HasForeignKey(m => m.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Paged history of one item, newest first (S1-04).
-        builder.HasIndex(m => new { m.StockItemId, m.OccurredAt });
+        // Paged history of one item, newest first (S1-04). The owner goes along because the filter reads it.
+        builder.HasIndex(m => new { m.StockItemId, m.OccurredAt }).IncludeProperties(TenantOwnership.TenantId);
 
-        // Sales of a period, summed by product (S2-04). The included columns answer the query without reading the table.
-        builder.HasIndex(m => new { m.Type, m.OccurredAt }).IncludeProperties(m => new { m.ProductId, m.Quantity });
+        // Sales of a company in a period, summed by product (S2-04). The included columns answer the query without reading the table.
+        builder.HasIndex(TenantOwnership.TenantId, nameof(StockMovement.Type), nameof(StockMovement.OccurredAt))
+            .IncludeProperties(nameof(StockMovement.ProductId), nameof(StockMovement.Quantity));
     }
 }

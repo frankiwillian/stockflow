@@ -58,7 +58,7 @@ public sealed class AbcReportReaderTests : IClassFixture<IsolatedDatabaseFixture
 
     private async Task<ProductSales> ReadAsync(Product product)
     {
-        await using var scope = _services.CreateAsyncScope();
+        await using var scope = _services.CreateCompanyScope();
         var sales = await scope.ServiceProvider.GetRequiredService<IAbcReportReader>().ListSalesAsync(FirstDay, LastDay, Ct);
         return sales.Where(row => row.ProductId == product.Id).ShouldHaveSingleItem();
     }

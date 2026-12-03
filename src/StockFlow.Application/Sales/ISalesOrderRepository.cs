@@ -15,7 +15,7 @@ public interface ISalesOrderRepository
     /// </summary>
     Task<IReadOnlyList<SalesOrder>> ListPendingReservationAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
 
-    /// <summary>Next value of the order number sequence. A number taken by a save that fails is lost: gaps are expected.</summary>
+    /// <summary>Next order number of the company. A number taken by a save that fails is lost: gaps are expected.</summary>
     Task<int> NextNumberAsync(CancellationToken cancellationToken);
 
     void Add(SalesOrder order);

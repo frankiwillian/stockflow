@@ -181,16 +181,20 @@ internal sealed class EventConsumerService(
         CancellationToken stoppingToken)
     {
         var properties = delivery.BasicProperties;
+        var tenantId = TenantHeader.TryRead(properties);
         using var scope = logger.BeginScope(new Dictionary<string, object?>
         {
             ["CorrelationId"] = properties.CorrelationId,
             ["EventId"] = properties.MessageId,
+            ["TenantId"] = tenantId,
             ["Queue"] = subscription.Queue,
         });
 
         try
         {
-            await subscription.DispatchAsync(services, delivery.Body, properties.CorrelationId, stoppingToken);
+            // Never guessed, and a retry would not help.
+            var tenant = tenantId ?? throw new UnreadableEventException($"The message has no valid company in the '{TenantHeader.Name}' header.");
+            await subscription.DispatchAsync(services, delivery.Body, tenant, properties.CorrelationId, stoppingToken);
             ConsumerLog.Consumed(logger, subscription.EventType, subscription.Queue);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
@@ -219,16 +223,23 @@ internal sealed class EventConsumerService(
     /// </summary>
     private Task MoveAsync(string queue, BasicDeliverEventArgs delivery, int retries, Exception exception)
     {
+        // Only the type of the error: the message may carry personal data, and the log has the rest.
+        var headers = new Dictionary<string, object?>
+        {
+            [RetriesHeader] = retries,
+            [ErrorHeader] = exception.GetType().Name,
+        };
+
+        // Without it, the copy would belong to nobody.
+        if (delivery.BasicProperties.Headers?.TryGetValue(TenantHeader.Name, out var tenant) is true)
+        {
+            headers[TenantHeader.Name] = tenant;
+        }
+
         var properties = new BasicProperties(delivery.BasicProperties)
         {
             DeliveryMode = DeliveryModes.Persistent,
-
-            // Only the type of the error: the message may carry personal data, and the log has the rest.
-            Headers = new Dictionary<string, object?>
-            {
-                [RetriesHeader] = retries,
-                [ErrorHeader] = exception.GetType().Name,
-            },
+            Headers = headers,
         };
 
         return sender.SendAsync(string.Empty, queue, mandatory: true, properties, delivery.Body, CancellationToken.None);
