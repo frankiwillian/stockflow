@@ -29,9 +29,9 @@ internal static class DatabaseCreation
     public static async Task CreateDatabaseIfMissingAsync(this StockFlowDbContext context, CancellationToken cancellationToken)
     {
         var target = new SqlConnectionStringBuilder(context.Database.GetConnectionString());
-        if (string.IsNullOrEmpty(target.InitialCatalog))
+        if (string.IsNullOrEmpty(target.InitialCatalog) || !string.IsNullOrEmpty(target.AttachDBFilename))
         {
-            return; // The default database of the user, which exists.
+            return; // The default database of the user, which exists, or a file that only EF knows how to attach.
         }
 
         var server = new SqlConnectionStringBuilder(target.ConnectionString) { InitialCatalog = "master", Pooling = false };

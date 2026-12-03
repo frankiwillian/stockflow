@@ -9,8 +9,9 @@ namespace StockFlow.IntegrationTests.Persistence;
 /// <summary>What the Api does with the database when it starts in Development, while others, such as the Worker, connect to it.</summary>
 public sealed class DatabaseCreationTests(SqlServerFixture server)
 {
+    // Without retries, a lost connection is an error instead of a silent new one, and a refused login does not wait 10 s.
     private readonly SqlConnectionStringBuilder _database =
-        new(server.ConnectionString) { InitialCatalog = $"Stock]Flow-{Guid.NewGuid():N}", Pooling = false };
+        new(server.ConnectionString) { InitialCatalog = $"Stock]Flow-{Guid.NewGuid():N}", Pooling = false, ConnectRetryCount = 0 };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -56,8 +57,10 @@ public sealed class DatabaseCreationTests(SqlServerFixture server)
         finally
         {
             await stop.CancelAsync();
-            (await Task.WhenAll(others)).Sum().ShouldBePositive("Nobody connected, so the test proves nothing.");
+            await Task.WhenAll(others);
         }
+
+        others.Sum(other => other.Result).ShouldBePositive("Nobody connected, so the test proves nothing.");
 
         await ShouldBeReadyAsync();
     }
@@ -65,14 +68,12 @@ public sealed class DatabaseCreationTests(SqlServerFixture server)
     // Like the Worker: fails until the database exists, then keeps the connection, and connects again when it loses it.
     private async Task<int> ConnectAndStayAsync(CancellationToken stop)
     {
-        // Without it, the client itself waits 10 s before it tries again.
-        var impatient = new SqlConnectionStringBuilder(_database.ConnectionString) { ConnectRetryCount = 0 }.ConnectionString;
         var connected = 0;
         while (!stop.IsCancellationRequested)
         {
             try
             {
-                await using var connection = new SqlConnection(impatient);
+                await using var connection = new SqlConnection(_database.ConnectionString);
                 await connection.OpenAsync(stop);
                 connected++;
                 while (true)
