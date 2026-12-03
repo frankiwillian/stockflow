@@ -1,7 +1,9 @@
 using Moq;
 using StockFlow.Application.Common;
+using StockFlow.Application.Products;
 using StockFlow.Application.Sales;
 using StockFlow.Application.Stock;
+using StockFlow.Domain.Products;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 
@@ -14,18 +16,27 @@ public class SalesOrderHandlersTests
 
     private readonly Mock<ISalesOrderRepository> orders = new();
     private readonly Mock<IStockRepository> stock = new();
+    private readonly Mock<IProductRepository> products = new();
+    private readonly List<Product> catalog = [];
     private readonly Mock<IUnitOfWork> unitOfWork = new();
     private readonly Mock<ICurrentUser> currentUser = new();
     private readonly FixedTimeProvider clock = new(Now);
     private readonly RecordingOutbox outbox = new();
 
-    public SalesOrderHandlersTests() => currentUser.Setup(u => u.Name).Returns("maria");
+    public SalesOrderHandlersTests()
+    {
+        currentUser.Setup(u => u.Name).Returns("maria");
+        products.Setup(p => p.ListByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> ids, CancellationToken _) => [.. catalog.Where(p => ids.Contains(p.Id))]);
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static StockItem StockWith(int onHand)
+    private StockItem StockWith(int onHand, string sku = "PAR-M8", string name = "Parafuso")
     {
-        var item = StockItem.Create(Guid.CreateVersion7());
+        var product = Product.Create(Sku.Create(sku), name, 1.25m, 7);
+        catalog.Add(product);
+        var item = StockItem.Create(product.Id);
         if (onHand > 0)
         {
             item.Receive(onHand, "estoquista", Created);
@@ -53,16 +64,16 @@ public class SalesOrderHandlersTests
     }
 
     private CreateSalesOrderHandler NewCreateHandler() =>
-        new(orders.Object, stock.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
+        new(orders.Object, stock.Object, products.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
 
     private ShipSalesOrderHandler NewShipHandler() =>
-        new(orders.Object, stock.Object, unitOfWork.Object, currentUser.Object, clock);
+        new(orders.Object, stock.Object, products.Object, unitOfWork.Object, currentUser.Object, clock);
 
     private CancelSalesOrderHandler NewCancelHandler() =>
-        new(orders.Object, stock.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
+        new(orders.Object, stock.Object, products.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
 
     private ReserveSalesOrderHandler NewReserveHandler() =>
-        new(orders.Object, stock.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
+        new(orders.Object, stock.Object, products.Object, unitOfWork.Object, outbox, currentUser.Object, clock);
 
     private static CreateSalesOrderCommand CreateCommand(params (Guid ProductId, int Quantity)[] items) =>
         new("Loja Centro", [.. items.Select(i => new SalesOrderLine { ProductId = i.ProductId, Quantity = i.Quantity })]);
@@ -82,7 +93,8 @@ public class SalesOrderHandlersTests
         response.CustomerName.ShouldBe("Loja Centro");
         response.CreatedBy.ShouldBe("maria");
         response.CreatedAt.ShouldBe(Now);
-        response.Items.ShouldHaveSingleItem().ShouldBe(new SalesOrderLine { ProductId = item.ProductId, Quantity = 3 });
+        response.Items.ShouldHaveSingleItem().ShouldBe(
+            new SalesOrderItemResponse { ProductId = item.ProductId, Sku = "PAR-M8", ProductName = "Parafuso", Quantity = 3 });
         item.Reserved.ShouldBe(0);
         orders.Verify(o => o.Add(It.Is<SalesOrder>(s => s.Id == response.Id)), Times.Once);
         unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -201,7 +213,7 @@ public class SalesOrderHandlersTests
         var item = StockWith(10);
         var order = GivenOrder(item);
 
-        var response = await new GetSalesOrderHandler(orders.Object).HandleAsync(new GetSalesOrderQuery(order.Id), Ct);
+        var response = await new GetSalesOrderHandler(orders.Object, products.Object).HandleAsync(new GetSalesOrderQuery(order.Id), Ct);
 
         response.Id.ShouldBe(order.Id);
         response.Status.ShouldBe(SalesOrderStatus.Reserved);
@@ -212,18 +224,38 @@ public class SalesOrderHandlersTests
     [InlineData("ship")]
     [InlineData("cancel")]
     [InlineData("reserve")]
+    public async Task Handlers_ShouldNameTheProductsInTheOrderOfTheSku(string action)
+    {
+        var nut = StockWith(10, "POR-M8", "Porca");
+        var bolt = StockWith(10, "PAR-M8", "Parafuso");
+        GivenStock(nut, bolt);
+        var order = SalesOrder.Create(7, "Loja Centro", [(nut.ProductId, 1), (bolt.ProductId, 2)], "vendedor", Created);
+        order.Reserve([nut, bolt], "vendedor", Created);
+        orders.Setup(o => o.GetByIdAsync(order.Id, It.IsAny<CancellationToken>())).ReturnsAsync(order);
+
+        var response = await HandleAsync(action, order.Id);
+
+        response.Items.Select(i => (i.Sku, i.ProductName, i.Quantity)).ShouldBe([("PAR-M8", "Parafuso", 2), ("POR-M8", "Porca", 1)]);
+    }
+
+    private Task<SalesOrderResponse> HandleAsync(string action, Guid id) => action switch
+    {
+        "get" => new GetSalesOrderHandler(orders.Object, products.Object).HandleAsync(new GetSalesOrderQuery(id), Ct),
+        "ship" => NewShipHandler().HandleAsync(new ShipSalesOrderCommand(id), Ct),
+        "cancel" => NewCancelHandler().HandleAsync(new CancelSalesOrderCommand(id), Ct),
+        _ => NewReserveHandler().HandleAsync(new ReserveSalesOrderCommand(id), Ct),
+    };
+
+    [Theory]
+    [InlineData("get")]
+    [InlineData("ship")]
+    [InlineData("cancel")]
+    [InlineData("reserve")]
     public async Task Handlers_WithUnknownOrder_ShouldThrowNotFound(string action)
     {
         var id = Guid.CreateVersion7();
-        Func<Task<SalesOrderResponse>> handle = action switch
-        {
-            "get" => () => new GetSalesOrderHandler(orders.Object).HandleAsync(new GetSalesOrderQuery(id), Ct),
-            "ship" => () => NewShipHandler().HandleAsync(new ShipSalesOrderCommand(id), Ct),
-            "cancel" => () => NewCancelHandler().HandleAsync(new CancelSalesOrderCommand(id), Ct),
-            _ => () => NewReserveHandler().HandleAsync(new ReserveSalesOrderCommand(id), Ct),
-        };
 
-        var exception = await Should.ThrowAsync<NotFoundException>(handle);
+        var exception = await Should.ThrowAsync<NotFoundException>(() => HandleAsync(action, id));
 
         exception.Code.ShouldBe("sales_order.not_found");
         unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);

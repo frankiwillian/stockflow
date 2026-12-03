@@ -1,4 +1,7 @@
+using StockFlow.Application.Common;
+using StockFlow.Application.Products;
 using StockFlow.Application.Stock;
+using StockFlow.Domain.Products;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 
@@ -14,6 +17,9 @@ public interface ISalesOrderRepository
     /// the ones just created: if stock arrives while a new order is being evaluated, one of the two reserves it.
     /// </summary>
     Task<IReadOnlyList<SalesOrder>> ListPendingReservationAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
+
+    /// <summary>Orders without their items, newest first, optionally of one status only.</summary>
+    Task<PagedResult<SalesOrderSummaryResponse>> ListAsync(SalesOrderStatus? status, PageRequest page, CancellationToken cancellationToken);
 
     /// <summary>Next order number of the company. A number taken by a save that fails is lost: gaps are expected.</summary>
     Task<int> NextNumberAsync(CancellationToken cancellationToken);
@@ -35,4 +41,11 @@ internal static class SalesOrderRepositoryExtensions
         SalesOrder order,
         CancellationToken cancellationToken) =>
         stock.ListByProductIdsAsync([.. order.Items.Select(i => i.ProductId)], cancellationToken);
+
+    /// <summary>The order's products, which give the items a SKU and a name in the answer.</summary>
+    public static Task<IReadOnlyList<Product>> ListForAsync(
+        this IProductRepository products,
+        SalesOrder order,
+        CancellationToken cancellationToken) =>
+        products.ListByIdsAsync([.. order.Items.Select(i => i.ProductId)], cancellationToken);
 }

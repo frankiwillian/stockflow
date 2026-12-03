@@ -125,15 +125,16 @@ public class TenantIsolationTests(IsolatedDatabaseFixture database)
     {
         var data = await GivenDataOfTheFirstCompanyAsync();
         using var intruder = OfSecondCompany();
-        var url = route switch
+        var (url, mark) = route switch
         {
-            "/api/products" => $"{route}?search={data.Product.Sku}",
-            "/api/replenishment" or "/api/purchase-suggestions" or "/api/reports/abc" => $"{route}?pageSize=100",
-            _ => throw new InvalidOperationException($"Tell this test how '{route}' shows the product."),
+            "/api/products" => ($"{route}?search={data.Product.Sku}", data.Product.Sku),
+            "/api/replenishment" or "/api/purchase-suggestions" or "/api/reports/abc" => ($"{route}?pageSize=100", data.Product.Sku),
+            "/api/sales-orders" => ($"{route}?pageSize=100", data.OrderId.ToString()),
+            _ => throw new InvalidOperationException($"Tell this test how '{route}' shows the data."),
         };
 
-        (await Client.GetStringAsync(url, Ct)).ShouldContain(data.Product.Sku);
-        (await intruder.GetStringAsync(url, Ct)).ShouldNotContain(data.Product.Sku);
+        (await Client.GetStringAsync(url, Ct)).ShouldContain(mark);
+        (await intruder.GetStringAsync(url, Ct)).ShouldNotContain(mark);
     }
 
     [Fact]

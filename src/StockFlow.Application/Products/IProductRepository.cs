@@ -12,6 +12,9 @@ public interface IProductRepository
     /// <summary>Products ordered by SKU, optionally filtered by part of the name or the exact SKU.</summary>
     Task<PagedResult<Product>> ListAsync(string? search, PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>The products with these ids, read only. Unknown ids are left out.</summary>
+    Task<IReadOnlyList<Product>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
     void Add(Product product);
 
     void Remove(Product product);

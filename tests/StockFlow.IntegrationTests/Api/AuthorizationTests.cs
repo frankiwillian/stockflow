@@ -27,6 +27,7 @@ public class AuthorizationTests(SqlServerFixture database) : ApiTestBase(databas
         ("GET", "/api/products/{productId}/stock", [O, B, M]),
         ("GET", "/api/products/{productId}/stock/movements", [O, B, M]),
         ("POST", "/api/products/{productId}/stock/movements", [O, M]),
+        ("GET", "/api/sales-orders", [O, B, M]),
         ("GET", "/api/sales-orders/{id}", [O, B, M]),
         ("POST", "/api/sales-orders", [O, M]),
         ("POST", "/api/sales-orders/{id}/ship", [O, M]),

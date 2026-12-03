@@ -294,4 +294,13 @@ public class ValidatorTests
     {
         new ListPurchaseSuggestionsQueryValidator().TestValidate(new ListPurchaseSuggestionsQuery(status, 1, 20)).IsValid.ShouldBe(valid);
     }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(SalesOrderStatus.Cancelled, true)]
+    [InlineData((SalesOrderStatus)99, false)]
+    public void ListSalesOrders_ShouldAcceptOnlyKnownStatuses(SalesOrderStatus? status, bool valid)
+    {
+        new ListSalesOrdersQueryValidator().TestValidate(new ListSalesOrdersQuery(status, 1, 20)).IsValid.ShouldBe(valid);
+    }
 }

@@ -1,6 +1,7 @@
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Events;
 using StockFlow.Application.Common.Messaging;
+using StockFlow.Application.Products;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Sales;
 
@@ -12,6 +13,7 @@ public sealed record CancelSalesOrderCommand(Guid Id) : ICommand<SalesOrderRespo
 internal sealed class CancelSalesOrderHandler(
     ISalesOrderRepository orders,
     IStockRepository stock,
+    IProductRepository products,
     IUnitOfWork unitOfWork,
     IEventOutbox outbox,
     ICurrentUser currentUser,
@@ -21,6 +23,7 @@ internal sealed class CancelSalesOrderHandler(
     {
         var order = await orders.GetRequiredAsync(request.Id, cancellationToken);
         var stockItems = await stock.ListForAsync(order, cancellationToken);
+        var orderProducts = await products.ListForAsync(order, cancellationToken);
 
         var now = clock.GetUtcNow();
         var hadReservation = order.Status is SalesOrderStatus.Reserved;
@@ -33,6 +36,6 @@ internal sealed class CancelSalesOrderHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return SalesOrderResponse.From(order);
+        return SalesOrderResponse.From(order, orderProducts);
     }
 }

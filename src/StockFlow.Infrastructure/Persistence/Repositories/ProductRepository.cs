@@ -35,6 +35,9 @@ internal sealed class ProductRepository(StockFlowDbContext context) : IProductRe
         return new PagedResult<Product>(items, page.Page, page.PageSize, total);
     }
 
+    public async Task<IReadOnlyList<Product>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await context.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
+
     public void Add(Product product) => context.Products.Add(product);
 
     public void Remove(Product product) => context.Products.Remove(product);
