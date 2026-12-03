@@ -6,6 +6,7 @@ using Serilog.Formatting.Compact;
 using StockFlow.Api.Auth;
 using StockFlow.Api.Endpoints;
 using StockFlow.Api.Errors;
+using StockFlow.Api.Jobs;
 using StockFlow.Api.Observability;
 using StockFlow.Application;
 using StockFlow.Domain.Replenishment;
@@ -36,7 +37,7 @@ builder.Services.AddSerilog((services, logger) =>
 // Keep the static Log.Logger untouched: each host (and each test host) uses its own logger from DI.
 preserveStaticLogger: true);
 
-builder.Services.AddOpenApi(options => options.AddAuth());
+builder.Services.AddOpenApi(options => options.AddAuth().KeepNullOutOfEnums());
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = context =>
     {
@@ -58,6 +59,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 builder.Services.AddApiAuth();
+builder.Services.AddJobsDashboard();
 
 var app = builder.Build();
 
@@ -109,5 +111,6 @@ app.MapSalesOrderEndpoints();
 app.MapReplenishmentEndpoints();
 app.MapPurchaseSuggestionEndpoints();
 app.MapReportEndpoints();
+app.MapJobsDashboard();
 
 await app.RunAsync();

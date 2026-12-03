@@ -1,13 +1,21 @@
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
+using StockFlow.Application.Purchasing;
 using StockFlow.Application.Stock;
 
 namespace StockFlow.Application.Products;
 
-/// <summary>Deletes a product. Only products that never moved stock can go: movements are an audit trail.</summary>
+/// <summary>
+/// Deletes a product. Only products that never moved stock and have no approved purchase can go:
+/// movements are an audit trail, and approved goods may be on their way. Other suggestions go with the product.
+/// </summary>
 public sealed record DeleteProductCommand(Guid Id) : ICommand;
 
-internal sealed class DeleteProductHandler(IProductRepository products, IStockRepository stock, IUnitOfWork unitOfWork)
+internal sealed class DeleteProductHandler(
+    IProductRepository products,
+    IStockRepository stock,
+    IPurchaseSuggestionRepository suggestions,
+    IUnitOfWork unitOfWork)
     : ICommandHandler<DeleteProductCommand>
 {
     public async Task<Unit> HandleAsync(DeleteProductCommand request, CancellationToken cancellationToken)
@@ -21,6 +29,11 @@ internal sealed class DeleteProductHandler(IProductRepository products, IStockRe
         if (await stock.HasMovementsAsync(request.Id, cancellationToken))
         {
             throw ProductErrors.HasMovements();
+        }
+
+        if (await suggestions.HasApprovedAsync(request.Id, cancellationToken))
+        {
+            throw ProductErrors.HasApprovedPurchase();
         }
 
         if (item is not null)

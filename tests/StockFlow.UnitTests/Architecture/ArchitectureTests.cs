@@ -19,6 +19,7 @@ public class ArchitectureTests
     private const string EntityFrameworkCoreNamespace = "Microsoft.EntityFrameworkCore";
     private const string DapperNamespace = "Dapper";
     private const string RabbitMqNamespace = "RabbitMQ.Client";
+    private const string HangfireNamespace = "Hangfire";
 
     // global:: because StockFlow.UnitTests.Domain (test folder) would shadow StockFlow.Domain.
     private static readonly Assembly DomainAssembly = typeof(global::StockFlow.Domain.AssemblyMarker).Assembly;
@@ -56,6 +57,14 @@ public class ArchitectureTests
     [Fact]
     public void Application_ShouldNotDependOn_RabbitMq() =>
         AssertNoDependency(ApplicationAssembly, RabbitMqNamespace);
+
+    [Fact]
+    public void Domain_ShouldNotDependOn_Hangfire() =>
+        AssertNoDependency(DomainAssembly, HangfireNamespace);
+
+    [Fact]
+    public void Application_ShouldNotDependOn_Hangfire() =>
+        AssertNoDependency(ApplicationAssembly, HangfireNamespace);
 
     [Fact]
     public void Application_ShouldNotDependOn_Infrastructure() =>

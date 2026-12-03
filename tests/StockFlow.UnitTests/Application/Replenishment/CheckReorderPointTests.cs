@@ -1,4 +1,5 @@
 using Moq;
+using StockFlow.Application.Purchasing;
 using StockFlow.Application.Replenishment;
 using StockFlow.Application.Stock;
 using StockFlow.Domain.Products;
@@ -12,6 +13,8 @@ public class CheckReorderPointTests
 
     private readonly Mock<IReplenishmentReader> reader = new();
     private readonly RecordingOutbox outbox = new();
+    private readonly Mock<IPurchaseSuggestionRepository> suggestions = new();
+    private readonly List<Guid> _suggestedAfterTheChange = [];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -33,7 +36,11 @@ public class CheckReorderPointTests
                 It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
-        return new CheckReorderPoint(reader.Object, outbox, ReplenishmentParameters.Default, new FixedTimeProvider(Now))
+        suggestions
+            .Setup(r => r.ListSuggestedAfterAsync(It.IsAny<IReadOnlyCollection<Guid>>(), Now.AddSeconds(-2), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_suggestedAfterTheChange);
+
+        return new CheckReorderPoint(reader.Object, suggestions.Object, outbox, ReplenishmentParameters.Default, new FixedTimeProvider(Now))
             .ConsumeAsync(new StockLevelChanged(Guid.CreateVersion7(), Now.AddSeconds(-2), changes), Ct);
     }
 
@@ -121,9 +128,21 @@ public class CheckReorderPointTests
     }
 
     [Fact]
+    public async Task EventOlderThanASuggestionOfTheProduct_ShouldPublishNothing()
+    {
+        var suggested = NewProduct("P-001");
+        var other = NewProduct("P-002");
+        _suggestedAfterTheChange.Add(suggested.Id);
+
+        await ConsumeAsync([suggested, other], new StockLevelChange(suggested.Id, 100, 80), new StockLevelChange(other.Id, 100, 80));
+
+        outbox.Events.ShouldHaveSingleItem().ShouldBeOfType<StockBelowReorderPoint>().ProductId.ShouldBe(other.Id);
+    }
+
+    [Fact]
     public async Task FallAfterTheReorderPointWentOverTheBalance_ShouldPublishNothing()
     {
-        // 85 was fine while the reorder point was 80. It is 90 now, so the sale does not cross it: a known limit of the rule.
+        // 85 was fine while the reorder point was 80. It is 90 now, so the sale does not cross it. The nightly job suggests it.
         var product = NewProduct("P-001");
 
         await ConsumeAsync([product], new StockLevelChange(product.Id, 85, 79));

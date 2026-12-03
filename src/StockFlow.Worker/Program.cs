@@ -2,6 +2,7 @@ using StockFlow.Application;
 using StockFlow.Application.Common;
 using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure;
+using StockFlow.Infrastructure.Jobs;
 using StockFlow.Infrastructure.Messaging;
 using StockFlow.Worker;
 
@@ -15,6 +16,7 @@ builder.Services.AddReservationConsumers();
 builder.Services.AddPurchasingConsumers();
 builder.Services.AddEventConsumers();
 builder.Services.AddOutboxPublisher();
+builder.Services.AddJobServer();
 
 // One after the other, the waits for the work in progress could pass the 30 s that the host gives to a stop.
 builder.Services.Configure<HostOptions>(options => options.ServicesStopConcurrently = true);

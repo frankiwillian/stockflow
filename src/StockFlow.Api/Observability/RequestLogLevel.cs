@@ -1,8 +1,10 @@
 using Serilog.Events;
+using StockFlow.Api.Jobs;
 
 namespace StockFlow.Api.Observability;
 
-/// <summary>Level of the one-line-per-request log: health probes stay quiet unless they fail.</summary>
+/// <summary>Level of the one-line-per-request log: health probes stay quiet unless they fail, and so
+/// does the jobs dashboard, which asks for news every two seconds, unless someone uses a button of it.</summary>
 internal static class RequestLogLevel
 {
     public const string HealthPath = "/health";
@@ -17,7 +19,11 @@ internal static class RequestLogLevel
                 : LogEventLevel.Error;
         }
 
-        return context.Request.Path.StartsWithSegments(HealthPath)
+        var isDashboardView = context.Request.Path.StartsWithSegments(JobsDashboardExtensions.Path)
+            && context.Response.StatusCode < StatusCodes.Status400BadRequest
+            && (HttpMethods.IsGet(context.Request.Method) || context.Request.Path.StartsWithSegments(JobsDashboardExtensions.Path + "/stats"));
+
+        return isDashboardView || context.Request.Path.StartsWithSegments(HealthPath)
             ? LogEventLevel.Debug
             : LogEventLevel.Information;
     }

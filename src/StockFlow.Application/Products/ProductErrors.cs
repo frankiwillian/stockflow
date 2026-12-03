@@ -13,4 +13,7 @@ internal static class ProductErrors
 
     public static ConflictException HasMovements() =>
         new("product.has_movements", "Products with stock movements cannot be deleted.");
+
+    public static ConflictException HasApprovedPurchase() =>
+        new("product.has_approved_purchase", "Products with an approved purchase cannot be deleted.");
 }

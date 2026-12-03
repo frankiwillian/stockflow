@@ -42,6 +42,9 @@ public class AuthorizationTests(SqlServerFixture database) : ApiTestBase(databas
     private static readonly string[] OpenOnPurpose =
         ["GET /", "GET /openapi/{documentName}.json", "POST /api/auth/login", "POST /api/auth/refresh", "/health"];
 
+    // It has a password of its own, so no role opens it (JobsDashboardTests).
+    private static readonly string[] ForTheOperation = ["/jobs/{**path}"];
+
     public static TheoryData<string, string> Endpoints => [.. Table.Select(row => (row.Method, row.Route))];
 
     private static async Task<HttpResponseMessage> CallAsync(HttpClient client, string method, string route)
@@ -111,7 +114,7 @@ public class AuthorizationTests(SqlServerFixture database) : ApiTestBase(databas
 
         // A new endpoint has to enter the table, so someone decides who can call it.
         endpoints.Where(e => !e.IsOpen).SelectMany(e => e.Names)
-            .ShouldBe(Table.Select(row => $"{row.Method} {row.Route}"), ignoreOrder: true);
+            .ShouldBe(Table.Select(row => $"{row.Method} {row.Route}").Concat(ForTheOperation), ignoreOrder: true);
     }
 
     [Fact]

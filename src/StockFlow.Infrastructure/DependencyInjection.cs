@@ -15,6 +15,7 @@ using StockFlow.Application.Users;
 using StockFlow.Domain.Common;
 using StockFlow.Domain.Replenishment;
 using StockFlow.Infrastructure.HealthChecks;
+using StockFlow.Infrastructure.Jobs;
 using StockFlow.Infrastructure.Messaging;
 using StockFlow.Infrastructure.Persistence;
 using StockFlow.Infrastructure.Persistence.Reports;
@@ -45,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
         services.AddScoped<IPurchaseSuggestionRepository, PurchaseSuggestionRepository>();
+        services.AddScoped<IProductIndicatorsRepository, ProductIndicatorsRepository>();
         services.AddScoped<ICompanyRepository, CompanyRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserSessionRepository, UserSessionRepository>();
@@ -52,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IAbcReportReader, AbcReportReader>();
         services.AddScoped<IReplenishmentReader, ReplenishmentReader>();
         services.AddMessaging();
+        services.AddJobStorage();
 
         // The Worker registers them too, because it has the same handlers, but never needs the key.
         services.AddSingleton<IPasswordHasher, PasswordHasher>();

@@ -15,6 +15,7 @@ public sealed class ListReplenishmentQueryValidator : AbstractValidator<ListRepl
 
 internal sealed class ListReplenishmentHandler(
     IReplenishmentReader reader,
+    IProductIndicatorsRepository indicators,
     ReplenishmentParameters parameters,
     TimeProvider clock)
     : IQueryHandler<ListReplenishmentQuery, PagedResult<ReplenishmentResponse>>
@@ -28,16 +29,17 @@ internal sealed class ListReplenishmentHandler(
         // Paged here and not in the database: the order depends on the status, which is calculated.
         var page = request.ToPageRequest();
         var items = products
-            .Select(ToResponse)
-            .OrderBy(item => item.Status)
-            .ThenBy(item => item.Sku, StringComparer.Ordinal)
+            .OrderBy(item => item.Levels.StatusFor(item.Available))
+            .ThenBy(item => item.Product.Sku.Value, StringComparer.Ordinal)
             .Skip(page.Skip)
-            .Take(page.PageSize);
+            .Take(page.PageSize)
+            .ToList();
+        var stored = await indicators.ListAsync([.. items.Select(item => item.Product.Id)], cancellationToken);
 
-        return new PagedResult<ReplenishmentResponse>([.. items], page.Page, page.PageSize, products.Count);
+        return new PagedResult<ReplenishmentResponse>([.. items.Select(item => ToResponse(item, stored.GetValueOrDefault(item.Product.Id)))], page.Page, page.PageSize, products.Count);
     }
 
-    private static ReplenishmentResponse ToResponse(ProductReplenishment item) => new()
+    private static ReplenishmentResponse ToResponse(ProductReplenishment item, ProductIndicators? stored) => new()
     {
         ProductId = item.Product.Id,
         Sku = item.Product.Sku.Value,
@@ -47,6 +49,8 @@ internal sealed class ListReplenishmentHandler(
         ReorderPoint = item.Levels.ReorderPoint,
         EconomicOrderQuantity = item.Levels.EconomicOrderQuantity,
         Status = item.Levels.StatusFor(item.Available),
-        DemandSource = item.DemandSource,
+        DemandSource = item.Demand.Source,
+        AbcClass = stored?.AbcClass,
+        AbcCalculatedAt = stored?.CalculatedAt,
     };
 }

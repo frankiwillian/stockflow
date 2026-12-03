@@ -23,7 +23,7 @@ internal static class PurchaseSuggestionEndpoints
             .WithSummary("Lists the purchase suggestions, newest first.")
             .WithDescription(
                 "The Worker makes one when the available balance of a product reaches the reorder point, or when goods arrive and " +
-                "are not enough to leave it. The quantity is the economic order quantity. A product has at most one `Open` suggestion. " +
+                "are not enough to leave it. Every night, a job makes the ones that no stock movement asked for. The quantity is the economic order quantity. A product has at most one `Open` suggestion. " +
                 "Without demand there is nothing to suggest: see `demandSource` in `/api/replenishment`. " +
                 "Filter with `status`: `Open`, `Approved` or `Rejected`.")
             .ProducesValidationProblem();

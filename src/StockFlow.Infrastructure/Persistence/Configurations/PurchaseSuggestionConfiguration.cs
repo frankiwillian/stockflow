@@ -28,10 +28,11 @@ internal sealed class PurchaseSuggestionConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.DecidedAt);
         builder.Property(s => s.DecidedBy).HasMaxLength(PurchaseSuggestion.UserMaxLength);
 
+        // Only a product that never moved stock can be deleted, and the nightly job can suggest buying one.
         builder.HasOne<Product>()
             .WithMany()
             .HasForeignKey(s => s.ProductId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // The list of a company, newest first.
         builder.HasIndex(TenantOwnership.TenantId, nameof(PurchaseSuggestion.CreatedAt));

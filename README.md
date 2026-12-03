@@ -19,7 +19,7 @@ Regras de negócio e fórmulas: [`docs/produto/visao.md`](docs/produto/visao.md)
 | Aplicação | CQRS, FluentValidation | Commands, queries e validações |
 | Dados | EF Core + SQL Server (escrita), Dapper (relatórios) | Persistência e consultas pesadas |
 | Mensageria | RabbitMQ (`RabbitMQ.Client`) com outbox | Eventos de estoque e alertas de reposição |
-| Cache e jobs | Redis, Hangfire | Cache de consultas e recálculo noturno da curva ABC |
+| Cache e jobs | Redis, Hangfire | Cache de consultas e conferência noturna da reposição e da curva ABC |
 | Front-end | Angular | Painel web |
 | Testes | xUnit, Moq, Shouldly, Testcontainers, NetArchTest | Unitários, integração e regras de arquitetura |
 | Entrega | Docker Compose, GitHub Actions, Azure (planos gratuitos) | Ambiente local, CI e deploy |
@@ -162,6 +162,11 @@ Os eventos são salvos na tabela `OutboxMessages`, na mesma transação da mudan
 
 Uma mensagem que falha é tentada de novo depois de 5 s, 30 s e 2 min. Se continuar falhando, vai para a fila `<fila>.dead`, visível no painel do RabbitMQ ([ADR 0006](docs/adr/0006-mensageria-retry-e-dead-letter.md)).
 
+#### Jobs
+Todo dia, às 2h de Brasília, o Worker recalcula os números de todos os produtos, empresa por empresa, e cria as sugestões de compra que nenhuma movimentação acusou ([ADR 0011](docs/adr/0011-recalculo-noturno-com-hangfire.md)). Se ele estava parado nessa hora, o job roda quando ele voltar.
+
+O painel do Hangfire fica na Api, em http://localhost:5130/jobs. Em Development, entre com o usuário `operacao` e a senha `StockFlow-demo-2026`. Esse acesso é só do painel, e os usuários das empresas não entram nele.
+
 ### API
 Com a infraestrutura no ar e a connection string configurada:
 
@@ -178,7 +183,7 @@ Antes de chamar os outros endpoints, entre com um usuário de teste, como explic
 | `POST /api/auth/login`, `/refresh` e `/logout` | Entra com usuário e senha, renova os tokens e encerra a sessão |
 | `POST /api/products` | Cadastra o produto (e o saldo zerado) |
 | `GET /api/products?search=&page=&pageSize=` | Lista paginada. A busca aceita parte do nome ou o SKU exato |
-| `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação e sem pedido de venda) |
+| `GET`, `PUT` e `DELETE /api/products/{id}` | Detalhe, alteração (o SKU não muda) e exclusão (só sem movimentação, sem pedido de venda e sem compra aprovada) |
 | `POST /api/products/{id}/stock/movements` | Entrada (`Inbound`), saída (`Outbound`, só do disponível) ou ajuste (`Adjustment`, com motivo) |
 | `GET /api/products/{id}/stock` | Saldo físico, reservado e disponível |
 | `GET /api/products/{id}/stock/movements` | Histórico paginado, do mais recente para o mais antigo |
@@ -188,7 +193,7 @@ Antes de chamar os outros endpoints, entre com um usuário de teste, como explic
 | `POST /api/sales-orders/{id}/cancel` | Cancela um pedido não expedido e devolve a reserva |
 | `POST /api/sales-orders/{id}/reserve` | Tenta reservar na hora, sem esperar o Worker |
 | `GET /api/reports/abc?page=&pageSize=` | Curva ABC dos últimos 12 meses: totais por classe e produtos do maior para o menor valor de consumo |
-| `GET /api/replenishment?page=&pageSize=` | Situação de reposição: saldo disponível, ES, PP, EOQ e status (`Stockout`, `Attention`, `Ok`), do mais urgente para o menos |
+| `GET /api/replenishment?page=&pageSize=` | Situação de reposição: saldo disponível, ES, PP, EOQ e status (`Stockout`, `Attention`, `Ok`), do mais urgente para o menos. Traz também a classe ABC da última noite |
 | `GET /api/purchase-suggestions?status=&page=&pageSize=` | Sugestões de compra, da mais nova para a mais antiga. `status`: `Open`, `Approved` ou `Rejected` |
 | `POST /api/purchase-suggestions/{id}/approve` e `/reject` | Aprova ou rejeita a sugestão. A decisão é final e não mexe no estoque |
 
@@ -207,6 +212,14 @@ Para ver a sugestão de compra, sem esperar 30 dias de vendas e também com o Wo
 4. Cerca de 5 s depois, consulte `GET /api/purchase-suggestions`: há uma sugestão `Open` de 276 unidades.
 5. Aprove a sugestão. Quando a mercadoria chegar, registre a entrada de 276.
 
+Para ver o job da noite sem esperar a noite, com a Api e o Worker rodando:
+
+1. Cadastre um produto igual ao do exemplo acima, com outro SKU, e não registre nenhuma entrada. Ele nunca movimentou, então não há sugestão.
+2. Abra http://localhost:5130/jobs/recurring e entre com `operacao` e a senha `StockFlow-demo-2026`.
+3. Marque `nightly-recalculation` e clique em **Trigger now**.
+4. Cerca de 10 s depois, consulte `GET /api/purchase-suggestions`: a sugestão de 276 unidades está lá. Em `GET /api/replenishment`, o produto ganhou a `abcClass` e a data dela.
+5. Rode o job de novo: a data muda, e a sugestão não se repete.
+
 Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 
 | Status | Quando |
@@ -215,9 +228,9 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 | 401 | Sem login ou com o token vencido (`auth.unauthenticated`), usuário ou senha errados (`auth.invalid_credentials`) ou refresh token que não vale mais (`auth.invalid_refresh_token`) |
 | 403 | O perfil não pode fazer isso (`auth.forbidden`) |
 | 404 | Produto, pedido ou sugestão de compra não encontrado, ou de outra empresa |
-| 409 | SKU duplicado, produto com movimentação ou pedido, ou atualização concorrente |
+| 409 | SKU duplicado, produto com movimentação, pedido ou compra aprovada, ou atualização concorrente |
 | 422 | Regra de negócio, por exemplo `stock.insufficient_stock` ou `sales_order.invalid_status` |
-| 429 | Mais de 10 tentativas de login em um minuto (`auth.too_many_attempts`) |
+| 429 | Mais de 10 tentativas de login, ou 10 senhas erradas no painel dos jobs, em um minuto (`auth.too_many_attempts`) |
 
 ### Login e perfis
 Todo endpoint exige login, menos o `/health`, o login e o refresh. Em Development, a Api cria os usuários de teste, e nada precisa ser configurado:
@@ -250,12 +263,13 @@ Cada usuário pertence a uma empresa e só vê os dados dela. A empresa sai do t
 O Worker atende todas as empresas, e cada evento leva a sua. As escolhas estão no [ADR 0010](docs/adr/0010-multiempresa-por-coluna.md).
 
 #### Fora de Development
-Configure por variáveis de ambiente (`Jwt__Key`, `FirstManager__Company`, `FirstManager__UserName`, `FirstManager__Password`):
+Configure por variáveis de ambiente, com `__` no lugar de `:` (por exemplo, `Jwt__Key` e `FirstManager__Company`):
 
 | Chave | Obrigatória | Para quê |
 |---|---|---|
 | `Jwt:Key` | Sim | Assina os tokens. Pelo menos 32 bytes aleatórios. Sem ela, a Api não sobe |
 | `FirstManager:Company`, `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez, as três juntas | Criam a empresa e o primeiro gestor dela, se o banco não tiver nenhum usuário. Se ele já tinha produtos de antes de existirem empresas, use `Empresa 1` como nome, porque os dados estão nela. A senha tem de 12 a 128 caracteres. Aplique as migrations antes (`dotnet ef database update -p src/StockFlow.Infrastructure -s src/StockFlow.Api --connection "<connection string>"`), porque só em Development a Api faz isso sozinha. Remova as três chaves depois: com elas, a Api não sobe se o banco estiver fora |
+| `JobsDashboard:UserName` e `JobsDashboard:Password` | Não, mas as duas juntas | Abrem o painel dos jobs em `/jobs`. A senha tem pelo menos 12 caracteres. Sem elas, o painel não existe. Use só por HTTPS, porque o navegador envia a senha em toda requisição |
 
 Em Development, a `Jwt:Key` é opcional: sem ela, a Api gera uma chave a cada execução, e o token antigo deixa de valer quando ela reinicia. Para manter a mesma chave:
 
