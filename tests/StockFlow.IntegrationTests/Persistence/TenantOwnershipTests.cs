@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using StockFlow.Application.Common;
+using StockFlow.Domain.Abc;
 using StockFlow.Domain.Companies;
 using StockFlow.Domain.Products;
 using StockFlow.Domain.Purchasing;
+using StockFlow.Domain.Replenishment;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 using StockFlow.Domain.Users;
@@ -44,6 +46,8 @@ public class TenantOwnershipTests(IsolatedDatabaseFixture database) : IClassFixt
         await using var context = database.CreateContext(companyId);
         var order = SalesOrder.Create(await new SalesOrderRepository(context).NextNumberAsync(Ct), "Loja", [(product.Id, 3)], UserName, Now);
         context.AddRange(product, item, order, item.Receive(10, UserName, Now), PurchaseSuggestion.Create(product.Id, 5, 1, 4, Now));
+        context.Add(ProductIndicators.Create(
+            product.Id, DailyDemand.Estimate([], null, DateOnly.FromDateTime(Now.UtcDateTime), 1m), new ReplenishmentLevels(0, 7, 5), AbcClass.A, Now));
         order.Reserve([item], UserName, Now);
         context.AddRange(order.Ship([item], UserName, Now));
         await context.SaveChangesAsync(Ct);
@@ -67,8 +71,8 @@ public class TenantOwnershipTests(IsolatedDatabaseFixture database) : IClassFixt
     {
         var product = await SaveEverythingAsync(TestCompanies.First);
 
-        (await CountAsync(TestCompanies.First)).ShouldBe([1, 1, 2, 1, 1]);
-        (await CountAsync(TestCompanies.Second)).ShouldBe([0, 0, 0, 0, 0]);
+        (await CountAsync(TestCompanies.First)).ShouldBe([1, 1, 2, 1, 1, 1]);
+        (await CountAsync(TestCompanies.Second)).ShouldBe([0, 0, 0, 0, 0, 0]);
 
         async Task<int[]> CountAsync(Guid companyId)
         {
@@ -80,6 +84,7 @@ public class TenantOwnershipTests(IsolatedDatabaseFixture database) : IClassFixt
                 await context.StockMovements.CountAsync(m => m.ProductId == product.Id, Ct),
                 await context.SalesOrders.CountAsync(o => o.Items.Any(i => i.ProductId == product.Id), Ct),
                 await context.PurchaseSuggestions.CountAsync(s => s.ProductId == product.Id, Ct),
+                await context.ProductIndicators.CountAsync(i => i.ProductId == product.Id, Ct),
             ];
         }
     }
@@ -97,8 +102,9 @@ public class TenantOwnershipTests(IsolatedDatabaseFixture database) : IClassFixt
         var sales = (await replenishment.ListSalesAsync(day, day, productIds: null, Ct)).Select(row => row.ProductId).ToList();
         var asked = await replenishment.ListSalesAsync(day, day, [ofFirst.Id, ofSecond.Id], Ct);
         var products = (await replenishment.ListProductsAsync(productIds: null, Ct)).Select(row => row.Product.Id).ToList();
+        var history = (await new PurchaseSuggestionRepository(context).ListHistoryAsync(Ct)).Keys.ToList();
 
-        foreach (var seen in new[] { abc, sales, products })
+        foreach (var seen in new[] { abc, sales, products, history })
         {
             seen.ShouldContain(ofSecond.Id);
             seen.ShouldNotContain(ofFirst.Id);

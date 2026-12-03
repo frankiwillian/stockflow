@@ -15,6 +15,9 @@ public interface IPurchaseSuggestionRepository
     /// </summary>
     Task<bool> HasOpenAsync(Guid productId, CancellationToken cancellationToken);
 
+    /// <summary>What was already suggested of each product of the company. A product never suggested is left out.</summary>
+    Task<IReadOnlyDictionary<Guid, PurchaseHistory>> ListHistoryAsync(CancellationToken cancellationToken);
+
     /// <summary>Suggestions and their products, newest first, optionally of one status only.</summary>
     Task<PagedResult<SuggestedProduct>> ListAsync(
         PurchaseSuggestionStatus? status,

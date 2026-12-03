@@ -2,17 +2,53 @@ using Microsoft.EntityFrameworkCore;
 using StockFlow.Application.Common;
 using StockFlow.Application.Purchasing;
 using StockFlow.Domain.Purchasing;
+using StockFlow.Domain.Stock;
 
 namespace StockFlow.Infrastructure.Persistence.Repositories;
 
 internal sealed class PurchaseSuggestionRepository(StockFlowDbContext context) : IPurchaseSuggestionRepository
 {
+    // MAX compares instants, whatever the offset. Goods arrive with an inbound movement or a positive adjustment.
+    private const string HistorySql =
+        """
+        WITH Suggestions AS
+        (
+            SELECT ProductId, MAX(IIF([Status] = @Open, 1, 0)) AS OpenCount, MAX(DecidedAt) AS LastDecidedAt
+            FROM PurchaseSuggestions
+            WHERE TenantId = @TenantId
+            GROUP BY ProductId
+        ),
+        Arrivals AS
+        (
+            SELECT ProductId, MAX(OccurredAt) AS LastArrivalAt
+            FROM StockMovements
+            WHERE TenantId = @TenantId AND [Type] IN (@Inbound, @Adjustment) AND Quantity > 0
+            GROUP BY ProductId
+        )
+        SELECT s.ProductId, s.OpenCount, s.LastDecidedAt, a.LastArrivalAt
+        FROM Suggestions AS s
+        LEFT JOIN Arrivals AS a ON a.ProductId = s.ProductId;
+        """;
+
     public Task<PurchaseSuggestion?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.PurchaseSuggestions.SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
 
     public Task<bool> HasOpenAsync(Guid productId, CancellationToken cancellationToken) =>
         context.PurchaseSuggestions.AnyAsync(
             s => s.ProductId == productId && s.Status == PurchaseSuggestionStatus.Open, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, PurchaseHistory>> ListHistoryAsync(CancellationToken cancellationToken)
+    {
+        var parameters = new
+        {
+            Open = (byte)PurchaseSuggestionStatus.Open,
+            Inbound = (byte)StockMovementType.Inbound,
+            Adjustment = (byte)StockMovementType.Adjustment,
+        };
+        var rows = await context.QueryWithDapperAsync<HistoryRow>(HistorySql, parameters, cancellationToken);
+
+        return rows.ToDictionary(row => row.ProductId, row => new PurchaseHistory(row.OpenCount > 0, row.LastDecidedAt, row.LastArrivalAt));
+    }
 
     public async Task<PagedResult<SuggestedProduct>> ListAsync(
         PurchaseSuggestionStatus? status,
@@ -46,4 +82,6 @@ internal sealed class PurchaseSuggestionRepository(StockFlowDbContext context) :
     }
 
     public void Add(PurchaseSuggestion suggestion) => context.PurchaseSuggestions.Add(suggestion);
+
+    private sealed record HistoryRow(Guid ProductId, int OpenCount, DateTimeOffset? LastDecidedAt, DateTimeOffset? LastArrivalAt);
 }

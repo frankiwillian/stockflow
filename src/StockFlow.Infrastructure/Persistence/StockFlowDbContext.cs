@@ -3,6 +3,7 @@ using StockFlow.Application.Common;
 using StockFlow.Domain.Companies;
 using StockFlow.Domain.Products;
 using StockFlow.Domain.Purchasing;
+using StockFlow.Domain.Replenishment;
 using StockFlow.Domain.Sales;
 using StockFlow.Domain.Stock;
 using StockFlow.Domain.Users;
@@ -27,6 +28,8 @@ public sealed class StockFlowDbContext(DbContextOptions<StockFlowDbContext> opti
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
 
     public DbSet<PurchaseSuggestion> PurchaseSuggestions => Set<PurchaseSuggestion>();
+
+    public DbSet<ProductIndicators> ProductIndicators => Set<ProductIndicators>();
 
     public DbSet<User> Users => Set<User>();
 

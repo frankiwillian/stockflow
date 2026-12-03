@@ -22,6 +22,9 @@ public interface ICompanyRepository
     /// <param name="cancellationToken">Cancels the query.</param>
     Task<Company?> GetByNameAsync(string name, CancellationToken cancellationToken);
 
+    /// <summary>Ids of every company, for work that goes through all of them.</summary>
+    Task<IReadOnlyList<Guid>> ListIdsAsync(CancellationToken cancellationToken);
+
     void Add(Company company);
 }
 

@@ -22,7 +22,8 @@ internal static class ReplenishmentEndpoints
                 "The demand comes from the sales of the last 90 days, until yesterday; with less than 30 days since the first sale, " +
                 "it is the manual demand of the product (`demandSource`). " +
                 "A product that sold nothing in the 90 days has zero levels, even if the reason was a stockout: " +
-                "a `Stockout` with a zero economic order quantity needs someone to decide how much to buy.")
+                "a `Stockout` with a zero economic order quantity needs someone to decide how much to buy. " +
+                "`abcClass` is the one thing here that is not calculated now: it comes from the last nightly recalculation (`abcCalculatedAt`).")
             .ProducesValidationProblem();
 
         return app;

@@ -35,4 +35,12 @@ public class ReplenishmentLevelsTests
     [Fact]
     public void IsTimeToBuy_WithoutDemand_ShouldBeFalse() =>
         new ReplenishmentLevels(SafetyStock: 0, ReorderPoint: 0, EconomicOrderQuantity: 0).IsTimeToBuy(5, 0).ShouldBeFalse();
+
+    [Theory]
+    [InlineData(111, 276, false)]
+    [InlineData(110, 276, true)]
+    [InlineData(-1, 276, true)]
+    [InlineData(0, 0, false)] // nothing to buy without demand
+    public void CallForPurchase_ShouldBeTrueAtOrBelowTheReorderPoint(int available, int quantity, bool expected) =>
+        new ReplenishmentLevels(SafetyStock: 20, ReorderPoint: 110, quantity).CallForPurchase(available).ShouldBe(expected);
 }

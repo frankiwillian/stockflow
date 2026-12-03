@@ -2,15 +2,11 @@ using FluentValidation;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Domain.Abc;
-using StockFlow.Domain.Products;
 
 namespace StockFlow.Application.Reports;
 
 /// <summary>ABC curve of the last 12 months, today included.</summary>
-public sealed record GetAbcReportQuery(int Page, int PageSize) : IQuery<AbcReportResponse>, IPagedRequest
-{
-    public const int PeriodMonths = 12;
-}
+public sealed record GetAbcReportQuery(int Page, int PageSize) : IQuery<AbcReportResponse>, IPagedRequest;
 
 public sealed class GetAbcReportQueryValidator : AbstractValidator<GetAbcReportQuery>
 {
@@ -24,21 +20,15 @@ internal sealed class GetAbcReportHandler(IAbcReportReader reader, TimeProvider 
 
     public async Task<AbcReportResponse> HandleAsync(GetAbcReportQuery request, CancellationToken cancellationToken)
     {
-        // Today counts, unlike in the daily demand: this is a sum, so a day that is not over distorts nothing.
-        var to = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var from = to.AddMonths(-GetAbcReportQuery.PeriodMonths).AddDays(1);
-
-        var sales = await reader.ListSalesAsync(from, to, cancellationToken);
-        var curve = AbcClassifier.Classify(
-            [.. sales.Select(product => new ProductConsumption(product.ProductId, Sku.Create(product.Sku), product.ConsumptionValue))]);
+        var curve = await reader.ClassifyAsync(clock, cancellationToken);
 
         return new AbcReportResponse
         {
-            From = from,
-            To = to,
-            ConsumptionValue = curve.Sum(item => item.Consumption.Value),
-            Classes = [.. Enum.GetValues<AbcClass>().Select(abcClass => Summarize(abcClass, curve))],
-            Products = GetPage(request.ToPageRequest(), curve, sales),
+            From = curve.From,
+            To = curve.To,
+            ConsumptionValue = curve.Items.Sum(item => item.Consumption.Value),
+            Classes = [.. Enum.GetValues<AbcClass>().Select(abcClass => Summarize(abcClass, curve.Items))],
+            Products = GetPage(request.ToPageRequest(), curve.Items, curve.Sales),
         };
     }
 

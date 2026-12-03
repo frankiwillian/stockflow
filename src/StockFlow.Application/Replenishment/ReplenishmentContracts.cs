@@ -1,3 +1,4 @@
+using StockFlow.Domain.Abc;
 using StockFlow.Domain.Replenishment;
 
 namespace StockFlow.Application.Replenishment;
@@ -39,4 +40,15 @@ public sealed record ReplenishmentResponse
     /// </summary>
     /// <example>SalesHistory</example>
     public DemandSource DemandSource { get; init; }
+
+    /// <summary>
+    /// A, B or C in the ABC curve, as of the last nightly recalculation, unlike the other numbers, which are of now.
+    /// Null while the product was never in one.
+    /// </summary>
+    /// <example>A</example>
+    public AbcClass? AbcClass { get; init; }
+
+    /// <summary>When the ABC class was calculated. Null while there is none.</summary>
+    /// <example>2026-12-02T05:00:07+00:00</example>
+    public DateTimeOffset? AbcCalculatedAt { get; init; }
 }

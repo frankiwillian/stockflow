@@ -145,6 +145,47 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("StockFlow.Domain.Replenishment.ProductIndicators", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("AbcClass")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("AverageDailyDemand")
+                        .HasPrecision(28, 6)
+                        .HasColumnType("decimal(28,6)");
+
+                    b.Property<DateTimeOffset>("CalculatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("DemandSource")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("DemandStandardDeviation")
+                        .HasPrecision(28, 6)
+                        .HasColumnType("decimal(28,6)");
+
+                    b.Property<int>("EconomicOrderQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReorderPoint")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SafetyStock")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ProductId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("ProductIndicators", (string)null);
+                });
+
             modelBuilder.Entity("StockFlow.Domain.Sales.SalesOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -432,7 +473,22 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasOne("StockFlow.Domain.Products.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StockFlow.Domain.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StockFlow.Domain.Replenishment.ProductIndicators", b =>
+                {
+                    b.HasOne("StockFlow.Domain.Products.Product", null)
+                        .WithOne()
+                        .HasForeignKey("StockFlow.Domain.Replenishment.ProductIndicators", "ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("StockFlow.Domain.Companies.Company", null)

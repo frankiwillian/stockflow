@@ -1,6 +1,7 @@
 using Moq;
 using StockFlow.Application.Common;
 using StockFlow.Application.Replenishment;
+using StockFlow.Domain.Abc;
 using StockFlow.Domain.Products;
 using StockFlow.Domain.Replenishment;
 
@@ -11,6 +12,8 @@ public class ListReplenishmentHandlerTests
     private static readonly DateOnly Today = new(2026, 12, 2);
 
     private readonly Mock<IReplenishmentReader> reader = new();
+    private readonly Mock<IProductIndicatorsRepository> indicators = new();
+    private readonly Dictionary<Guid, ProductIndicators> _stored = [];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -28,9 +31,13 @@ public class ListReplenishmentHandlerTests
         reader
             .Setup(r => r.ListSalesAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sales ?? []);
+        indicators
+            .Setup(r => r.ListAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> ids, CancellationToken _) =>
+                _stored.Where(pair => ids.Contains(pair.Key)).ToDictionary());
         var clock = new FixedTimeProvider(new DateTimeOffset(Today, new TimeOnly(10, 30), TimeSpan.Zero));
 
-        return await new ListReplenishmentHandler(reader.Object, ReplenishmentParameters.Default, clock)
+        return await new ListReplenishmentHandler(reader.Object, indicators.Object, ReplenishmentParameters.Default, clock)
             .HandleAsync(new ListReplenishmentQuery(page, pageSize), Ct);
     }
 
@@ -60,6 +67,27 @@ public class ListReplenishmentHandlerTests
             Status = ReplenishmentStatus.Attention,
             DemandSource = DemandSource.SalesHistory,
         });
+    }
+
+    [Fact]
+    public async Task ListReplenishment_ShouldShowTheStoredAbcClassAndKeepTheOtherNumbersOfNow()
+    {
+        var classified = Stock("P-001", available: 50);
+        var calculatedAt = new DateTimeOffset(Today, new TimeOnly(5, 0), TimeSpan.Zero);
+        _stored[classified.Product.Id] = ProductIndicators.Create(
+            classified.Product.Id,
+            DailyDemand.Estimate([], firstSaleOn: null, Today, manualDailyDemand: 999m),
+            new ReplenishmentLevels(7, 7, 7),
+            AbcClass.B,
+            calculatedAt);
+
+        var result = await ListAsync([classified, Stock("P-002", available: 50)]);
+
+        result.Items.Select(item => (item.Sku, item.AbcClass, item.AbcCalculatedAt, item.ReorderPoint)).ShouldBe(
+        [
+            ("P-001", AbcClass.B, calculatedAt, 10),
+            ("P-002", null, null, 10),
+        ]);
     }
 
     [Fact]
