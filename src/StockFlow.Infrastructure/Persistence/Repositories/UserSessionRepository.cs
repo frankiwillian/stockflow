@@ -15,4 +15,9 @@ internal sealed class UserSessionRepository(StockFlowDbContext context) : IUserS
         context.UserSessions
             .Where(s => s.UserId == userId && (s.ExpiresAt <= now || s.RevokedAt != null))
             .ExecuteDeleteAsync(cancellationToken);
+
+    public Task RevokeAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken) =>
+        context.UserSessions
+            .Where(s => s.Id == id && s.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now), cancellationToken);
 }

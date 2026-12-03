@@ -89,7 +89,7 @@ public class InitialUsersTests(SqlServerFixture server) : IAsyncLifetime
     [Theory]
     [InlineData("ana", "")]
     [InlineData("", Password)]
-    [InlineData("ana", "short")]
+    [InlineData("ana", "tiny-secret")]
     [InlineData("ana maria", Password)]
     [InlineData("system", Password)]
     public async Task FirstManager_WithInvalidConfiguration_ShouldNotStartNorShowThePassword(string userName, string password)
@@ -99,7 +99,11 @@ public class InitialUsersTests(SqlServerFixture server) : IAsyncLifetime
         var exception = Should.Throw<InvalidOperationException>(() => factory.CreateClient());
 
         exception.Message.ShouldContain("FirstManager");
-        exception.Message.ShouldNotContain(Password);
+        if (password.Length > 0)
+        {
+            exception.ToString().ShouldNotContain(password);
+        }
+
         (await UsersAsync()).ShouldBeEmpty();
     }
 }

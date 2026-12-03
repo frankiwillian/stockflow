@@ -36,8 +36,9 @@ Adotar a **opção 1**.
 - Fica mais fácil: rodar e avaliar sem conta em serviço externo, e trocar a emissão do token depois, porque os endpoints só conhecem as policies.
 - Fica mais difícil: sair na hora. O logout derruba o refresh token, mas **o access token vale até expirar**, em até 15 minutos. O mesmo vale para uma mudança de perfil.
 - **O cliente precisa renovar uma vez por vez.** Duas renovações com o mesmo token dão 409 ou encerram a sessão. Se a resposta de uma renovação se perder na rede, a pessoa entra de novo. O front vai precisar cuidar disso.
+- **Para sair, é preciso um access token válido.** Com ele vencido, o cliente renova antes e então sai. Se não fizer isso, o refresh token vale até 7 dias. É um cuidado do front (S5-01).
 - **Uma sessão em uso não tem fim:** cada renovação vale por mais 7 dias.
-- **O limite de tentativas fica na memória de cada instância e usa o endereço da conexão.** Atrás de um proxy, todos teriam o mesmo endereço. O deploy precisa configurar os `ForwardedHeaders`.
+- **O limite de tentativas fica na memória de cada instância e usa o endereço da conexão.** Atrás de um proxy, todos teriam o mesmo endereço. O deploy precisa configurar os `ForwardedHeaders`. Também não há limite por usuário: quem tiver muitos endereços, como uma faixa de IPv6, passa por ele.
 - **Um banco de Development não pode ir para produção**, porque tem usuários com senha pública.
 - Trocar a chave derruba os access tokens, mas não as sessões: o refresh token continua valendo.
 - Revisitar se: o produto precisar de cadastro com e-mail, segundo fator ou login corporativo.

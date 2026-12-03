@@ -237,7 +237,7 @@ O token vale 15 minutos. Depois disso, a Api responde 401: entre de novo ou use 
 | Chave | Obrigatória | Para quê |
 |---|---|---|
 | `Jwt:Key` | Sim | Assina os tokens. Pelo menos 32 bytes aleatórios. Sem ela, a Api não sobe |
-| `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez | Criam o primeiro gestor, se o banco não tiver nenhum usuário. A senha tem de 12 a 128 caracteres. Remova as duas depois |
+| `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez | Criam o primeiro gestor, se o banco não tiver nenhum usuário. A senha tem de 12 a 128 caracteres. Aplique as migrations antes (`dotnet ef database update -p src/StockFlow.Infrastructure -s src/StockFlow.Api --connection "<connection string>"`), porque só em Development a Api faz isso sozinha. Remova as duas chaves depois: com elas, a Api não sobe se o banco estiver fora |
 
 Em Development, a `Jwt:Key` é opcional: sem ela, a Api gera uma chave a cada execução, e o token antigo deixa de valer quando ela reinicia. Para manter a mesma chave:
 

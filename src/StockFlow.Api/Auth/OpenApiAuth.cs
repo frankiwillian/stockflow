@@ -31,7 +31,8 @@ internal static class OpenApiAuth
 
             operation.Security = [new() { [new OpenApiSecuritySchemeReference(SchemeName, context.Document)] = [] }];
 
-            var policy = metadata.OfType<IAuthorizeData>().Select(data => data.Policy).OfType<string>().Single();
+            // Without a policy, the fallback asks only for a login. A test refuses it, but the document still has to open.
+            var policy = metadata.OfType<IAuthorizeData>().Select(data => data.Policy).OfType<string>().FirstOrDefault(Policies.Read);
             operation.Description = $"**Roles:** {string.Join(", ", Policies.Roles[policy])}.\n\n{operation.Description}".TrimEnd();
             return Task.CompletedTask;
         });

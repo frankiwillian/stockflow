@@ -1,6 +1,8 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -160,6 +162,35 @@ public class AuthEndpointsTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Logout_AtOnceWithARefresh_ShouldAlwaysEndTheSession()
+    {
+        using var client = CreateAnonymousClient();
+        var user = User.Create($"u-{Guid.NewGuid():N}", UserRole.Operator, "unused", DateTimeOffset.UtcNow);
+        var sessions = Enumerable.Range(0, 20).Select(_ => UserSession.Start(user.Id, DateTimeOffset.UtcNow)).ToList();
+        await using (var context = _database.CreateContext())
+        {
+            context.Add(user);
+            context.AddRange(sessions.Select(s => s.Session));
+            await context.SaveChangesAsync(Ct);
+        }
+
+        foreach (var (session, token) in sessions)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+            request.Headers.Authorization = new AuthenticationHeaderValue(
+                "Bearer", Services.GetRequiredService<IAccessTokenIssuer>().Issue(user, session.Id).Value);
+
+            var refreshing = PostRefreshAsync(client, token.Value);
+            var leaving = client.SendAsync(request, Ct);
+            var refreshed = await refreshing;
+
+            (await leaving).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+            var newest = refreshed.StatusCode == HttpStatusCode.OK ? (await ReadTokensAsync(refreshed)).RefreshToken : token.Value;
+            await ShouldBeRefusedAsync(await PostRefreshAsync(client, newest), "auth.invalid_refresh_token");
+        }
+    }
+
+    [Fact]
     public async Task Database_ShouldKeepNeitherThePasswordNorTheRefreshToken()
     {
         using var client = CreateAnonymousClient();
@@ -170,8 +201,8 @@ public class AuthEndpointsTests : ApiTestBase
         var session = await context.UserSessions.SingleAsync(s => s.Id == refreshToken.SessionId, Ct);
         var user = await context.Users.SingleAsync(u => u.Id == session.UserId, Ct);
 
-        session.TokenHash.ShouldBe(refreshToken.ComputeHash());
-        tokens.RefreshToken.ShouldNotContain(Convert.ToBase64String(session.TokenHash).TrimEnd('='));
+        var secret = Base64Url.DecodeFromChars(tokens.RefreshToken)[16..];
+        session.TokenHash.ShouldBe(SHA256.HashData(secret));
         user.PasswordHash.ShouldNotContain(InitialUsers.TestPassword);
     }
 

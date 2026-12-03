@@ -34,7 +34,7 @@ internal static class AuthEndpoints
             .WithDescription(
                 "Each refresh token works once and lasts 7 days. Using one that was already traded ends the session, because " +
                 "two people may hold it: every token of the session then answers 401 `auth.invalid_refresh_token`. " +
-                "Two calls at once with the same token are also a conflict: the second gets 409.")
+                "So make one call at a time: of two with the same token, the second gets 409 or, if it arrives a little later, ends the session.")
             .AllowAnonymous()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

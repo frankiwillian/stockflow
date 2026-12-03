@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
 using StockFlow.Domain.Users;
 
 namespace StockFlow.UnitTests.Domain.Users;
@@ -18,6 +20,24 @@ public class RefreshTokenTests
     }
 
     [Fact]
+    public void ComputeHash_ShouldBeTheSha256OfTheSecret()
+    {
+        var token = RefreshToken.New(SessionId);
+
+        // After the 16 bytes of the session id.
+        token.ComputeHash().ShouldBe(SHA256.HashData(Base64Url.DecodeFromChars(token.Value)[16..]));
+    }
+
+    [Fact]
+    public void TryParse_WithTheRightLengthAndOtherCharacters_ShouldFail()
+    {
+        var value = RefreshToken.New(SessionId).Value;
+
+        RefreshToken.TryParse("!" + value[1..], out _).ShouldBeFalse();
+        RefreshToken.TryParse(new string('=', value.Length), out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public void New_ShouldNeverRepeatTheSecret() =>
         RefreshToken.New(SessionId).ComputeHash().ShouldNotBe(RefreshToken.New(SessionId).ComputeHash());
 
@@ -33,7 +53,6 @@ public class RefreshTokenTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("abc")]
-    [InlineData("not base64url, not even close to it, and with the sixty-four chars")]
     public void TryParse_WithAnythingElse_ShouldFail(string? value) => RefreshToken.TryParse(value, out _).ShouldBeFalse();
 
     [Fact]

@@ -24,6 +24,12 @@ public interface IUserSessionRepository
 
     /// <summary>Deletes at once, outside the unit of work, the sessions of the user that expired or were revoked.</summary>
     Task DeleteEndedAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends the session at once, outside the unit of work and whatever version it is in. A refresh that read it
+    /// before fails to save. A session that ended or does not exist stays as it is.
+    /// </summary>
+    Task RevokeAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>Slow, salted hash for passwords.</summary>

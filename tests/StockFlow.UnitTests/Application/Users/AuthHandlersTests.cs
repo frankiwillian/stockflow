@@ -39,7 +39,7 @@ public class AuthHandlersTests
             .HandleAsync(new RefreshSessionCommand(token), Ct);
 
     private Task<Unit> LogoutAsync(Guid sessionId) =>
-        new LogoutHandler(sessions.Object, unitOfWork.Object, clock).HandleAsync(new LogoutCommand(sessionId), Ct);
+        new LogoutHandler(sessions.Object, clock).HandleAsync(new LogoutCommand(sessionId), Ct);
 
     private (UserSession Session, RefreshToken Token) GivenSession(DateTimeOffset startedAt)
     {
@@ -144,14 +144,10 @@ public class AuthHandlersTests
     [Fact]
     public async Task Logout_ShouldRevokeTheSession()
     {
-        var (session, _) = GivenSession(Now.AddDays(-1));
+        var sessionId = Guid.NewGuid();
 
-        await LogoutAsync(session.Id);
+        await LogoutAsync(sessionId);
 
-        session.RevokedAt.ShouldBe(Now);
-        ShouldHaveSaved(1);
+        sessions.Verify(s => s.RevokeAsync(sessionId, Now, It.IsAny<CancellationToken>()), Times.Once);
     }
-
-    [Fact]
-    public async Task Logout_OfASessionThatIsGone_ShouldDoNothing() => await Should.NotThrowAsync(() => LogoutAsync(Guid.NewGuid()));
 }
