@@ -36,7 +36,10 @@ export class Login {
   protected readonly isSending = signal(false);
   protected readonly error = signal('');
   protected readonly form = new FormGroup({
-    userName: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    userName: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/)],
+    }),
     password: new FormControl('', { nonNullable: true, validators: Validators.required }),
   });
 

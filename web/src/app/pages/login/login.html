@@ -33,7 +33,7 @@
 
         <p class="error" role="alert">{{ error() }}</p>
 
-        <button matButton="filled" type="submit" [disabled]="isSending()">
+        <button matButton="filled" type="submit" [disabled]="isSending()" disabledInteractive>
           {{ isSending() ? 'Entrando…' : 'Entrar' }}
         </button>
       </form>

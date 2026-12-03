@@ -43,7 +43,7 @@ describe('App', () => {
   const root = () => page.fixture.nativeElement as HTMLElement;
   const title = () => root().querySelector('main h1')?.textContent?.trim();
   const menu = () =>
-    [...root().querySelectorAll('nav a')].map((a) => a.getAttribute('href')?.slice(1));
+    [...root().querySelectorAll('mat-nav-list a')].map((a) => a.getAttribute('href')?.slice(1));
 
   function type(name: string, value: string): void {
     const input = root().querySelector<HTMLInputElement>(`[formControlName=${name}]`)!;
@@ -92,21 +92,23 @@ describe('App', () => {
       expect(TestBed.inject(Location).path()).toBe('/painel');
     });
 
-    it('never leaves the site', async () => {
-      await open('/entrar?voltar=https:%2F%2Fexample.com');
+    it.each(['https://example.com', '//example.com'])('never leaves to %s', async (address) => {
+      await open(`/entrar?voltar=${encodeURIComponent(address)}`);
       type('userName', 'gestor');
       type('password', 'secret');
       click('Entrar');
       (await expectCall(api, '/api/auth/login')).flush(tokens('1'));
       await showResult();
 
-      await vi.waitFor(() => expect(saved()).not.toBeNull());
+      await vi.waitFor(() => expect(title()).toBe('Página não encontrada'));
+      expect(document.location.host).not.toContain('example');
       expect(loadPage).not.toHaveBeenCalled();
     });
 
     it('asks for the fields before calling the Api', async () => {
       await open('/entrar');
 
+      type('userName', '  ');
       click('Entrar');
       await showResult();
 
@@ -214,10 +216,11 @@ describe('App', () => {
     await open('/');
 
     click('Sair');
+    click('Sair');
     (await expectCall(api, '/api/auth/refresh')).flush(tokens('1'));
     (await expectCall(api, '/api/auth/logout')).flush(null);
     await showResult();
 
-    expect(loadPage).toHaveBeenCalledWith('/entrar');
+    expect(loadPage).toHaveBeenCalledExactlyOnceWith('/entrar');
   });
 });

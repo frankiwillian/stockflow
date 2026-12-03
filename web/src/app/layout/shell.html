@@ -1,6 +1,12 @@
 <mat-toolbar>
   @if (isSmall()) {
-    <button matIconButton type="button" aria-label="Abrir o menu" (click)="menu.toggle()">
+    <button
+      matIconButton
+      type="button"
+      aria-label="Abrir o menu"
+      [attr.aria-expanded]="menu.opened"
+      (click)="menu.toggle()"
+    >
       <mat-icon svgIcon="menu" />
     </button>
   }
@@ -10,7 +16,7 @@
     <strong>{{ user()?.userName }}</strong>
     <span>{{ roleName() }}</span>
   </span>
-  <button matButton type="button" [disabled]="isLeaving()" (click)="logout()">
+  <button matButton type="button" [disabled]="isLeaving()" disabledInteractive (click)="logout()">
     <mat-icon svgIcon="logout" />
     Sair
   </button>
@@ -18,37 +24,35 @@
 
 <mat-sidenav-container>
   <mat-sidenav #menu [mode]="isSmall() ? 'over' : 'side'" [opened]="!isSmall()">
-    <nav aria-label="Menu principal">
-      <mat-nav-list>
+    <mat-nav-list aria-label="Menu principal">
+      <a
+        mat-list-item
+        routerLink="/"
+        routerLinkActive
+        #home="routerLinkActive"
+        [routerLinkActiveOptions]="{ exact: true }"
+        [activated]="home.isActive"
+        ariaCurrentWhenActive="page"
+        (click)="isSmall() && menu.close()"
+      >
+        <mat-icon matListItemIcon svgIcon="home" />
+        Início
+      </a>
+      @for (area of areas(); track area.path) {
         <a
           mat-list-item
-          routerLink="/"
+          [routerLink]="['/', area.path]"
           routerLinkActive
-          #home="routerLinkActive"
-          [routerLinkActiveOptions]="{ exact: true }"
-          [activated]="home.isActive"
+          #link="routerLinkActive"
+          [activated]="link.isActive"
           ariaCurrentWhenActive="page"
           (click)="isSmall() && menu.close()"
         >
-          <mat-icon matListItemIcon svgIcon="home" />
-          Início
+          <mat-icon matListItemIcon [svgIcon]="area.icon" />
+          {{ area.title }}
         </a>
-        @for (area of areas(); track area.path) {
-          <a
-            mat-list-item
-            [routerLink]="['/', area.path]"
-            routerLinkActive
-            #link="routerLinkActive"
-            [activated]="link.isActive"
-            ariaCurrentWhenActive="page"
-            (click)="isSmall() && menu.close()"
-          >
-            <mat-icon matListItemIcon [svgIcon]="area.icon" />
-            {{ area.title }}
-          </a>
-        }
-      </mat-nav-list>
-    </nav>
+      }
+    </mat-nav-list>
   </mat-sidenav>
   <mat-sidenav-content>
     <main>

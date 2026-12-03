@@ -292,9 +292,11 @@ Com a Api rodando, em outro terminal:
 
 ```powershell
 cd web
-npm ci
+npm ci      # só na primeira vez e quando as dependências mudarem
 npm start
 ```
+
+Se o PowerShell disser que a execução de scripts foi desabilitada, use `npm.cmd` no lugar de `npm`. O painel espera a Api em http://localhost:5130, o endereço do `dotnet run`. No Visual Studio, escolha o perfil `http`.
 
 Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê as sugestões de compra nem o painel do gestor. As telas de produtos, pedidos, sugestões e painel ainda são provisórias e chegam nas próximas histórias da Sprint 5.
 

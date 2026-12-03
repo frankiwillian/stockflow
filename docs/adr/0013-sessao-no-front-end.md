@@ -38,7 +38,7 @@ Adotar a **opção 1**.
 - Fica mais difícil: usar algo de outro endereço (fonte, script, mapa). É preciso liberar na política.
 - **Um script malicioso que rode na página lê o token de renovação.** A política reduz essa chance, e o Angular escapa os textos que exibe. Se o ladrão e a pessoa usarem o mesmo token, a Api percebe e encerra a sessão.
 - **Sair com a Api fora do ar apaga só o que está no navegador.** A sessão na Api vence sozinha em até 7 dias.
-- **Fechar a página no meio de uma renovação** pode perder o token novo, e a pessoa entra de novo.
+- **Fechar ou recarregar a página no meio de uma renovação, ou perder a resposta dela na rede,** pode perder o token novo, e a pessoa entra de novo. Se isso incomodar, a saída é a Api aceitar o token anterior por alguns segundos.
 - **Sem HTTPS, a trava não existe**, exceto em `localhost`. As abas passam a depender da recusa da Api para renovações simultâneas (409), que o painel tenta de novo, e ainda podem perder a sessão. O deploy usa HTTPS.
 - **Fica para a história de deploy:** liberar o endereço da Api na política, se ele for outro, e enviar por header a proibição de abrir o painel dentro de outro site (`frame-ancestors`), que não funciona no HTML.
 - Revisitar se: o painel e a Api ficarem no mesmo domínio, o que torna o cookie `HttpOnly` viável.

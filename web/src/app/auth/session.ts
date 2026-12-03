@@ -18,7 +18,7 @@ export const WITHOUT_SESSION = new HttpContextToken<boolean>(() => false);
 /** How long before the end the access token is renewed. */
 const MARGIN_MS = 30_000;
 
-/** Nobody can hold the lock of the other tabs for longer than this. */
+/** How long one call can hold the lock of the other tabs. */
 const CALL_LIMIT_MS = 15_000;
 
 const CONFLICT_RETRIES = 3;
@@ -39,6 +39,7 @@ export class Session {
   private readonly currentUser = signal<User | null>(this.store.read());
   private access: { token: string; renewAt: number } | null = null;
   private renewing: Promise<string | null> | null = null;
+  private isLeaving = false;
 
   readonly user = this.currentUser.asReadonly();
 
@@ -52,7 +53,9 @@ export class Session {
 
     // The back button can bring a frozen page of before the logout.
     window.addEventListener('pageshow', (event) => {
-      if (event.persisted) {
+      if (event.persisted && this.isLeaving) {
+        this.goTo('/');
+      } else if (event.persisted) {
         this.followOtherTabs();
       }
     });
@@ -71,9 +74,12 @@ export class Session {
       if (token) {
         await this.call('/api/auth/logout', null, token).catch(() => undefined);
       }
-      this.store.clear();
+      // Another person may have just entered in another tab.
+      if (this.store.read()?.userName === this.currentUser()?.userName) {
+        this.store.clear();
+      }
     });
-    this.loadPage('/entrar');
+    this.goTo('/entrar');
   }
 
   /** A token that is good for a call now, or null when the session is over and the page is leaving. */
@@ -137,10 +143,10 @@ export class Session {
     const saved = this.store.read();
     if (!saved) {
       if (this.currentUser()) {
-        this.loadPage('/entrar');
+        this.goTo('/entrar');
       }
     } else if (saved.userName !== this.currentUser()?.userName) {
-      this.loadPage('/');
+      this.goTo('/');
     } else if (saved.role !== this.currentUser()?.role) {
       this.currentUser.set({ userName: saved.userName, role: saved.role });
     }
@@ -148,7 +154,12 @@ export class Session {
 
   private leave(): void {
     const query = new URLSearchParams({ sessao: 'encerrada', voltar: this.location.path() || '/' });
-    this.loadPage(`/entrar?${query}`);
+    this.goTo(`/entrar?${query}`);
+  }
+
+  private goTo(url: string): void {
+    this.isLeaving = true;
+    this.loadPage(url);
   }
 
   private call<T>(url: string, body: unknown, token?: string): Promise<T> {

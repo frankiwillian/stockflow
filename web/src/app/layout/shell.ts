@@ -51,6 +51,9 @@ export class Shell {
   protected readonly isLeaving = signal(false);
 
   protected async logout(): Promise<void> {
+    if (this.isLeaving()) {
+      return;
+    }
     this.isLeaving.set(true);
     await this.session.logout();
   }

@@ -250,6 +250,19 @@ describe('Session', () => {
     expect(saved()).toBeNull();
   });
 
+  it('does not end the session of another person that entered meanwhile', async () => {
+    const tab = openTab();
+    await signIn(tab);
+
+    const logout = tab.session.logout();
+    const call = await expectCall(tab.api, LOGOUT);
+    save('gestor2');
+    call.flush(null);
+    await logout;
+
+    expect(saved()?.userName).toBe('gestor2');
+  });
+
   it('leaves even without the Api', async () => {
     save();
     const tab = openTab();
@@ -324,6 +337,19 @@ describe('Session', () => {
 
       expect(tab.session.user()?.role).toBe('Operator');
       expect(tab.loadPage).not.toHaveBeenCalled();
+    });
+
+    it('loads again a frozen page that had left, even with the same person', async () => {
+      save();
+      const tab = openTab();
+      const logout = tab.session.logout();
+      (await expectCall(tab.api, REFRESH)).error(new ProgressEvent('error'));
+      await logout;
+
+      save();
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+
+      expect(tab.loadPage).toHaveBeenLastCalledWith('/');
     });
 
     it('checks again when the back button brings a frozen page', () => {
