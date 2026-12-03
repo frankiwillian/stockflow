@@ -53,20 +53,16 @@ export class ProductPage {
     url: `${productUrl(this.id())}/stock/movements`,
     params: { page: this.pagina() },
   }));
-  protected readonly history = lastValue(this.movements);
+  protected readonly history = lastValue(this.movements, this.id);
 
   protected detailsOf({ reason, sourceDocument, user }: StockMovement): string {
     return [reason, sourceDocument, `por ${user}`].filter(Boolean).join(' · ');
   }
 
-  protected refresh(): void {
+  /** The newest movement is in the first page of the history. */
+  protected showNewest(): void {
     this.balance.reload();
     this.movements.reload();
-  }
-
-  /** The newest movement is in the first page. */
-  protected showNewest(): void {
-    this.refresh();
     if (this.pagina() > 1) {
       void this.router.navigate([], {
         queryParams: { pagina: null },

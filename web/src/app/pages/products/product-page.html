@@ -41,7 +41,7 @@
   <section aria-labelledby="balance">
     <div class="heading">
       <h2 id="balance">Saldo</h2>
-      <button matButton type="button" (click)="refresh()">Atualizar</button>
+      <button matButton type="button" (click)="showNewest()">Atualizar</button>
     </div>
     <app-load-state [of]="balance" />
     @if (balance.hasValue()) {
@@ -70,7 +70,7 @@
         [productId]="id()"
         [balance]="balance.hasValue() ? balance.value() : undefined"
         (registered)="showNewest()"
-        (outdated)="refresh()"
+        (outdated)="showNewest()"
       />
     </section>
   }
@@ -93,7 +93,7 @@
             @for (movement of history.items; track movement.id) {
               <tr>
                 <td>{{ movement.occurredAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-                <td>
+                <td class="fluid">
                   {{ types[movement.type] }}
                   <span class="details">{{ detailsOf(movement) }}</span>
                 </td>
@@ -114,5 +114,6 @@
     }
   </section>
 } @else {
+  <h1>Produto</h1>
   <app-load-state [of]="product" />
 }

@@ -100,13 +100,21 @@ export function testApp() {
       return call.request.body;
     },
 
-    async fail(url: string, status: number, code?: string, method = 'GET'): Promise<void> {
+    async fail(
+      url: string,
+      status: number,
+      problem?: string | object,
+      method = 'GET',
+    ): Promise<void> {
       await show();
       const call = api().expectOne(
         (request) => request.urlWithParams === url && request.method === method,
       );
       if (status) {
-        call.flush(code ? { code } : null, { status, statusText: 'No' });
+        call.flush(typeof problem === 'string' ? { code: problem } : (problem ?? null), {
+          status,
+          statusText: 'No',
+        });
       } else {
         call.error(new ProgressEvent('error'));
       }

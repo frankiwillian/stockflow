@@ -15,7 +15,7 @@ const item: Replenishment = {
 };
 
 describe('replenishment', () => {
-  const { answer, fail, openAs, root, rows, text } = testApp();
+  const { answer, fail, follow, openAs, root, rows, text, url } = testApp();
   const LIST = '/api/replenishment?page=1';
 
   it('shows each status with text and icon, and not only with the color', async () => {
@@ -58,6 +58,21 @@ describe('replenishment', () => {
       'Sem vendas em 90 dias',
       'Sem demanda para calcular',
     ]);
+  });
+
+  it('goes through the pages', async () => {
+    await openAs('Buyer', '/reposicao');
+    await answer(LIST, { items: [item], page: 1, pageSize: 20, totalCount: 21 });
+    follow('Próxima');
+    await answer('/api/replenishment?page=2', {
+      items: [item],
+      page: 2,
+      pageSize: 20,
+      totalCount: 21,
+    });
+
+    expect(url()).toBe('/reposicao?pagina=2');
+    expect(text()).toContain('Página 2 de 2');
   });
 
   it('explains the failure', async () => {

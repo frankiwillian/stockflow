@@ -16,7 +16,7 @@ const MESSAGES: Record<string, string> = {
   'stock.insufficient_stock':
     'Não há saldo disponível para essa retirada. O que está reservado é dos pedidos.',
   'stock.concurrency_conflict':
-    'Outra movimentação aconteceu ao mesmo tempo. Confira o saldo e envie de novo.',
+    'Outra movimentação aconteceu ao mesmo tempo. Confira o histórico e, se a sua não estiver lá, envie de novo.',
   'stock.balance_overflow': 'O saldo ficaria grande demais.',
 };
 
@@ -24,11 +24,15 @@ const OUT_OF_REACH = 'O sistema não está respondendo. Confira se a Api está n
 
 /** What to tell the person when a call fails. */
 export function messageOf(error: unknown): string {
-  if (!hasAnswer(error)) {
-    return OUT_OF_REACH;
+  if (!(error instanceof HttpErrorResponse) || isOutOfReach(error)) {
+    return OUT_OF_REACH; // Not a response: the time limit of the call.
   }
 
   const problem = problemOf(error);
+
+  if (error.status === 404 && !problem.code) {
+    return 'Não há nada neste endereço. Confira se ele está certo.';
+  }
 
   return (
     MESSAGES[problem.code ?? ''] ??
@@ -37,14 +41,18 @@ export function messageOf(error: unknown): string {
   );
 }
 
-/** False when nobody knows if the Api did what was asked. */
-export function hasAnswer(error: unknown): error is HttpErrorResponse {
-  if (!(error instanceof HttpErrorResponse) || error.status === 0) {
-    return false; // The time limit of the call, or the network.
-  }
+/**
+ * True when the Api said no, so nothing changed. In any other failure, even an error 500, the change may have been
+ * saved (ADR 0012).
+ */
+export function wasRefused(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
+}
+
+function isOutOfReach(error: HttpErrorResponse): boolean {
   // Only the Api sends those fields, and not the proxy in front of it.
   const { code, correlationId } = problemOf(error);
-  return error.status < 500 || code !== undefined || correlationId !== undefined;
+  return error.status === 0 || (error.status >= 500 && !code && !correlationId);
 }
 
 export function codeOf(error: unknown): string | undefined {

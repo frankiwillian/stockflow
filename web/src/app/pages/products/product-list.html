@@ -41,7 +41,7 @@
         @for (product of result.items; track product.id) {
           <tr>
             <td class="code">{{ product.sku }}</td>
-            <td>
+            <td class="fluid">
               <a [routerLink]="['/produtos', product.id]">{{ product.name }}</a>
             </td>
             <td class="number wide">
@@ -55,7 +55,7 @@
       </tbody>
     </table>
     <app-pager [result]="result" [above]="table" />
-  } @else {
+  } @else if (!products.isLoading()) {
     <p #empty>
       @if (result.totalCount) {
         Não há nada nesta página.

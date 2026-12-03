@@ -92,9 +92,10 @@ table.data {
     vertical-align: bottom;
   }
 
-  // Only a word that does not fit alone is broken.
-  td {
-    overflow-wrap: break-word;
+  // Breaks a long word instead of growing, but keeps room for the common ones.
+  .fluid {
+    min-width: 90px;
+    overflow-wrap: anywhere;
   }
 
   .code {

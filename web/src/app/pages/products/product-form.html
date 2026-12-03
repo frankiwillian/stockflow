@@ -3,7 +3,7 @@
 <app-load-state [of]="product" />
 
 @if (!id() || product.hasValue()) {
-  <form [formGroup]="form" (ngSubmit)="save()">
+  <form appFocusInvalid [formGroup]="form" (ngSubmit)="save()">
     <mat-form-field appearance="outline">
       <mat-label>SKU</mat-label>
       <input matInput formControlName="sku" autocomplete="off" spellcheck="false" />

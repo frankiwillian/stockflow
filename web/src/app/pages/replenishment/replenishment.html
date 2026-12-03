@@ -35,7 +35,7 @@
                 {{ status[item.status].text }}
               </span>
             </td>
-            <td>
+            <td class="fluid">
               <a [routerLink]="['/produtos', item.productId]">{{ item.name }}</a>
               <span class="sku">{{ item.sku }}</span>
             </td>
@@ -54,7 +54,7 @@
       </tbody>
     </table>
     <app-pager [result]="result" [above]="table" />
-  } @else {
+  } @else if (!products.isLoading()) {
     <p #empty>
       {{ result.totalCount ? 'Não há nada nesta página.' : 'Ainda não há produtos para repor.' }}
     </p>

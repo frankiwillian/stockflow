@@ -1,13 +1,13 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatError, MatFormField, MatHint, MatLabel, MatPrefix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { codeOf, messageOf } from '../../api-error';
+import { codeOf, messageOf, wasRefused } from '../../api-error';
 import { Product, ProductData, productUrl } from '../../shared/api';
 import {
   decimal,
@@ -19,6 +19,7 @@ import {
   text,
   writeDecimal,
 } from '../../shared/form-rules';
+import { FocusInvalid } from '../../shared/focus-invalid';
 import { LoadState } from '../../shared/load-state';
 
 /** Creates a product, or edits the one in the address. */
@@ -26,6 +27,7 @@ import { LoadState } from '../../shared/load-state';
   selector: 'app-product-form',
   imports: [
     DecimalPipe,
+    FocusInvalid,
     LoadState,
     MatButton,
     MatError,
@@ -55,6 +57,7 @@ import { LoadState } from '../../shared/load-state';
 export class ProductForm {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Only when editing. */
   readonly id = input<string>();
@@ -103,12 +106,19 @@ export class ProductForm {
               ...data,
             }),
       );
-      await this.router.navigate(['/produtos', saved.id], { replaceUrl: true });
+      // Who left in the meantime stays where they are.
+      if (!this.destroyRef.destroyed) {
+        await this.router.navigate(['/produtos', saved.id], { replaceUrl: true });
+      }
     } catch (error) {
       if (codeOf(error) === 'product.duplicate_sku') {
         this.form.controls.sku.setErrors(refuse(messageOf(error)));
-      } else {
+      } else if (id || wasRefused(error)) {
         this.error.set(messageOf(error));
+      } else {
+        this.error.set(
+          'Não deu para confirmar, e o produto pode ter sido criado. Procure por ele na lista antes de salvar de novo.',
+        );
       }
     } finally {
       this.isSending.set(false);

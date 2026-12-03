@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, ElementRef, computed, input, viewChild } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { Paged } from './api';
@@ -21,7 +21,7 @@ import { Paged } from './api';
             >Anterior</a
           >
         }
-        <span>Página {{ current() | number }} de {{ last() | number }}</span>
+        <span #here tabindex="-1">Página {{ current() | number }} de {{ last() | number }}</span>
         @if (current() < last()) {
           <a
             matButton
@@ -44,6 +44,11 @@ import { Paged } from './api';
       margin-top: 8px;
       font: var(--mat-sys-body-medium);
     }
+
+    // Not a control: it only holds the focus between the two links.
+    span:focus {
+      outline: none;
+    }
   `,
 })
 export class Pager {
@@ -51,6 +56,8 @@ export class Pager {
   readonly label = input('Páginas');
   /** What to show from its start in the next page. */
   readonly above = input.required<HTMLElement>();
+
+  private readonly here = viewChild<ElementRef<HTMLElement>>('here');
 
   protected readonly current = computed(() => this.result().page);
   protected readonly last = computed(() =>
@@ -64,6 +71,8 @@ export class Pager {
   }
 
   protected goUp(): void {
+    // In the first and in the last page, the link that was used disappears.
+    this.here()?.nativeElement.focus({ preventScroll: true });
     this.above().scrollIntoView?.();
   }
 }

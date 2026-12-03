@@ -94,6 +94,18 @@ describe('products', () => {
       expect(rows()).toHaveLength(1);
     });
 
+    it('says nothing about the next search before the answer', async () => {
+      await openAs('Buyer', '/produtos?busca=xyz');
+      await answer('/api/products?page=1&search=xyz', pageOf([]));
+      follow('Limpar');
+      await show();
+
+      expect(text()).not.toContain('Ainda não há produtos');
+      expect(text()).not.toContain('Nenhum produto');
+      await answer(LIST, pageOf([bolt]));
+      expect(rows()).toHaveLength(1);
+    });
+
     it('explains the failure and tries again', async () => {
       await openAs('Operator', '/produtos');
       await fail(LIST, 0);
@@ -173,9 +185,10 @@ describe('products', () => {
         'De 3 a 20 letras sem acento, números e hífens simples, como PAR-M8-50.',
         'Informe o nome.',
         'Use só números, com vírgula e até 4 casas, como 1250,50.',
-        'Informe um número inteiro, a partir de 1.',
-        'Informe um número inteiro, a partir de 1.',
+        'Informe um número inteiro a partir de 1, sem ponto, como 1000.',
+        'Informe um número inteiro a partir de 1, sem ponto, como 1000.',
       ]);
+      expect(document.activeElement?.getAttribute('formControlName')).toBe('sku');
       app.api().verify();
     });
 
@@ -201,10 +214,23 @@ describe('products', () => {
       await send();
       await fail('/api/products', 0, undefined, 'POST');
 
-      expect(root().querySelector('[role=alert]')?.textContent).toContain('não está respondendo');
+      expect(root().querySelector('[role=alert]')?.textContent).toContain('pode ter sido criado');
       expect(root().querySelector<HTMLInputElement>('[formControlName=name]')!.value).toBe(
         ' Parafuso ',
       );
+    });
+
+    it('creates only once and does not call back who left', async () => {
+      await openNew();
+      fillIn();
+      await send();
+      click('Salvando…');
+      await show();
+      follow('Cancelar');
+      await answer('/api/products?page=1', pageOf([]));
+      await answer('/api/products', bolt, 'POST');
+
+      expect(url()).toBe('/produtos');
     });
 
     it('edits everything but the SKU', async () => {
@@ -330,6 +356,42 @@ describe('products', () => {
       expect(url()).toBe('/produtos/p1');
     });
 
+    it('shows the newest page of the history when the answer is lost', async () => {
+      await openAs('Manager', '/produtos/p1?pagina=2');
+      await answer('/api/products/p1', bolt);
+      await answer(STOCK, balance);
+      await answer(`${MOVE}?page=2`, pageOf([inbound], 2, 21));
+
+      type('quantity', '1');
+      click('Registrar');
+      await fail(MOVE, 0, undefined, 'POST');
+      await answer(STOCK, balance);
+      await answer(HISTORY, pageOf([inbound], 1, 22));
+
+      expect(url()).toBe('/produtos/p1');
+      expect(text()).toContain('pode ter sido registrada');
+    });
+
+    it('keeps the type for the next movement', async () => {
+      await openPage();
+      type('type', 'Outbound');
+      type('quantity', '1');
+      click('Registrar');
+      await answer(MOVE, {}, 'POST');
+
+      expect(root().querySelector<HTMLSelectElement>('[formControlName=type]')!.value).toBe(
+        'Outbound',
+      );
+    });
+
+    it('explains an address that is not of a product', async () => {
+      await openAs('Manager', '/produtos/nada');
+      await fail('/api/products/nada', 404, { correlationId: 'abc' });
+
+      expect(text()).toContain('Não há nada neste endereço.');
+      expect(has('button', 'Tentar de novo')).toBe(false);
+    });
+
     it('asks for the reason only in an adjustment', async () => {
       await openPage();
       type('type', 'Adjustment');
@@ -342,16 +404,17 @@ describe('products', () => {
       type('type', 'Outbound');
       type('quantity', '-3');
       await show();
-      expect(errors()).toEqual(['Informe um número inteiro, a partir de 1.']);
+      expect(errors()).toEqual(['Informe um número inteiro a partir de 1, sem ponto, como 1000.']);
       app.api().verify();
     });
 
     it.each([
       [422, 'stock.insufficient_stock', 'Não há saldo disponível para essa retirada.'],
+      [500, { correlationId: 'abc' }, 'pode ter sido registrada. Confira o histórico'],
       [409, 'stock.concurrency_conflict', 'Outra movimentação aconteceu ao mesmo tempo.'],
       [0, undefined, 'pode ter sido registrada. Confira o histórico'],
       [502, undefined, 'pode ter sido registrada. Confira o histórico'],
-    ])('explains the failure %i %s and updates the balance', async (status, code, message) => {
+    ])('explains the failure %i %j and updates the balance', async (status, code, message) => {
       await openPage();
       type('type', 'Outbound');
       type('quantity', '2000');

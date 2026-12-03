@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ResourceRef, computed, input } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressBar } from '@angular/material/progress-bar';
@@ -10,7 +11,9 @@ import { messageOf } from '../api-error';
   template: `
     @if (error(); as message) {
       <p role="alert">{{ message }}</p>
-      <button matButton="outlined" type="button" (click)="of().reload()">Tentar de novo</button>
+      @if (canRetry()) {
+        <button matButton="outlined" type="button" (click)="of().reload()">Tentar de novo</button>
+      }
     } @else if (of().isLoading()) {
       <mat-progress-bar mode="indeterminate" aria-label="Carregando" />
     }
@@ -32,5 +35,9 @@ export class LoadState {
   protected readonly error = computed(() => {
     const error = this.of().error();
     return error && messageOf(error);
+  });
+  protected readonly canRetry = computed(() => {
+    const error = this.of().error();
+    return !(error instanceof HttpErrorResponse && error.status === 404);
   });
 }

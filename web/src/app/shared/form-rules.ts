@@ -30,7 +30,7 @@ export function positiveInteger({ value }: AbstractControl<string>) {
   const number = readInteger(value);
   return number !== null && number >= 1
     ? null
-    : refuse('Informe um número inteiro, a partir de 1.');
+    : refuse('Informe um número inteiro a partir de 1, sem ponto, como 1000.');
 }
 
 /** A number such as 1250,50. */
@@ -40,6 +40,9 @@ export function decimal(options: { optional?: boolean; zero?: boolean }): Valida
       return null;
     }
     const number = readDecimal(value);
+    if (/^\d{12}/.test(value.trim())) {
+      return refuse('Use até 11 algarismos antes da vírgula.');
+    }
     if (number === null) {
       return refuse('Use só números, com vírgula e até 4 casas, como 1250,50.');
     }

@@ -13,8 +13,9 @@ import { MatButton } from '@angular/material/button';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { firstValueFrom, map } from 'rxjs';
-import { hasAnswer, messageOf } from '../../api-error';
+import { messageOf, wasRefused } from '../../api-error';
 import { MovementType, StockBalance, productUrl } from '../../shared/api';
+import { FocusInvalid } from '../../shared/focus-invalid';
 import { positiveInteger, readInteger, refuse, text } from '../../shared/form-rules';
 
 const DONE: Record<MovementType, string> = {
@@ -27,6 +28,7 @@ const DONE: Record<MovementType, string> = {
   selector: 'app-movement-form',
   imports: [
     DecimalPipe,
+    FocusInvalid,
     MatButton,
     MatError,
     MatFormField,
@@ -128,15 +130,16 @@ export class MovementForm {
           sourceDocument: sourceDocument.trim() || null,
         }),
       );
-      this.directive().resetForm();
+      // The next one is usually of the same type.
+      this.directive().resetForm({ type });
       this.done.set(DONE[type]);
       this.registered.emit();
     } catch (error) {
       // Sending again could register it twice.
       this.error.set(
-        hasAnswer(error)
+        wasRefused(error)
           ? messageOf(error)
-          : 'A resposta não chegou, e a movimentação pode ter sido registrada. Confira o histórico antes de enviar de novo.',
+          : 'Não deu para confirmar, e a movimentação pode ter sido registrada. Confira o histórico antes de enviar de novo.',
       );
       this.outdated.emit();
     } finally {
