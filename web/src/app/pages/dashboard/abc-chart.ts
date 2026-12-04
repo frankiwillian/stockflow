@@ -46,6 +46,11 @@ export class AbcChart {
   }
 
   protected move(event: KeyboardEvent): void {
+    // Such as Alt + left, which goes back in the browser.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+
     const end = this.products().length - 1;
     const now = this.activeIndex();
     const next = {

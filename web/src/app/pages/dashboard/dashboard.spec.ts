@@ -234,6 +234,33 @@ describe('dashboard', () => {
       expect(tip()).toContain('Furadeira');
     });
 
+    it('forgets the numbers when the finger was only scrolling the page', async () => {
+      await point('pointerenter', chart().querySelector('.target')!, 'touch');
+      await point('pointercancel', chart(), 'touch');
+
+      expect(tip()).toBeUndefined();
+    });
+
+    it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])(
+      'leaves the shortcuts with %s to the browser',
+      async (modifier) => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'ArrowLeft',
+          cancelable: true,
+          [modifier]: true,
+        });
+        chart().dispatchEvent(event);
+        await show();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(tip()).toBeUndefined();
+      },
+    );
+
+    it('is read out whole for each product', () => {
+      expect(chart().querySelector('[aria-live]')?.getAttribute('aria-atomic')).toBe('true');
+    });
+
     it('goes through the products with the keyboard', async () => {
       chart().focus();
       await show();

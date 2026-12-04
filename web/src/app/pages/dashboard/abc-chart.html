@@ -7,11 +7,12 @@
   class="chart"
   role="group"
   tabindex="0"
-  aria-label="Gráfico da curva ABC. Use as setas para ouvir cada produto. Os mesmos números estão na tabela a seguir."
+  aria-label="Gráfico da curva ABC. Os mesmos números estão na tabela a seguir."
   (keydown)="move($event)"
   (focus)="activeIndex() ?? activeIndex.set(0)"
   (blur)="activeIndex.set(null)"
   (pointerleave)="leave($event)"
+  (pointercancel)="activeIndex.set(null)"
 >
   <div class="scale" aria-hidden="true">
     @for (tick of ticks; track tick) {
@@ -90,7 +91,7 @@
       }
     </div>
 
-    <div aria-live="polite">
+    <div aria-live="polite" aria-atomic="true">
       @if (active(); as point) {
         <div
           class="tip"
