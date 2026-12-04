@@ -24,6 +24,15 @@ internal static class ReportEndpoints
                 "`X-Cache` says if the answer came from the cache (`HIT`) or from the database (`MISS`).")
             .ProducesValidationProblem();
 
+        group.MapGet("/stock", GetStockAsync)
+            .WithName("GetStockReport")
+            .RequirePolicy(Policies.ViewReports)
+            .WithSummary("Sums up the stock of now: what it is worth and how many products need attention.")
+            .WithDescription(
+                "`stockValue` is the on-hand balance × the current unit cost of every product. The reserved units count, " +
+                "because they are in the warehouse until the order is shipped. " +
+                "`stockoutCount` and `attentionCount` follow the same calculation as `GET /api/replenishment`.");
+
         return app;
     }
 
@@ -32,4 +41,7 @@ internal static class ReportEndpoints
         ISender sender,
         CancellationToken cancellationToken) =>
         sender.SendAsync(new GetAbcReportQuery(page.Page, page.PageSize), cancellationToken);
+
+    private static Task<StockReportResponse> GetStockAsync(ISender sender, CancellationToken cancellationToken) =>
+        sender.SendAsync(new GetStockReportQuery(), cancellationToken);
 }

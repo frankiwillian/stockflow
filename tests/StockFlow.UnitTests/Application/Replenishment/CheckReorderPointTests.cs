@@ -30,7 +30,7 @@ public class CheckReorderPointTests
         reader
             .Setup(r => r.ListProductsAsync(It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<Guid>? ids, CancellationToken _) =>
-                [.. products.Where(p => ids!.Contains(p.Id)).Select(p => new ProductAvailability(p, _availableNow ?? changes.Single(c => c.ProductId == p.Id).AvailableAfter))]);
+                [.. products.Where(p => ids!.Contains(p.Id)).Select(p => new ProductAvailability(p, _availableNow ?? changes.Single(c => c.ProductId == p.Id).AvailableAfter, Reserved: 0))]);
         reader
             .Setup(r => r.ListSalesAsync(
                 It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<CancellationToken>()))

@@ -30,7 +30,7 @@ public class RecalculateReplenishmentHandlerTests
     private Product AddProduct(string sku, int available, decimal? manualDailyDemand = 10m, decimal consumptionValue = 0)
     {
         var product = Product.Create(Sku.Create(sku), $"Product {sku}", 20m, 9, packMultiple: 12, manualDailyDemand: manualDailyDemand);
-        _products.Add(new ProductAvailability(product, available));
+        _products.Add(new ProductAvailability(product, available, Reserved: 0));
         _yearOfSales.Add(new ProductSales(product.Id, sku, product.Name, product.UnitCost, 0, consumptionValue));
         return product;
     }

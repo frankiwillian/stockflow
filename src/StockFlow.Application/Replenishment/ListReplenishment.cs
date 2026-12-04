@@ -29,7 +29,7 @@ internal sealed class ListReplenishmentHandler(
         // Paged here and not in the database: the order depends on the status, which is calculated.
         var page = request.ToPageRequest();
         var items = products
-            .OrderBy(item => item.Levels.StatusFor(item.Available))
+            .OrderBy(item => item.Status)
             .ThenBy(item => item.Product.Sku.Value, StringComparer.Ordinal)
             .Skip(page.Skip)
             .Take(page.PageSize)
@@ -48,7 +48,7 @@ internal sealed class ListReplenishmentHandler(
         SafetyStock = item.Levels.SafetyStock,
         ReorderPoint = item.Levels.ReorderPoint,
         EconomicOrderQuantity = item.Levels.EconomicOrderQuantity,
-        Status = item.Levels.StatusFor(item.Available),
+        Status = item.Status,
         DemandSource = item.Demand.Source,
         AbcClass = stored?.AbcClass,
         AbcCalculatedAt = stored?.CalculatedAt,

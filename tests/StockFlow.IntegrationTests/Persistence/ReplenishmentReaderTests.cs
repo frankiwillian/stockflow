@@ -174,7 +174,7 @@ public sealed class ReplenishmentReaderTests : IClassFixture<IsolatedDatabaseFix
         var products = await ReadAsync(reader => reader.ListProductsAsync(productIds: null, Ct));
 
         var stock = products.Where(row => row.Product.Id == product.Id).ShouldHaveSingleItem();
-        stock.Available.ShouldBe(70);
+        (stock.OnHand, stock.Reserved, stock.Available).ShouldBe((100, 30, 70));
         stock.Product.Sku.ShouldBe(product.Sku);
         stock.Product.ServiceLevel.ShouldBe(product.ServiceLevel);
         stock.Product.PackMultiple.ShouldBe(12);
