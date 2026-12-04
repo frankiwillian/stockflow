@@ -23,9 +23,12 @@ public class TenantIsolationTests(IsolatedDatabaseFixture database)
     public static TheoryData<string, string> EndpointsWithId =>
         [.. AuthorizationTests.Endpoints.Select(row => row.Data).Where(row => row.Item2.Contains('{', StringComparison.Ordinal))];
 
-    /// <summary>The lists of the same table. A new one fails here until this test knows how to call it.</summary>
+    /// <summary>
+    /// The lists of the same table. A new one fails here until this test knows how to call it.
+    /// The stock report only has totals, so it has a test of its own (StockReportEndpointsTests).
+    /// </summary>
     public static TheoryData<string> Lists =>
-        [.. AuthorizationTests.Endpoints.Select(row => row.Data).Where(row => row is ("GET", var route) && !route.Contains('{', StringComparison.Ordinal)).Select(row => row.Item2)];
+        [.. AuthorizationTests.Endpoints.Select(row => row.Data).Where(row => row is ("GET", not "/api/reports/stock" and var route) && !route.Contains('{', StringComparison.Ordinal)).Select(row => row.Item2)];
 
     private HttpClient OfSecondCompany() => CreateClientAs(UserRole.Manager, TestCompanies.Second);
 

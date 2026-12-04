@@ -42,6 +42,8 @@ export interface StockMovement {
   sourceDocument: string | null;
 }
 
+export type AbcClass = 'A' | 'B' | 'C';
+
 export type ReplenishmentStatus = 'Stockout' | 'Attention' | 'Ok';
 
 export interface Replenishment {
@@ -53,7 +55,7 @@ export interface Replenishment {
   economicOrderQuantity: number;
   status: ReplenishmentStatus;
   demandSource: 'None' | 'Manual' | 'SalesHistory';
-  abcClass: 'A' | 'B' | 'C' | null;
+  abcClass: AbcClass | null;
   abcCalculatedAt: string | null;
 }
 
@@ -98,6 +100,39 @@ export interface Suggestion {
   createdAt: string;
   decidedAt: string | null;
   decidedBy: string | null;
+}
+
+export interface StockReport {
+  stockValue: number;
+  productCount: number;
+  stockoutCount: number;
+  attentionCount: number;
+}
+
+/** A product of the ABC curve. The percentages are of the value sold of all products. */
+export interface AbcProduct {
+  productId: string;
+  sku: string;
+  name: string;
+  quantitySold: number;
+  consumptionValue: number;
+  percentage: number;
+  cumulativePercentage: number;
+  class: AbcClass;
+}
+
+export interface AbcReport {
+  /** Days, such as 2026-12-02. */
+  from: string;
+  to: string;
+  consumptionValue: number;
+  classes: {
+    class: AbcClass;
+    productCount: number;
+    consumptionValue: number;
+    percentage: number;
+  }[];
+  products: Paged<AbcProduct>;
 }
 
 export function orderUrl(id: string): string {

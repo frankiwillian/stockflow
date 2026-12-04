@@ -27,8 +27,12 @@ public interface IReplenishmentReader
 
 /// <summary>A product and what can be sold of it now.</summary>
 /// <param name="Product">Product, read only.</param>
-/// <param name="Available">On-hand balance minus reservations.</param>
-public sealed record ProductAvailability(Product Product, int Available);
+/// <param name="OnHand">Units in the warehouse, the reserved ones included.</param>
+/// <param name="Reserved">Units that belong to orders not shipped yet.</param>
+public sealed record ProductAvailability(Product Product, int OnHand, int Reserved)
+{
+    public int Available => OnHand - Reserved;
+}
 
 /// <summary>What one product sold, day by day.</summary>
 /// <param name="ProductId">Product.</param>

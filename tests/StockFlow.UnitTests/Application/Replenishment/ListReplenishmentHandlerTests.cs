@@ -19,7 +19,7 @@ public class ListReplenishmentHandlerTests
 
     /// <summary>With a manual demand of 1 a day and a lead time of 10 days, the reorder point is 10.</summary>
     private static ProductAvailability Stock(string sku, int available, decimal? manualDailyDemand = 1m) =>
-        new(Product.Create(Sku.Create(sku), $"Product {sku}", 20m, 10, manualDailyDemand: manualDailyDemand), available);
+        new(Product.Create(Sku.Create(sku), $"Product {sku}", 20m, 10, manualDailyDemand: manualDailyDemand), available, Reserved: 0);
 
     private async Task<PagedResult<ReplenishmentResponse>> ListAsync(
         IReadOnlyList<ProductAvailability> products,
@@ -52,7 +52,7 @@ public class ListReplenishmentHandlerTests
             .ToList();
 
         var result = await ListAsync(
-            [new ProductAvailability(product, 110)],
+            [new ProductAvailability(product, 110, Reserved: 0)],
             [new ProductSalesHistory(product.Id, Today.AddDays(-33), sales)]);
 
         result.Items.ShouldHaveSingleItem().ShouldBe(new ReplenishmentResponse

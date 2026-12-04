@@ -2,18 +2,13 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Paged, Replenishment, ReplenishmentStatus } from '../../shared/api';
+import { Paged, Replenishment } from '../../shared/api';
 import { lastValue } from '../../shared/last-value';
 import { LoadState } from '../../shared/load-state';
 import { pageNumber } from '../../shared/page-number';
 import { Pager } from '../../shared/pager';
-import { Status, StatusTag } from '../../shared/status-tag';
-
-const STATUS: Record<ReplenishmentStatus, Status> = {
-  Stockout: { text: 'Ruptura', icon: 'stockout', tone: 'bad' },
-  Attention: { text: 'Atenção', icon: 'attention', tone: 'warn' },
-  Ok: { text: 'OK', icon: 'ok', tone: 'good' },
-};
+import { REPLENISHMENT_STATUS } from '../../shared/replenishment-status';
+import { StatusTag } from '../../shared/status-tag';
 
 /** What is ending, the most urgent first. */
 @Component({
@@ -26,7 +21,7 @@ export class ReplenishmentPage {
   /** Query parameter. */
   readonly pagina = input(1, { transform: pageNumber });
 
-  protected readonly status = STATUS;
+  protected readonly status = REPLENISHMENT_STATUS;
   protected readonly products = httpResource<Paged<Replenishment>>(() => ({
     url: '/api/replenishment',
     params: { page: this.pagina() },

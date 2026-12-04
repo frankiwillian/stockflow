@@ -27,6 +27,7 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
         paths.ShouldContain("/api/sales-orders/{id}/cancel");
         paths.ShouldContain("/api/sales-orders/{id}/reserve");
         paths.ShouldContain("/api/reports/abc");
+        paths.ShouldContain("/api/reports/stock");
         paths.ShouldContain("/api/replenishment");
         paths.ShouldContain("/api/purchase-suggestions");
         paths.ShouldContain("/api/purchase-suggestions/{id}/approve");

@@ -38,6 +38,7 @@ public class AuthorizationTests(SqlServerFixture database) : ApiTestBase(databas
         ("POST", "/api/purchase-suggestions/{id}/approve", [B, M]),
         ("POST", "/api/purchase-suggestions/{id}/reject", [B, M]),
         ("GET", "/api/reports/abc", [M]),
+        ("GET", "/api/reports/stock", [M]),
     ];
 
     private static readonly string[] OpenOnPurpose =

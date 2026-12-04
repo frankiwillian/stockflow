@@ -47,7 +47,7 @@ internal sealed class ReplenishmentReader(StockFlowDbContext context) : IRepleni
                 context.StockItems,
                 product => product.Id,
                 item => item.ProductId,
-                (product, item) => new ProductAvailability(product, item.OnHand - item.Reserved))
+                (product, item) => new ProductAvailability(product, item.OnHand, item.Reserved))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ProductSalesHistory>> ListSalesAsync(

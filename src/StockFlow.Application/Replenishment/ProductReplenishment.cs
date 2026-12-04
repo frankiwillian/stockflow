@@ -4,7 +4,15 @@ using StockFlow.Domain.Replenishment;
 namespace StockFlow.Application.Replenishment;
 
 /// <summary>A product with its replenishment levels and the demand behind them.</summary>
-internal sealed record ProductReplenishment(Product Product, int Available, ReplenishmentLevels Levels, DailyDemand Demand);
+internal sealed record ProductReplenishment(
+    Product Product,
+    int OnHand,
+    int Available,
+    ReplenishmentLevels Levels,
+    DailyDemand Demand)
+{
+    public ReplenishmentStatus Status => Levels.StatusFor(Available);
+}
 
 internal static class ReplenishmentReaderExtensions
 {
@@ -39,6 +47,7 @@ internal static class ReplenishmentReaderExtensions
 
             return new ProductReplenishment(
                 stock.Product,
+                stock.OnHand,
                 stock.Available,
                 ReplenishmentCalculator.Calculate(stock.Product, demand, parameters),
                 demand);
