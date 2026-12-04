@@ -152,6 +152,26 @@ Se o seu banco é de antes de existirem empresas, a migration `AddCompanies` põ
 2. Espere uns 3 minutos com o Worker antigo ligado, até as filas (menos as `.dead`) ficarem vazias no painel do RabbitMQ.
 3. Pare o Worker antigo e suba a Api e o Worker novos.
 
+### Dados de demonstração
+Num banco novo, o `dotnet run` da Api enche a Empresa 1 com uma distribuidora de ferragens fictícia: 50 produtos e seis meses de pedidos, compras e ajustes, até ontem. A carga leva uns 5 s e acontece uma vez só. Os números são sempre os mesmos, e as datas contam a partir do dia da carga.
+
+Entre como `gestor` e veja:
+
+| Tela | O que há nela |
+|---|---|
+| Painel do gestor | 6 produtos em ruptura e 4 em atenção. Na curva ABC, 12 produtos A, 17 B e 21 C |
+| Sugestões de compra | 5 em aberto, 164 aprovadas e 1 rejeitada |
+| Pedidos de venda | 724 pedidos: 694 expedidos, 24 cancelados, 4 reservados e 2 aguardando estoque |
+
+Para ver o estoque chegar a quem espera, com o Worker rodando: o pedido `SO-000724` aguarda a trena `MAN-007`, que está em falta porque o fornecedor atrasou. Registre uma entrada de 156 no produto, e o pedido passa a **Reservado** em poucos segundos.
+
+- **A Empresa 2 fica vazia:** entre como `gestor2` para ver que uma empresa não enxerga a outra.
+- **Um banco com produtos não muda:** se a Empresa 1 já tem algum, a carga não faz nada.
+- **Para recomeçar:** pare a Api e o Worker e rode `docker compose down -v`, que **apaga todos os dados locais**. Depois suba tudo de novo. Vale fazer isso se os dados ficarem velhos, porque a demanda só conta os últimos 90 dias.
+- **Para começar vazio:** num banco novo, rode `dotnet run --project src/StockFlow.Api -- --DemoData:Enabled=false`.
+
+A opção `DemoData:Enabled` vem ligada no `launchSettings.json`. Fora de Development, a Api não sobe com ela.
+
 ### Worker
 O Worker publica os eventos gravados pela Api e consome os que chegam pelo RabbitMQ. Rode em outro terminal:
 
@@ -211,7 +231,7 @@ Para ver a reserva funcionando no Swagger, com a Api **e o Worker** rodando e o 
 
 Para ver a sugestão de compra, sem esperar 30 dias de vendas e também com o Worker rodando:
 
-1. Cadastre um produto com `manualDailyDemand` 10, `leadTimeDays` 9, `unitCost` 20 e `packMultiple` 12. O ponto de pedido dele é 90.
+1. Cadastre um produto com o SKU `AAA-001`, para ele aparecer primeiro nas listas, `manualDailyDemand` 10, `leadTimeDays` 9, `unitCost` 20 e `packMultiple` 12. O ponto de pedido dele é 90.
 2. Registre uma entrada de 100. Em `GET /api/replenishment`, o status é `Ok`.
 3. Crie um pedido de 10 unidades. A reserva leva o saldo disponível a 90, e o status passa a `Attention`.
 4. Cerca de 5 s depois, consulte `GET /api/purchase-suggestions`: há uma sugestão `Open` de 276 unidades.
@@ -304,14 +324,14 @@ Abra http://localhost:4200 e clique em um dos usuários de teste para preencher 
 
 Para ver uma venda gerar a sugestão de compra, com a Api **e o Worker** rodando, entre como `gestor`:
 
-1. Em **Produtos e estoque**, clique em **Novo produto**. Preencha SKU, nome, custo `20`, prazo `9`, embalagem `12` e demanda por dia `10`.
+1. Em **Produtos e estoque**, clique em **Novo produto**. Use um SKU como `AAA-002`, para ele aparecer primeiro nas listas, e preencha nome, custo `20`, prazo `9`, embalagem `12` e demanda por dia `10`.
 2. Abra **Reposição**: o produto está em **Ruptura**, com ponto de pedido 90 e lote de compra 276.
 3. Clique no nome dele e registre uma entrada de 100. Em **Reposição**, ele passou a **OK**.
 4. Em **Pedidos de venda**, clique em **Novo pedido**. Preencha o cliente, escolha o produto e informe a quantidade 10. Depois de **Criar pedido**, a página passa de **Criado** a **Reservado** sozinha, em poucos segundos.
 5. Em **Reposição**, com 90 disponíveis, o produto passou a **Atenção**. Em **Sugestões de compra**, há uma compra de 276 para decidir. Se ela ainda não estiver lá, espere uns 5 s e abra a tela de novo.
 6. Aprove a compra. O estoque não muda: a entrada é registrada quando a mercadoria chega.
 7. Volte ao pedido e clique em **Expedir**. No histórico do produto, aparece a venda com o número do pedido.
-8. Abra **Painel do gestor**. Se este é o único produto, o estoque vale R$ 1.800,00 (90 unidades a R$ 20), ele aparece nos itens em risco e é sozinho a classe A da curva ABC.
+8. Abra **Painel do gestor**. O valor em estoque conta as 90 unidades a R$ 20, o produto é mais um em atenção e entrou na curva ABC.
 
 O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma vez. As escolhas estão no [ADR 0013](docs/adr/0013-sessao-no-front-end.md).
 
