@@ -82,11 +82,12 @@ public sealed class AbcReportReaderTests : IClassFixture<IsolatedDatabaseFixture
     }
 
     [Theory]
-    [InlineData("2025-12-02T23:59:59.9999999Z", 0)]
-    [InlineData("2025-12-03T00:00:00Z", 5)]
-    [InlineData("2025-12-02T21:00:00-03:00", 5)] // the same instant, written in the time zone of São Paulo
-    [InlineData("2026-12-02T23:59:59.9999999Z", 5)]
-    [InlineData("2026-12-03T00:00:00Z", 0)]
+    [InlineData("2025-12-02T23:59:59.9999999-03:00", 0)]
+    [InlineData("2025-12-03T00:00:00-03:00", 5)]
+    [InlineData("2025-12-03T03:00:00Z", 5)] // the same instant, in UTC, which is how the system stores it
+    [InlineData("2026-12-02T23:00:00-03:00", 5)] // already December 3 in UTC
+    [InlineData("2026-12-03T02:59:59.9999999Z", 5)]
+    [InlineData("2026-12-03T00:00:00-03:00", 0)]
     public async Task ListSales_ShouldCountFromTheStartOfTheFirstDayToTheEndOfTheLast(string soldAt, long expectedQuantity)
     {
         var product = await SaveProductAsync(2m, item => [item.Receive(5, User, At(soldAt)), Ship(item, 5, At(soldAt))]);

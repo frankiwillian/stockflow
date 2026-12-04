@@ -1,3 +1,4 @@
+using StockFlow.Application.Common;
 using StockFlow.Domain.Abc;
 using StockFlow.Domain.Products;
 
@@ -21,7 +22,7 @@ internal static class AbcReportReaderExtensions
     public static async Task<AbcCurve> ClassifyAsync(this IAbcReportReader reader, TimeProvider clock, CancellationToken cancellationToken)
     {
         // Today counts, unlike in the daily demand: this is a sum, so a day that is not over distorts nothing.
-        var to = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var to = BrasiliaDay.Today(clock);
         var from = to.AddMonths(-PeriodMonths).AddDays(1);
 
         var sales = await reader.ListSalesAsync(from, to, cancellationToken);

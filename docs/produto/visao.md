@@ -90,7 +90,7 @@ Ou seja: quando o saldo disponível chegar a 110, o sistema sugere comprar 276.
 O produto que cruza a linha fica na classe de cima. Sem isso, um produto que sozinho é 100% das vendas seria C. Exemplo com quatro produtos que pesam 50%, 30%, 15% e 5%: o acumulado antes de cada um é 0%, 50%, 80% e 95%, então as classes são A, A, B e C. Com poucos produtos, pode não haver nenhum B ou C.
 
 - **Custo:** é o custo unitário atual do produto, não o da época da venda. Mudar o custo recalcula os 12 meses.
-- **Período:** 12 meses incluindo hoje, em dias UTC. Na demanda, o dia de hoje fica fora porque distorce a média; aqui é uma soma, e o dia incompleto não atrapalha.
+- **Período:** 12 meses incluindo hoje. O dia é o de Brasília (UTC−3) e vira à meia-noite de lá: uma venda às 23h conta na data de quem vendeu. Na demanda, que usa dias UTC, o dia de hoje fica fora porque distorce a média; aqui é uma soma, e o dia incompleto não atrapalha.
 - **Classe gravada:** o relatório usa as vendas de agora, e não a classe gravada. A resposta pode vir do cache, que é descartado a cada expedição e a cada mudança de produto. A conferência da noite grava a classe de cada produto, e a situação de reposição mostra essa classe com a data do cálculo. Ela pode estar um dia atrasada, e fica vazia até a primeira noite do produto.
 
 ### Valor em estoque
@@ -132,7 +132,7 @@ stateDiagram-v2
 - Saídas de venda só nascem da expedição. O registro manual de movimentação não aceita o tipo `Sale`.
 
 ### Demanda usada nos cálculos
-- `d̄` e `σd` vêm das saídas por venda dos últimos 90 dias completos, até ontem. O dia de hoje fica fora porque ainda não terminou e puxaria a média para baixo.
+- `d̄` e `σd` vêm das saídas por venda dos últimos 90 dias completos, até ontem. O dia de hoje fica fora porque ainda não terminou e puxaria a média para baixo. Aqui os dias são UTC e viram às 21h de Brasília, diferente da curva ABC.
 - Os dias de histórico contam a partir da **primeira venda** do produto, até 90. Com 45 dias de histórico, a média divide por 45.
 - Dia sem venda conta como demanda zero.
 - `σd` é o desvio padrão amostral (n − 1), porque o período é uma amostra usada para prever a demanda futura.

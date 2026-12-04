@@ -5,8 +5,8 @@ public interface IAbcReportReader
     /// <summary>
     /// Sales of every product in the period, in no particular order. Products that did not sell come with zero.
     /// </summary>
-    /// <param name="firstDay">First day (UTC) of the period.</param>
-    /// <param name="lastDay">Last day (UTC) of the period, which counts in full.</param>
+    /// <param name="firstDay">First day of the period, in Brasília.</param>
+    /// <param name="lastDay">Last day of the period, in Brasília, which counts in full.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
     Task<IReadOnlyList<ProductSales>> ListSalesAsync(DateOnly firstDay, DateOnly lastDay, CancellationToken cancellationToken);
 }

@@ -30,7 +30,7 @@ Usar o **`StackExchange.Redis` num passo do mediator**, o `CachingBehavior`.
 - **Por empresa:** a chave começa com a empresa do token ([ADR 0010](0010-multiempresa-por-coluna.md)). Sem empresa, a operação falha. O perfil é conferido antes do cache, então quem não pode ver a curva ABC continua recebendo 403.
 - **Comando que falhou:** a recusa por regra de negócio e o "não encontrado" não invalidam nada. Qualquer outra falha invalida, porque o banco pode ter salvado antes dela.
 - **Invalidação que falhou:** a instância lembra e a repete antes de usar aquele grupo de novo. Quem alterou um produto com o Redis fora não vê o nome antigo quando ele volta.
-- **Validade de 10 minutos:** é o tempo máximo de um dado antigo, se nem essa repetição acontecer. A curva ABC também tem o dia na chave, porque a janela de 12 meses anda à meia-noite (UTC).
+- **Validade de 10 minutos:** é o tempo máximo de um dado antigo, se nem essa repetição acontecer. A curva ABC também tem o dia na chave, porque a janela de 12 meses anda à meia-noite de Brasília.
 - **Sem o Redis, o sistema continua:** a consulta espera no máximo 500 ms por comando e vai ao banco. Depois de uma falha, as consultas da instância não tentam o Redis por 5 s. As alterações tentam sempre, para não deixar resposta antiga, e por isso podem esperar esses 500 ms enquanto o Redis não responde. A `ConnectionStrings:Redis` é opcional, e o `/health` responde 200 com `Degraded`, para que a plataforma não reinicie nem tire do ar uma Api que funciona.
 - **Versão nova do sistema:** a chave tem a identificação da compilação, então uma versão nova não lê o formato da antiga.
 - **`X-Cache: HIT` ou `MISS`** no header diz de onde veio a resposta.

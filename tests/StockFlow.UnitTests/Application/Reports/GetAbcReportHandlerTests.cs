@@ -26,10 +26,12 @@ public class GetAbcReportHandlerTests
 
     [Theory]
     [InlineData("2026-12-02T10:30:00Z", "2025-12-03", "2026-12-02")]
-    [InlineData("2026-12-02T00:00:00Z", "2025-12-03", "2026-12-02")]
-    [InlineData("2026-12-01T23:59:59Z", "2025-12-02", "2026-12-01")]
-    [InlineData("2028-02-29T12:00:00Z", "2027-03-01", "2028-02-29")] // 12 months back is February 28, so it starts on March 1
-    [InlineData("2029-02-28T12:00:00Z", "2028-02-29", "2029-02-28")]
+    [InlineData("2026-12-02T20:59:59-03:00", "2025-12-03", "2026-12-02")]
+    [InlineData("2026-12-02T21:00:00-03:00", "2025-12-03", "2026-12-02")] // already December 3 in UTC
+    [InlineData("2026-12-02T23:59:59-03:00", "2025-12-03", "2026-12-02")]
+    [InlineData("2026-12-03T00:00:00-03:00", "2025-12-04", "2026-12-03")]
+    [InlineData("2028-02-29T23:00:00-03:00", "2027-03-01", "2028-02-29")] // 12 months back is February 28, so it starts on March 1
+    [InlineData("2029-02-28T23:00:00-03:00", "2028-02-29", "2029-02-28")]
     public async Task GetAbcReport_ShouldCoverTheLast12MonthsIncludingToday(string now, string expectedFrom, string expectedTo)
     {
         var from = DateOnly.Parse(expectedFrom, System.Globalization.CultureInfo.InvariantCulture);

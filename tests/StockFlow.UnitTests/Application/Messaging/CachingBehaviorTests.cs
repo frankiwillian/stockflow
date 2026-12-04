@@ -15,7 +15,7 @@ namespace StockFlow.UnitTests.Application.Messaging;
 
 public class CachingBehaviorTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 12, 2, 23, 59, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now = new(2026, 12, 2, 20, 0, 0, TimeSpan.FromHours(-3));
 
     private readonly FakeCache _cache = new();
     private readonly CacheOutcome _outcome = new();
@@ -86,12 +86,20 @@ public class CachingBehaviorTests
     }
 
     [Fact]
-    public async Task CachedQuery_WithAnotherKeyOrOnAnotherDay_ShouldReachTheHandler()
+    public async Task CachedQuery_WithAnotherKey_ShouldReachTheHandler()
     {
         await SendAsync(new Cached("a"));
 
         (await SendAsync(new Cached("b"))).ShouldBe("answer 2");
-        (await SendAsync(new Cached("a"), now: Now.AddMinutes(1))).ShouldBe("answer 3");
+    }
+
+    [Fact]
+    public async Task CachedQuery_ShouldChangeItsKeyAtMidnightInBrasilia()
+    {
+        await SendAsync(new Cached("a"));
+
+        (await SendAsync(new Cached("a"), now: Now.AddHours(2))).ShouldBe("answer 1"); // 22:00, already December 3 in UTC
+        (await SendAsync(new Cached("a"), now: Now.AddHours(4))).ShouldBe("answer 2"); // 00:00
     }
 
     [Fact]

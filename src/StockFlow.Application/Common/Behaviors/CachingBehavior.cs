@@ -40,7 +40,7 @@ internal sealed class CachingBehavior<TRequest, TResponse>(IQueryCache cache, Ca
 
     private async Task<TResponse> AnswerAsync(ICachedQuery query, Func<Task<TResponse>> nextStep, CancellationToken cancellationToken)
     {
-        var key = query.GetCacheKey(DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+        var key = query.GetCacheKey(BrasiliaDay.Today(clock));
         var lookup = await cache.FindAsync<TResponse>(query.CacheGroup, key, cancellationToken);
         outcome.IsHit = lookup.IsHit;
         if (lookup.IsHit)
