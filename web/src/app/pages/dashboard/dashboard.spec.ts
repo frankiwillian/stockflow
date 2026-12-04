@@ -98,6 +98,10 @@ describe('dashboard', () => {
       ['Atenção', '8'],
     ]);
     expect(textOf(section(0))).toContain('de 1.200 produtos');
+    expect([...section(0).querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/reposicao',
+      '/reposicao',
+    ]);
     expect(rowsOf(section(1))).toEqual([
       ['Ruptura', 'ParafusoPAR-M8', '0', '1.100'],
       ['Atenção', 'ParafusoPAR-M8', '7', '1.100'],

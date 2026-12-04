@@ -16,6 +16,7 @@
           de {{ stock.productCount | number }}
           {{ stock.productCount === 1 ? 'produto' : 'produtos' }}, sem saldo disponível
         </dd>
+        <dd class="note"><a routerLink="/reposicao">Ver na Reposição</a></dd>
       </div>
       <div>
         <dt><app-status-tag [of]="status.Attention" /></dt>
@@ -24,6 +25,7 @@
           de {{ stock.productCount | number }}
           {{ stock.productCount === 1 ? 'produto' : 'produtos' }}, no ponto de pedido ou abaixo
         </dd>
+        <dd class="note"><a routerLink="/reposicao">Ver na Reposição</a></dd>
       </div>
     </dl>
   }
