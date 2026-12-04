@@ -7,7 +7,7 @@ public interface ICachedQuery
     string CacheGroup { get; }
 
     /// <summary>Everything that changes the answer, besides the company and the data.</summary>
-    /// <param name="today">Today (UTC), for the answers that depend on it.</param>
+    /// <param name="today">Today in Brasília, for the answers that depend on it.</param>
     string GetCacheKey(DateOnly today);
 }
 

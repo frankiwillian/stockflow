@@ -1,3 +1,4 @@
+using StockFlow.Application.Common;
 using StockFlow.Application.Reports;
 using StockFlow.Domain.Stock;
 
@@ -36,12 +37,10 @@ internal sealed class AbcReportReader(StockFlowDbContext context) : IAbcReportRe
         var parameters = new
         {
             SaleType = (byte)StockMovementType.Sale,
-            Start = StartOfDay(firstDay),
-            End = StartOfDay(lastDay.AddDays(1)),
+            Start = BrasiliaDay.StartOf(firstDay),
+            End = BrasiliaDay.StartOf(lastDay.AddDays(1)),
         };
 
         return context.QueryWithDapperAsync<ProductSales>(Sql, parameters, cancellationToken);
     }
-
-    private static DateTimeOffset StartOfDay(DateOnly day) => new(day, TimeOnly.MinValue, TimeSpan.Zero);
 }

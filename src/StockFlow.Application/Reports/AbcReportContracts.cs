@@ -5,11 +5,11 @@ namespace StockFlow.Application.Reports;
 
 public sealed record AbcReportResponse
 {
-    /// <summary>First day of the period (UTC).</summary>
+    /// <summary>First day of the period, in Brasília.</summary>
     /// <example>2025-12-03</example>
     public DateOnly From { get; init; }
 
-    /// <summary>Last day of the period (UTC): today.</summary>
+    /// <summary>Last day of the period: today in Brasília.</summary>
     /// <example>2026-12-02</example>
     public DateOnly To { get; init; }
 
