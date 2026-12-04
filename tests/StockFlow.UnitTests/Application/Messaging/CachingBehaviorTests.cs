@@ -2,6 +2,7 @@ using StockFlow.Application.Common;
 using StockFlow.Application.Common.Behaviors;
 using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
+using StockFlow.Application.Demo;
 using StockFlow.Application.Products;
 using StockFlow.Application.Reports;
 using StockFlow.Application.Purchasing;
@@ -187,6 +188,7 @@ public class CachingBehaviorTests
             new CreateProductCommand("P-001", "Parafuso", 1, 1, null, null, null),
             new UpdateProductCommand(Guid.Empty, "Parafuso", 1, 1, null, null, null),
             new DeleteProductCommand(Guid.Empty),
+            new LoadDemoDataCommand(),
         ];
         Type[] changeNeitherTheListNorTheCurve =
         [
