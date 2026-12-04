@@ -59,11 +59,11 @@ public class DemoDataTests(SqlServerFixture server) : IAsyncLifetime
         using var client = api.CreateClientAs(UserRole.Manager);
 
         var stock = await GetAsync<StockReportResponse>(client, "/api/reports/stock");
-        (stock.ProductCount, stock.StockoutCount, stock.AttentionCount).ShouldBe((50, 6, 4));
+        (stock.ProductCount, stock.StockoutCount, stock.AttentionCount).ShouldBe((50, 7, 5));
         stock.StockValue.ShouldBeGreaterThan(0);
 
         var curve = await GetAsync<AbcReportResponse>(client, "/api/reports/abc");
-        curve.Classes.Select(c => (c.Class, c.ProductCount)).ShouldBe([(AbcClass.A, 12), (AbcClass.B, 17), (AbcClass.C, 21)]);
+        curve.Classes.Select(c => (c.Class, c.ProductCount)).ShouldBe([(AbcClass.A, 13), (AbcClass.B, 17), (AbcClass.C, 20)]);
 
         var replenishment = await GetAsync<PagedResult<ReplenishmentResponse>>(client, "/api/replenishment?pageSize=100");
         replenishment.Items.Select(p => p.Status).Distinct().ShouldBe(Enum.GetValues<ReplenishmentStatus>(), ignoreOrder: true);
@@ -80,7 +80,7 @@ public class DemoDataTests(SqlServerFixture server) : IAsyncLifetime
 
         foreach (var (status, count) in new[]
         {
-            (PurchaseSuggestionStatus.Open, 5), (PurchaseSuggestionStatus.Approved, 164), (PurchaseSuggestionStatus.Rejected, 1),
+            (PurchaseSuggestionStatus.Open, 7), (PurchaseSuggestionStatus.Approved, 164), (PurchaseSuggestionStatus.Rejected, 1),
         })
         {
             (await GetAsync<PagedResult<PurchaseSuggestionResponse>>(client, $"/api/purchase-suggestions?status={status}"))
@@ -104,6 +104,18 @@ public class DemoDataTests(SqlServerFixture server) : IAsyncLifetime
 
         (await CountAsync()).ShouldBe(loaded);
         (await CountAsync(TestCompanies.Second)).ShouldBe((0, 0, 0, 0));
+    }
+
+    [Fact]
+    public async Task Load_ByTwoInstancesAtTheSameTime_ShouldHappenOnce()
+    {
+        await using var first = CreateApi();
+        await using var second = CreateApi();
+
+        await Task.WhenAll(Task.Run(() => first.CreateClient().Dispose(), Ct), Task.Run(() => second.CreateClient().Dispose(), Ct));
+
+        var loaded = await CountAsync();
+        (loaded.Products, loaded.Orders).ShouldBe((50, 724));
     }
 
     [Fact]

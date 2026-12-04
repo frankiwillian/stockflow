@@ -41,17 +41,24 @@ internal static partial class DemoData
                 return;
             }
 
+            LogLoaded(app.Logger, company.Name);
+
             // The same as the nightly job, so the classes and the open suggestions do not wait for 2 in the morning.
             // If the Api stops before it, the job does it.
             await sender.SendAsync(new RecalculateReplenishmentCommand(), stopping);
-            LogLoaded(app.Logger, company.Name);
         }
-        catch (ConflictException)
+        catch (ConflictException exception)
         {
-            // Another instance, starting at the same time on the same database, has just loaded the data.
+            // Another instance, starting at the same time on the same database, has just done it. Anything else is a defect.
+            LogConflict(app.Logger, exception.Code, exception);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The demonstration data was loaded into '{Company}'")]
     private static partial void LogLoaded(ILogger logger, string company);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The demonstration data had a conflict ({Code}). It is expected only when another instance of the Api starts at the same time")]
+    private static partial void LogConflict(ILogger logger, string code, Exception exception);
 }

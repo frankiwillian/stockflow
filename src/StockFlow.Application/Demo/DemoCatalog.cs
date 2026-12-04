@@ -30,9 +30,10 @@ internal enum DemoProductStory
 /// <param name="LeadTimeDays">Days until the supplier delivers.</param>
 /// <param name="PackMultiple">Units in a pack.</param>
 /// <param name="Popularity">Chance of being in an order, compared with the other products.</param>
-/// <param name="UsualQuantity">Units in an order, more or less. For a new product, the manual daily demand.</param>
+/// <param name="UsualQuantity">Units in an order, more or less.</param>
 /// <param name="ServiceLevel">Service level, as a percentage.</param>
 /// <param name="Story">What happens to it.</param>
+/// <param name="ManualDemand">Daily demand typed by the buyer, only for new products.</param>
 internal sealed record DemoProduct(
     string Sku,
     string Name,
@@ -42,7 +43,8 @@ internal sealed record DemoProduct(
     int Popularity,
     int UsualQuantity,
     decimal ServiceLevel = 95m,
-    DemoProductStory Story = Sells);
+    DemoProductStory Story = Sells,
+    decimal? ManualDemand = null);
 
 /// <summary>The products of a made-up hardware distributor.</summary>
 internal static class DemoCatalog
@@ -96,9 +98,9 @@ internal static class DemoCatalog
         new("PAR-003", "Talha manual de corrente 1 t", 598.00m, 30, 1, 0, 0, 90m, Idle),
         new("PAR-004", "Escada extensível de fibra 6 m", 879.00m, 30, 1, 0, 0, 90m, Idle),
         new("PAR-005", "Carrinho plataforma 300 kg", 449.00m, 25, 1, 0, 0, 90m, Idle),
-        new("NOV-001", "Trena a laser 40 m", 149.00m, 15, 1, 0, 2, Story: New),
-        new("NOV-002", "Lanterna de cabeça LED recarregável", 39.90m, 10, 10, 0, 4, Story: New),
-        new("NOV-003", "Furadeira sem fio 20 V brushless", 549.00m, 20, 1, 0, 1, Story: NewWithoutStock),
+        new("NOV-001", "Trena a laser 40 m", 149.00m, 15, 1, 0, 0, Story: New, ManualDemand: 2),
+        new("NOV-002", "Lanterna de cabeça LED recarregável", 39.90m, 10, 10, 0, 0, Story: New, ManualDemand: 4),
+        new("NOV-003", "Furadeira sem fio 20 V brushless", 549.00m, 20, 1, 0, 0, Story: NewWithoutStock, ManualDemand: 1),
     ];
 
     public static readonly IReadOnlyList<string> Customers =

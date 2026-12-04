@@ -25,6 +25,9 @@ internal sealed class DemoScenario
     /// <summary>From this day on, nothing arrives from the suppliers that are late, and the buyer refuses what is discontinued.</summary>
     private const int TroubleDay = 110;
 
+    /// <summary>The first purchase of the new products arrives in the last week.</summary>
+    private const int NewProductsDay = Days - 5;
+
     private const int ShippedOnLastDay = 2;
     private const int ReservedOnLastDay = 4;
     private const int AwaitingOnLastDay = 2;
@@ -106,33 +109,46 @@ internal sealed class DemoScenario
 
     private void FillTheShelves()
     {
-        foreach (var shelf in _shelves)
+        foreach (var shelf in _shelves.Where(shelf => shelf.Plan.Story is not (DemoProductStory.New or DemoProductStory.NewWithoutStock)))
         {
-            var quantity = shelf.Plan.Story switch
-            {
-                DemoProductStory.NewWithoutStock => 0,
-                DemoProductStory.Idle => Next(2, 6),
-                // Each product starts at a different point of its cycle, so they do not reach the reorder point together.
-                _ => Math.Max(1, shelf.LevelsOn(_firstDay) is var levels ? levels.ReorderPoint + (levels.EconomicOrderQuantity * Next(10, 100) / 100) : 0),
-            };
-
-            if (quantity > 0)
-            {
-                _movements.Add(shelf.Stock.Receive(quantity, Operator, At(0, 10), "Saldo inicial"));
-            }
+            _movements.Add(shelf.Stock.Receive(InitialQuantity(shelf), Operator, At(0, 10), "Saldo inicial"));
         }
+    }
+
+    private int InitialQuantity(Shelf shelf)
+    {
+        if (shelf.Plan.Story is DemoProductStory.Idle)
+        {
+            return Next(2, 6);
+        }
+
+        // Each product starts at a different point of its cycle, so they do not reach the reorder point together.
+        var levels = shelf.LevelsOn(_firstDay);
+        return levels.ReorderPoint + (levels.EconomicOrderQuantity * Next(10, 100) / 100);
     }
 
     private void ReceivePurchases(int day)
     {
         foreach (var shelf in _shelves.Where(shelf => shelf.ArrivesOn == day))
         {
-            _movements.Add(shelf.Stock.Receive(
-                shelf.Ordered, Operator, At(day, 10), "Compra", string.Create(CultureInfo.InvariantCulture, $"NF-{++_invoice}")));
+            ReceivePurchase(shelf, shelf.Ordered, day);
             shelf.ArrivesOn = null;
             shelf.HasPurchase = false;
         }
+
+        if (day == NewProductsDay)
+        {
+            foreach (var shelf in _shelves.Where(shelf => shelf.Plan.Story is DemoProductStory.New))
+            {
+                var levels = shelf.LevelsOn(_firstDay.AddDays(day));
+                ReceivePurchase(shelf, levels.ReorderPoint + levels.EconomicOrderQuantity, day);
+            }
+        }
     }
+
+    private void ReceivePurchase(Shelf shelf, int quantity, int day) =>
+        _movements.Add(shelf.Stock.Receive(
+            quantity, Operator, At(day, 10), "Compra", string.Create(CultureInfo.InvariantCulture, $"NF-{++_invoice}")));
 
     private void TakeOrder(int day, int index)
     {
@@ -278,7 +294,6 @@ internal sealed class DemoScenario
         public Shelf(DemoProduct plan)
         {
             Plan = plan;
-            var isNew = plan.Story is DemoProductStory.New or DemoProductStory.NewWithoutStock;
             Product = Product.Create(
                 Sku.Create(plan.Sku),
                 plan.Name,
@@ -286,11 +301,11 @@ internal sealed class DemoScenario
                 plan.LeadTimeDays,
                 ServiceLevel.FromPercentage(plan.ServiceLevel),
                 plan.PackMultiple,
-                isNew ? plan.UsualQuantity : null);
+                plan.ManualDemand);
             Stock = StockItem.Create(Product.Id);
 
             // 4 orders a day with 3.5 products each.
-            ExpectedDemand = isNew ? plan.UsualQuantity : decimal.Round(14m * plan.Popularity * plan.UsualQuantity / TotalPopularity, 4);
+            ExpectedDemand = plan.ManualDemand ?? decimal.Round(14m * plan.Popularity * plan.UsualQuantity / TotalPopularity, 4);
         }
 
         public DemoProduct Plan { get; }

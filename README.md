@@ -159,16 +159,16 @@ Entre como `gestor` e veja:
 
 | Tela | O que há nela |
 |---|---|
-| Painel do gestor | 6 produtos em ruptura e 4 em atenção. Na curva ABC, 12 produtos A, 17 B e 21 C |
-| Sugestões de compra | 5 em aberto, 164 aprovadas e 1 rejeitada |
+| Painel do gestor | 7 produtos em ruptura e 5 em atenção. Na curva ABC, 13 produtos A, 17 B e 20 C |
+| Sugestões de compra | 7 em aberto, 164 aprovadas e 1 rejeitada |
 | Pedidos de venda | 724 pedidos: 694 expedidos, 24 cancelados, 4 reservados e 2 aguardando estoque |
 
-Para ver o estoque chegar a quem espera, com o Worker rodando: o pedido `SO-000724` aguarda a trena `MAN-007`, que está em falta porque o fornecedor atrasou. Registre uma entrada de 156 no produto, e o pedido passa a **Reservado** em poucos segundos.
+Para ver o estoque chegar a quem espera, com o Worker rodando: o pedido mais novo aguarda a trena `MAN-007`, que está em falta porque o fornecedor atrasou. Registre uma entrada de 100 no produto, e o pedido passa a **Reservado** em poucos segundos.
 
 - **A Empresa 2 fica vazia:** entre como `gestor2` para ver que uma empresa não enxerga a outra.
 - **Um banco com produtos não muda:** se a Empresa 1 já tem algum, a carga não faz nada.
 - **Para recomeçar:** pare a Api e o Worker e rode `docker compose down -v`, que **apaga todos os dados locais**. Depois suba tudo de novo. Vale fazer isso se os dados ficarem velhos, porque a demanda só conta os últimos 90 dias.
-- **Para começar vazio:** num banco novo, rode `dotnet run --project src/StockFlow.Api -- --DemoData:Enabled=false`.
+- **Para começar vazio:** num banco novo, rode `dotnet run --project src/StockFlow.Api -- --DemoData:Enabled=false`. A opção vale só para aquela execução: use-a até cadastrar o primeiro produto.
 
 A opção `DemoData:Enabled` vem ligada no `launchSettings.json`. Fora de Development, a Api não sobe com ela.
 
@@ -331,7 +331,7 @@ Para ver uma venda gerar a sugestão de compra, com a Api **e o Worker** rodando
 5. Em **Reposição**, com 90 disponíveis, o produto passou a **Atenção**. Em **Sugestões de compra**, há uma compra de 276 para decidir. Se ela ainda não estiver lá, espere uns 5 s e abra a tela de novo.
 6. Aprove a compra. O estoque não muda: a entrada é registrada quando a mercadoria chega.
 7. Volte ao pedido e clique em **Expedir**. No histórico do produto, aparece a venda com o número do pedido.
-8. Abra **Painel do gestor**. O valor em estoque conta as 90 unidades a R$ 20, o produto é mais um em atenção e entrou na curva ABC.
+8. Abra **Painel do gestor**. Há um produto a mais em atenção, e o valor em estoque inclui as 90 unidades a R$ 20 (R$ 1.800,00). O gráfico da curva ABC mostra só os 20 produtos de maior valor, então este não aparece nele.
 
 O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma vez. As escolhas estão no [ADR 0013](docs/adr/0013-sessao-no-front-end.md).
 

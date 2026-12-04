@@ -104,6 +104,50 @@ public class DemoScenarioTests
     }
 
     [Fact]
+    public void Create_ShouldSuggestAPurchaseOnlyAtTheReorderPointAndWithNoOtherOnItsWay()
+    {
+        Scenario.Suggestions.ShouldAllBe(s => s.Available <= s.ReorderPoint && s.DecidedAt > s.CreatedAt);
+        foreach (var suggestions in Scenario.Suggestions.GroupBy(s => s.ProductId))
+        {
+            var arrivals = Scenario.Movements
+                .Where(m => m.ProductId == suggestions.Key && m.Type is StockMovementType.Inbound).Select(m => m.OccurredAt).ToList();
+            foreach (var (previous, next) in suggestions.Zip(suggestions.Skip(1)))
+            {
+                arrivals.ShouldContain(at => at > previous.DecidedAt && at < next.CreatedAt);
+            }
+        }
+    }
+
+    [Fact]
+    public void Create_ShouldReceiveTheNewProductsInTheLastWeek()
+    {
+        var newProducts = Scenario.Products.Where(p => p.ManualDailyDemand is not null).Select(p => p.Id).ToList();
+        var movements = Scenario.Movements.Where(m => newProducts.Contains(m.ProductId)).ToList();
+
+        newProducts.Count.ShouldBe(3);
+        movements.Select(m => m.ProductId).Distinct().Count().ShouldBe(2);
+        movements.ShouldAllBe(m => m.OccurredAt >= new DateTimeOffset(Today.AddDays(-7), default, TimeSpan.Zero));
+    }
+
+    // The README tells people to do this.
+    [Fact]
+    public void NewestOrderThatWaits_ShouldReserveWhenTheLatePurchaseArrives()
+    {
+        var scenario = Create(Today);
+        var order = scenario.Orders[^1];
+        order.Status.ShouldBe(SalesOrderStatus.AwaitingStock);
+        var late = scenario.Products.Single(p => p.Sku.Value == "MAN-007");
+        var item = scenario.Stock.Single(s => s.ProductId == late.Id);
+        order.Items.ShouldContain(i => i.ProductId == late.Id);
+        item.Available.ShouldBe(0);
+
+        item.Receive(100, "gestor", DateTimeOffset.UnixEpoch);
+        order.Reserve(scenario.Stock, "system", DateTimeOffset.UnixEpoch);
+
+        order.Status.ShouldBe(SalesOrderStatus.Reserved);
+    }
+
+    [Fact]
     public void Create_WithTheWrongQuantityOfNumbers_ShouldFail() =>
         Should.Throw<ArgumentException>(() => DemoScenario.Create(Today, [1, 2]));
 }
