@@ -32,6 +32,7 @@ internal static class ReplenishmentReaderExtensions
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
+        // UTC and not Brasília, because the reader groups the sales by UTC day. The two have to change together.
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
         var products = await reader.ListProductsAsync(productIds, cancellationToken);

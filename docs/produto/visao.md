@@ -132,7 +132,7 @@ stateDiagram-v2
 - Saídas de venda só nascem da expedição. O registro manual de movimentação não aceita o tipo `Sale`.
 
 ### Demanda usada nos cálculos
-- `d̄` e `σd` vêm das saídas por venda dos últimos 90 dias completos, até ontem. O dia de hoje fica fora porque ainda não terminou e puxaria a média para baixo.
+- `d̄` e `σd` vêm das saídas por venda dos últimos 90 dias completos, até ontem. O dia de hoje fica fora porque ainda não terminou e puxaria a média para baixo. Aqui os dias são UTC e viram às 21h de Brasília, diferente da curva ABC.
 - Os dias de histórico contam a partir da **primeira venda** do produto, até 90. Com 45 dias de histórico, a média divide por 45.
 - Dia sem venda conta como demanda zero.
 - `σd` é o desvio padrão amostral (n − 1), porque o período é uma amostra usada para prever a demanda futura.
