@@ -213,7 +213,7 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 **Objetivo:** sistema publicado no Azure só em planos gratuitos, com deploy automático e uma experiência pensada para o avaliador: clonar, subir com um comando e entender o sistema em poucos minutos, ou abrir a demo sem instalar nada.
 
 ### S6-01 · Imagens Docker de produção
-`type:chore` `area:devops` `sp:3`
+`type:chore` `area:devops` `sp:5`
 - [ ] Dockerfiles multi-stage para Api, Worker e Web
 - [ ] `docker compose up` sobe o sistema inteiro com dados de demonstração
 - [ ] Zero configuração: funciona logo após o `git clone`, sem criar `.env` nem instalar nada além do Docker
@@ -221,10 +221,12 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 - [ ] Health checks prontos para container: `/health/live` (sem checar dependências) e `/health/ready` (com os checks, resultado guardado por alguns segundos e detalhe restrito fora do ambiente local)
 
 ### S6-02 · Deploy no Azure com CD
-`type:chore` `area:devops` `sp:5`
+`type:chore` `area:devops` `sp:8`
 - [ ] Infra só em planos gratuitos (por exemplo Azure Container Apps na cota grátis, oferta gratuita do Azure SQL Database, Static Web Apps Free). Custo mensal zero, com os limites de cada plano documentados
 - [ ] Workflow de deploy autenticando no Azure via OIDC (sem segredo de longa duração)
 - [ ] Ambiente de demonstração com usuários de teste para cada perfil
+- [ ] Sem ninguém usando, o sistema dorme e não gasta a cota. O primeiro acesso depois disso funciona, e a tela avisa que pode demorar
+- [ ] Nenhuma peça pode gerar cobrança: ao estourar a cota do mês, ela para
 
 ### S6-03 · Dados de demonstração
 `type:feature` `area:infra` `sp:2`

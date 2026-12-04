@@ -77,7 +77,7 @@ flowchart LR
 | 3 | Mensageria: outbox, reserva por eventos e sugestão de compra | ✅ Concluído (19/19 pontos) |
 | 4 | Login e perfis, multiempresa, job noturno e cache | ✅ Concluído (18/18 pontos) |
 | 5 | Painel Angular para os três perfis | ✅ Concluído (20/20 pontos) |
-| 6+ | Deploy e acabamento | ⏳ No [backlog](docs/scrum/backlog.md) |
+| 6 | Deploy e acabamento | 🚧 [Em andamento](docs/scrum/sprints/sprint-6.md) |
 
 ## Como rodar
 
