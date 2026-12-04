@@ -1,6 +1,7 @@
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Caching;
 using StockFlow.Application.Common.Messaging;
+using StockFlow.Application.Products;
 using StockFlow.Application.Stock;
 
 namespace StockFlow.Application.Sales;
@@ -17,6 +18,7 @@ public sealed record ShipSalesOrderCommand(Guid Id) : ICommand<SalesOrderRespons
 internal sealed class ShipSalesOrderHandler(
     ISalesOrderRepository orders,
     IStockRepository stock,
+    IProductRepository products,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider clock) : ICommandHandler<ShipSalesOrderCommand, SalesOrderResponse>
@@ -25,6 +27,7 @@ internal sealed class ShipSalesOrderHandler(
     {
         var order = await orders.GetRequiredAsync(request.Id, cancellationToken);
         var stockItems = await stock.ListForAsync(order, cancellationToken);
+        var orderProducts = await products.ListForAsync(order, cancellationToken);
 
         foreach (var movement in order.Ship(stockItems, currentUser.Name, clock.GetUtcNow()))
         {
@@ -32,6 +35,6 @@ internal sealed class ShipSalesOrderHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return SalesOrderResponse.From(order);
+        return SalesOrderResponse.From(order, orderProducts);
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using StockFlow.Application.Common;
 using StockFlow.Application.Sales;
 using StockFlow.Domain.Sales;
 using StockFlow.Infrastructure.Persistence.Configurations;
@@ -28,6 +29,41 @@ internal sealed class SalesOrderRepository(StockFlowDbContext context) : ISalesO
             .Where(o => o.Items.Any(i => productIds.Contains(i.ProductId)))
             .OrderBy(o => o.Number)
             .ToListAsync(cancellationToken);
+
+    public async Task<PagedResult<SalesOrderSummaryResponse>> ListAsync(
+        SalesOrderStatus? status,
+        PageRequest page,
+        CancellationToken cancellationToken)
+    {
+        var query = context.SalesOrders.AsNoTracking();
+        if (status is not null)
+        {
+            query = query.Where(o => o.Status == status);
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+
+        // The number follows the creation and is unique in the company.
+        var items = await query
+            .OrderByDescending(o => o.Number)
+            .Skip(page.Skip)
+            .Take(page.PageSize)
+            .Select(o => new SalesOrderSummaryResponse
+            {
+                Id = o.Id,
+                Number = o.Number,
+                DocumentNumber = SalesOrder.FormatDocumentNumber(o.Number),
+                CustomerName = o.CustomerName,
+                Status = o.Status,
+                ItemCount = o.Items.Count,
+                CreatedAt = o.CreatedAt,
+                CreatedBy = o.CreatedBy,
+                StatusChangedAt = o.StatusChangedAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<SalesOrderSummaryResponse>(items, page.Page, page.PageSize, total);
+    }
 
     public async Task<int> NextNumberAsync(CancellationToken cancellationToken)
     {

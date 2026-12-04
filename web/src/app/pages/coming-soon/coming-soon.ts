@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-/** Keeps the place of a screen of the next stories. */
+/** Keeps the place of a screen of the next story. */
 @Component({
   selector: 'app-coming-soon',
   template: `

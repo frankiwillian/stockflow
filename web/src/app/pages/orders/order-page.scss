@@ -1,0 +1,26 @@
+.status-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 8px;
+
+  // Not a control: it only takes who did something to the result.
+  &:focus {
+    outline: none;
+  }
+}
+
+.actions {
+  margin-top: 16px;
+}
+
+.error,
+.done {
+  margin: 8px 0 0;
+}
+
+h2 {
+  margin: 32px 0 8px;
+  font: var(--mat-sys-title-large);
+}

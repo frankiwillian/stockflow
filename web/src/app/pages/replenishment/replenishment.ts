@@ -1,24 +1,24 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input } from '@angular/core';
-import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Paged, Replenishment, ReplenishmentStatus } from '../../shared/api';
 import { lastValue } from '../../shared/last-value';
 import { LoadState } from '../../shared/load-state';
 import { pageNumber } from '../../shared/page-number';
 import { Pager } from '../../shared/pager';
+import { Status, StatusTag } from '../../shared/status-tag';
 
-const STATUS: Record<ReplenishmentStatus, { text: string; icon: string }> = {
-  Stockout: { text: 'Ruptura', icon: 'stockout' },
-  Attention: { text: 'Atenção', icon: 'attention' },
-  Ok: { text: 'OK', icon: 'ok' },
+const STATUS: Record<ReplenishmentStatus, Status> = {
+  Stockout: { text: 'Ruptura', icon: 'stockout', tone: 'bad' },
+  Attention: { text: 'Atenção', icon: 'attention', tone: 'warn' },
+  Ok: { text: 'OK', icon: 'ok', tone: 'good' },
 };
 
 /** What is ending, the most urgent first. */
 @Component({
   selector: 'app-replenishment',
-  imports: [DatePipe, DecimalPipe, LoadState, MatIcon, Pager, RouterLink],
+  imports: [DatePipe, DecimalPipe, LoadState, Pager, RouterLink, StatusTag],
   templateUrl: './replenishment.html',
   styleUrl: './replenishment.scss',
 })

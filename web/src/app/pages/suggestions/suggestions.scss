@@ -1,0 +1,55 @@
+.legend,
+.why {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+// Not a control: it only takes who decided to the answer.
+.outcome:focus {
+  outline: none;
+}
+
+.outcome p {
+  margin: 0 0 8px;
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+ul {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  background: var(--mat-sys-surface);
+}
+
+h2 {
+  min-width: 0;
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+  overflow-wrap: anywhere;
+}
+
+.sku {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.quantity {
+  margin: 8px 0 4px;
+}
+
+.actions {
+  margin-top: 12px;
+}

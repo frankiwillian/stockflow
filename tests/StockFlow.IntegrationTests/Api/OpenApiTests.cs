@@ -41,6 +41,7 @@ public class OpenApiTests(SqlServerFixture database) : ApiTestBase(database)
     [InlineData("/api/products/{productId}/stock/movements", "post")]
     [InlineData("/api/products/{productId}/stock/movements", "get")]
     [InlineData("/api/sales-orders", "post")]
+    [InlineData("/api/sales-orders", "get")]
     [InlineData("/api/reports/abc", "get")]
     [InlineData("/api/replenishment", "get")]
     [InlineData("/api/purchase-suggestions", "get")]

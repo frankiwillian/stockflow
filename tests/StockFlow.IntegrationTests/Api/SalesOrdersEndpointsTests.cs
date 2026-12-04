@@ -10,7 +10,9 @@ using StockFlow.IntegrationTests.Persistence;
 
 namespace StockFlow.IntegrationTests.Api;
 
-public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(database)
+// Only one test looks at the whole list, so the orders of the others come after the ones it has just made or are filtered out.
+public class SalesOrdersEndpointsTests(IsolatedDatabaseFixture database)
+    : ApiTestBase(database.ConnectionString), IClassFixture<IsolatedDatabaseFixture>
 {
     private async Task<Guid> CreateProductWithStockAsync(int onHand)
     {
@@ -82,7 +84,9 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
         order.DocumentNumber.ShouldBe($"SO-{order.Number:D6}");
         order.CustomerName.ShouldBe("Loja Centro");
         order.CreatedBy.ShouldBe("gestor");
-        order.Items.ShouldHaveSingleItem().ShouldBe(new SalesOrderLine { ProductId = productId, Quantity = 3 });
+        var item = order.Items.ShouldHaveSingleItem();
+        item.ProductId.ShouldBe(productId);
+        item.Quantity.ShouldBe(3);
 
         var balance = await BalanceAsync(productId);
         balance.OnHand.ShouldBe(10);
@@ -144,6 +148,67 @@ public class SalesOrdersEndpointsTests(SqlServerFixture database) : ApiTestBase(
         order.Number.ShouldBe(created.Number);
         order.Status.ShouldBe(SalesOrderStatus.Created);
         order.Items.ShouldHaveSingleItem().Quantity.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task EveryAnswer_ShouldNameTheProducts()
+    {
+        var product = await CreateProductAsync(NewProduct(name: "Porca sextavada M8"));
+        await RegisterAsync(product.Id, StockMovementType.Inbound, 5);
+        SalesOrderItemResponse[] expected =
+            [new() { ProductId = product.Id, Sku = product.Sku, ProductName = "Porca sextavada M8", Quantity = 2 }];
+
+        var created = await CreateOrderAsync((product.Id, 2));
+
+        created.Items.ShouldBe(expected);
+        (await Client.GetFromJsonAsync<SalesOrderResponse>($"/api/sales-orders/{created.Id}", Json, Ct))!.Items.ShouldBe(expected);
+        (await ActOkAsync(created.Id, "reserve")).Items.ShouldBe(expected);
+        (await ActOkAsync(created.Id, "ship")).Items.ShouldBe(expected);
+    }
+
+    private async Task<PagedResult<SalesOrderSummaryResponse>> ListAsync(string query) =>
+        (await Client.GetFromJsonAsync<PagedResult<SalesOrderSummaryResponse>>("/api/sales-orders" + query, Json, Ct))!;
+
+    [Fact]
+    public async Task List_ShouldFilterAndPageNewestFirst()
+    {
+        var first = await CreateProductWithStockAsync(10);
+        var second = await CreateProductWithStockAsync(0);
+        var oldest = await CreateOrderAsync((first, 1), (second, 1));
+        var reserved = await CreateAndReserveOrderAsync((first, 3));
+        var newest = await CreateOrderAsync((first, 1));
+
+        var all = await ListAsync("?pageSize=3");
+        all.Items.Select(o => o.Id).ShouldBe([newest.Id, reserved.Id, oldest.Id]);
+        all.TotalCount.ShouldBeGreaterThanOrEqualTo(3);
+        (await ListAsync("?page=2&pageSize=1")).Items.ShouldHaveSingleItem().Id.ShouldBe(reserved.Id);
+        (await ListAsync("?status=Created&pageSize=2")).Items.Select(o => o.Id).ShouldBe([newest.Id, oldest.Id]);
+
+        var summary = (await ListAsync("?status=Reserved&pageSize=1")).Items.ShouldHaveSingleItem();
+        summary.ShouldBe(new SalesOrderSummaryResponse
+        {
+            Id = reserved.Id,
+            Number = reserved.Number,
+            DocumentNumber = reserved.DocumentNumber,
+            CustomerName = "Loja Centro",
+            Status = SalesOrderStatus.Reserved,
+            ItemCount = 1,
+            CreatedAt = reserved.CreatedAt,
+            CreatedBy = "gestor",
+            StatusChangedAt = reserved.StatusChangedAt,
+        });
+        all.Items[2].ItemCount.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("?status=Whatever", "request.invalid")]
+    [InlineData("?status=99", "request.validation")]
+    [InlineData("?page=0", "request.validation")]
+    public async Task List_WithInvalidQuery_ShouldReturn400(string query, string code)
+    {
+        var problem = await ReadProblemAsync(await Client.GetAsync("/api/sales-orders" + query, Ct), HttpStatusCode.BadRequest);
+
+        CodeOf(problem).ShouldBe(code);
     }
 
     [Theory]

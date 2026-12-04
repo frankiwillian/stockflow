@@ -57,6 +57,53 @@ export interface Replenishment {
   abcCalculatedAt: string | null;
 }
 
+export type OrderStatus = 'Created' | 'AwaitingStock' | 'Reserved' | 'Shipped' | 'Cancelled';
+
+/** An order in the list. */
+export interface OrderSummary {
+  id: string;
+  /** Such as SO-000123. */
+  documentNumber: string;
+  customerName: string;
+  status: OrderStatus;
+  itemCount: number;
+  createdAt: string;
+}
+
+export interface Order {
+  id: string;
+  documentNumber: string;
+  customerName: string;
+  status: OrderStatus;
+  items: { productId: string; sku: string; productName: string; quantity: number }[];
+  createdAt: string;
+  createdBy: string;
+  statusChangedAt: string;
+  /** "system" when it was the Worker. */
+  statusChangedBy: string;
+}
+
+export type SuggestionStatus = 'Open' | 'Approved' | 'Rejected';
+
+export interface Suggestion {
+  id: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  /** The two numbers that caused it. They do not follow the stock. */
+  available: number;
+  reorderPoint: number;
+  status: SuggestionStatus;
+  createdAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+}
+
+export function orderUrl(id: string): string {
+  return `/api/sales-orders/${encodeURIComponent(id)}`;
+}
+
 export function productUrl(id: string): string {
   return `/api/products/${encodeURIComponent(id)}`;
 }

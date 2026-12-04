@@ -1,0 +1,103 @@
+<p class="back"><a routerLink="/pedidos">Pedidos de venda</a></p>
+
+@if (order.hasValue()) {
+  @let data = order.value();
+  <div class="heading">
+    <h1>Pedido {{ data.documentNumber }}</h1>
+    <button matButton type="button" (click)="refresh()">Atualizar</button>
+  </div>
+
+  <div #now class="status-now" role="status" tabindex="-1">
+    <app-status-tag [of]="status[data.status]" />
+    <span>
+      {{
+        isFollowing() ? 'Reservando o estoque. Leva alguns segundos.' : status[data.status].meaning
+      }}
+    </span>
+  </div>
+  @if (isFollowing()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Reservando o estoque" />
+  }
+
+  @if (canManage && data.status !== 'Shipped' && data.status !== 'Cancelled') {
+    <div class="actions">
+      @if (data.status === 'Reserved') {
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="isSending()"
+          disabledInteractive
+          (click)="ship(data)"
+        >
+          Expedir
+        </button>
+      } @else if (!isFollowing()) {
+        <button
+          matButton="tonal"
+          type="button"
+          [disabled]="isSending()"
+          disabledInteractive
+          (click)="send('reserve')"
+        >
+          Tentar reservar agora
+        </button>
+      }
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="isSending()"
+        disabledInteractive
+        (click)="cancel(data)"
+      >
+        Cancelar pedido
+      </button>
+    </div>
+  }
+  <p class="error" role="alert">{{ error() }}</p>
+  <p class="done" role="status">{{ done() }}</p>
+
+  <dl class="facts">
+    <div>
+      <dt>Cliente</dt>
+      <dd>{{ data.customerName }}</dd>
+    </div>
+    <div>
+      <dt>Criado</dt>
+      <dd>{{ data.createdAt | date: 'dd/MM/yyyy HH:mm' }}, por {{ data.createdBy }}</dd>
+    </div>
+    @if (data.status !== 'Created') {
+      <div>
+        <dt>{{ status[data.status].text }}</dt>
+        <dd>
+          {{ data.statusChangedAt | date: 'dd/MM/yyyy HH:mm' }},
+          {{ data.statusChangedBy === 'system' ? 'pelo sistema' : 'por ' + data.statusChangedBy }}
+        </dd>
+      </div>
+    }
+  </dl>
+
+  <h2 id="items">Produtos</h2>
+  <table class="data" aria-labelledby="items">
+    <thead>
+      <tr>
+        <th scope="col">SKU</th>
+        <th scope="col">Nome</th>
+        <th scope="col" class="number">Quantidade</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of data.items; track item.productId) {
+        <tr>
+          <td class="code">{{ item.sku }}</td>
+          <td class="fluid">
+            <a [routerLink]="['/produtos', item.productId]">{{ item.productName }}</a>
+          </td>
+          <td class="number">{{ item.quantity | number }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <h1>Pedido</h1>
+  <app-load-state [of]="order" />
+}

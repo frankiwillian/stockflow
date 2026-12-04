@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using StockFlow.Api.Auth;
+using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Sales;
+using StockFlow.Domain.Sales;
 
 namespace StockFlow.Api.Endpoints;
 
@@ -28,6 +30,15 @@ internal static class SalesOrderEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/", ListAsync)
+            .WithName("ListSalesOrders")
+            .RequirePolicy(Policies.Read)
+            .WithSummary("Lists the sales orders, newest first.")
+            .WithDescription(
+                "Each order comes with how many items it has: get the order to see them. " +
+                "Filter with `status`: `Created`, `AwaitingStock`, `Reserved`, `Shipped` or `Cancelled`.")
+            .ProducesValidationProblem();
 
         group.MapGet("/{id:guid}", GetAsync)
             .WithName("GetSalesOrder")
@@ -80,6 +91,13 @@ internal static class SalesOrderEndpoints
         var order = await sender.SendAsync(request.ToCommand(), cancellationToken);
         return TypedResults.Created($"/api/sales-orders/{order.Id}", order);
     }
+
+    private static Task<PagedResult<SalesOrderSummaryResponse>> ListAsync(
+        SalesOrderStatus? status,
+        [AsParameters] PageRequest page,
+        ISender sender,
+        CancellationToken cancellationToken) =>
+        sender.SendAsync(new ListSalesOrdersQuery(status, page.Page, page.PageSize), cancellationToken);
 
     private static Task<SalesOrderResponse> GetAsync(Guid id, ISender sender, CancellationToken cancellationToken) =>
         sender.SendAsync(new GetSalesOrderQuery(id), cancellationToken);

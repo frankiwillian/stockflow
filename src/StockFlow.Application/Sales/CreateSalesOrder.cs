@@ -49,6 +49,7 @@ public sealed class CreateSalesOrderCommandValidator : AbstractValidator<CreateS
 internal sealed class CreateSalesOrderHandler(
     ISalesOrderRepository orders,
     IStockRepository stock,
+    IProductRepository products,
     IUnitOfWork unitOfWork,
     IEventOutbox outbox,
     ICurrentUser currentUser,
@@ -71,10 +72,12 @@ internal sealed class CreateSalesOrderHandler(
 
         var order = SalesOrder.Create(number, request.CustomerName, lines, currentUser.Name, now);
 
+        var orderProducts = await products.ListForAsync(order, cancellationToken);
+
         orders.Add(order);
         outbox.Add(new SalesOrderCreated(Guid.CreateVersion7(), now, order.Id));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return SalesOrderResponse.From(order);
+        return SalesOrderResponse.From(order, orderProducts);
     }
 }

@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -29,6 +30,7 @@ export function testApp() {
         provideHttpClientTesting(),
         { provide: SESSION_LOCK, useValue: sharedLock() },
         { provide: LOAD_PAGE, useValue: loadPage },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ],
     });
     registerIcons(TestBed.inject(MatIconRegistry), TestBed.inject(DomSanitizer));
@@ -80,6 +82,20 @@ export function testApp() {
       const input = root().querySelector<HTMLInputElement>(`[formControlName=${name}]`)!;
       input.value = value;
       input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input'));
+    },
+
+    /** Answers the question on the screen, and gives its text. */
+    async dialog(button: string): Promise<string> {
+      await show();
+      const open = document.querySelector('mat-dialog-container');
+      const asked = open?.textContent?.replace(/\s+/g, ' ') ?? '';
+      const choice = [...(open?.querySelectorAll('button') ?? [])].find(
+        (candidate) => candidate.textContent?.trim() === button,
+      );
+      expect(choice, button).toBeDefined();
+      choice!.click();
+      await show();
+      return asked;
     },
 
     /** Opens the page as somebody that already entered, with a good token. */
