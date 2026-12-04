@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { AREAS } from './areas';
 import { allowed, signedIn, signedOut } from './auth/guards';
 import { Shell } from './layout/shell';
-import { ComingSoon } from './pages/coming-soon/coming-soon';
 import { Home } from './pages/home/home';
 import { Notice } from './pages/notice/notice';
 
@@ -45,13 +44,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/suggestions/suggestions').then((page) => page.SuggestionsPage),
       },
-      // The screen of the next story of sprint 5 takes the place of ComingSoon.
       {
         path: dashboard.path,
         title: `${dashboard.title} · StockFlow`,
         canActivate: [allowed(dashboard)],
-        component: ComingSoon,
-        data: { title: dashboard.title },
+        loadComponent: () =>
+          import('./pages/dashboard/dashboard').then((page) => page.DashboardPage),
       },
       {
         path: 'sem-acesso',

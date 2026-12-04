@@ -197,6 +197,7 @@ Antes de chamar os outros endpoints, entre com um usuário de teste, como explic
 | `POST /api/sales-orders/{id}/cancel` | Cancela um pedido não expedido e devolve a reserva |
 | `POST /api/sales-orders/{id}/reserve` | Tenta reservar na hora, sem esperar o Worker |
 | `GET /api/reports/abc?page=&pageSize=` | Curva ABC dos últimos 12 meses: totais por classe e produtos do maior para o menor valor de consumo |
+| `GET /api/reports/stock` | Valor do estoque agora e quantos produtos estão em ruptura e em atenção |
 | `GET /api/replenishment?page=&pageSize=` | Situação de reposição: saldo disponível, ES, PP, EOQ e status (`Stockout`, `Attention`, `Ok`), do mais urgente para o menos. Traz também a classe ABC da última noite |
 | `GET /api/purchase-suggestions?status=&page=&pageSize=` | Sugestões de compra, da mais nova para a mais antiga. `status`: `Open`, `Approved` ou `Rejected` |
 | `POST /api/purchase-suggestions/{id}/approve` e `/reject` | Aprova ou rejeita a sugestão. A decisão é final e não mexe no estoque |
@@ -299,7 +300,7 @@ npm start
 
 Se o PowerShell disser que a execução de scripts foi desabilitada, use `npm.cmd` no lugar de `npm`. O painel espera a Api em http://localhost:5130, o endereço do `dotnet run`. No Visual Studio, escolha o perfil `http`.
 
-Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê a reposição, as sugestões de compra nem o painel do gestor. A tela do painel do gestor ainda é provisória e chega na próxima história da Sprint 5.
+Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê a reposição, as sugestões de compra nem o painel do gestor.
 
 Para ver uma venda gerar a sugestão de compra, com a Api **e o Worker** rodando, entre como `gestor`:
 
@@ -310,6 +311,7 @@ Para ver uma venda gerar a sugestão de compra, com a Api **e o Worker** rodando
 5. Em **Reposição**, com 90 disponíveis, o produto passou a **Atenção**. Em **Sugestões de compra**, há uma compra de 276 para decidir. Se ela ainda não estiver lá, espere uns 5 s e abra a tela de novo.
 6. Aprove a compra. O estoque não muda: a entrada é registrada quando a mercadoria chega.
 7. Volte ao pedido e clique em **Expedir**. No histórico do produto, aparece a venda com o número do pedido.
+8. Abra **Painel do gestor**. Se este é o único produto, o estoque vale R$ 1.800,00 (90 unidades a R$ 20), ele aparece nos itens em risco e é sozinho a classe A da curva ABC.
 
 O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma vez. As escolhas estão no [ADR 0013](docs/adr/0013-sessao-no-front-end.md).
 

@@ -93,6 +93,13 @@ O produto que cruza a linha fica na classe de cima. Sem isso, um produto que soz
 - **Período:** 12 meses incluindo hoje, em dias UTC. Na demanda, o dia de hoje fica fora porque distorce a média; aqui é uma soma, e o dia incompleto não atrapalha.
 - **Classe gravada:** o relatório usa as vendas de agora, e não a classe gravada. A resposta pode vir do cache, que é descartado a cada expedição e a cada mudança de produto. A conferência da noite grava a classe de cada produto, e a situação de reposição mostra essa classe com a data do cálculo. Ela pode estar um dia atrasada, e fica vazia até a primeira noite do produto.
 
+### Valor em estoque
+Valor = soma de saldo físico × custo unitário de todos os produtos.
+
+- **Reservado conta:** a unidade reservada está no depósito e só sai na expedição.
+- **Custo:** é o custo unitário atual do produto, como na curva ABC. O sistema não guarda quanto foi pago em cada compra.
+- **Agora:** o valor é calculado na hora, junto com a quantidade de produtos em ruptura e em atenção. Essas contagens usam o mesmo cálculo da situação de reposição.
+
 ### Regras de estoque
 - O saldo físico nunca fica negativo. Uma saída maior que o saldo é rejeitada.
 - A reserva nunca passa do saldo físico: `0 ≤ reservado ≤ físico`.
@@ -143,7 +150,7 @@ Toda ação exige login, e cada pessoa tem um perfil:
 | Criar, reservar, expedir e cancelar pedidos | ✅ | ❌ | ✅ |
 | Criar, editar e excluir produtos | ❌ | ✅ | ✅ |
 | Ver a reposição; ver, aprovar e rejeitar sugestões de compra | ❌ | ✅ | ✅ |
-| Ver a curva ABC | ❌ | ❌ | ✅ |
+| Ver o painel do gestor: valor em estoque, itens em risco e curva ABC | ❌ | ❌ | ✅ |
 
 - O nome do usuário assina as movimentações, os pedidos e as decisões de compra. O que o sistema faz sozinho é assinado por `system`, um nome que ninguém pode ter.
 - Os registros feitos antes de existir login continuam assinados por `anonymous`.

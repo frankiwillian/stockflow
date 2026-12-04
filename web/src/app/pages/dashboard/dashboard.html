@@ -1,0 +1,160 @@
+<h1>Painel do gestor</h1>
+
+<section aria-label="Estoque agora">
+  <app-load-state [of]="stockReport" />
+  @if (stock(); as stock) {
+    <dl class="numbers">
+      <div>
+        <dt>Valor em estoque</dt>
+        <dd>{{ stock.stockValue | currency: 'BRL' : 'symbol' : '1.2-2' }}</dd>
+        <dd class="note">Saldo físico × custo unitário, com o que está reservado</dd>
+      </div>
+      <div>
+        <dt><app-status-tag [of]="status.Stockout" /></dt>
+        <dd>{{ stock.stockoutCount | number }}</dd>
+        <dd class="note">
+          de {{ stock.productCount | number }}
+          {{ stock.productCount === 1 ? 'produto' : 'produtos' }}, sem saldo disponível
+        </dd>
+      </div>
+      <div>
+        <dt><app-status-tag [of]="status.Attention" /></dt>
+        <dd>{{ stock.attentionCount | number }}</dd>
+        <dd class="note">
+          de {{ stock.productCount | number }}
+          {{ stock.productCount === 1 ? 'produto' : 'produtos' }}, no ponto de pedido ou abaixo
+        </dd>
+      </div>
+    </dl>
+  }
+</section>
+
+<section aria-labelledby="risk">
+  <div class="heading">
+    <h2 id="risk">Itens em risco</h2>
+    <a routerLink="/reposicao">Ver todos na Reposição</a>
+  </div>
+  <app-load-state [of]="replenishment" />
+  @if (atRisk(); as items) {
+    @if (items.length) {
+      <table class="data">
+        <caption>
+          Os mais urgentes
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Situação</th>
+            <th scope="col">Produto</th>
+            <th scope="col" class="number">Disponível</th>
+            <th scope="col" class="number">Ponto de pedido</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items; track item.productId) {
+            <tr>
+              <td><app-status-tag [of]="status[item.status]" /></td>
+              <td class="fluid">
+                <a [routerLink]="['/produtos', item.productId]">{{ item.name }}</a>
+                <span class="sku">{{ item.sku }}</span>
+              </td>
+              <td class="number">{{ item.available | number }}</td>
+              <td class="number">{{ item.reorderPoint | number }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p>
+        {{
+          urgent()?.totalCount
+            ? 'Nenhum produto em risco agora.'
+            : 'Ainda não há produtos cadastrados.'
+        }}
+      </p>
+    }
+  }
+</section>
+
+<section aria-labelledby="abc">
+  <h2 id="abc">Curva ABC</h2>
+  <app-load-state [of]="abcReport" />
+  @if (abc(); as report) {
+    <p class="note">
+      Quanto cada produto pesa nas vendas de {{ report.from | date: 'dd/MM/yyyy' }} a
+      {{ report.to | date: 'dd/MM/yyyy' }}, pelo custo unitário atual. A classe A reúne os poucos
+      que somam cerca de 80% do valor.
+    </p>
+    @if (sold().length) {
+      <table class="data classes">
+        <caption>
+          Resumo por classe
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Classe</th>
+            <th scope="col" class="number">Produtos</th>
+            <th scope="col" class="number">Valor vendido</th>
+            <th scope="col" class="number">Parte do total</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of report.classes; track item.class) {
+            <tr>
+              <th scope="row">{{ item.class }}</th>
+              <td class="number">{{ item.productCount | number }}</td>
+              <td class="number">
+                {{ item.consumptionValue | currency: 'BRL' : 'symbol' : '1.2-2' }}
+              </td>
+              <td class="number">{{ item.percentage | number: '1.0-1' }}%</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <h3>
+        {{
+          sold().length === 1
+            ? 'O produto vendido'
+            : 'Os ' + sold().length + ' produtos de maior valor'
+        }}
+      </h3>
+      <app-abc-chart [products]="sold()" />
+      <table class="data">
+        <caption>
+          Os números do gráfico
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" class="number">Nº</th>
+            <th scope="col">Produto</th>
+            <th scope="col" class="number wide">Vendidos</th>
+            <th scope="col" class="number wide">Valor vendido</th>
+            <th scope="col" class="number">Parte</th>
+            <th scope="col" class="number">Acumulado</th>
+            <th scope="col">Classe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of sold(); track item.productId) {
+            <tr>
+              <td class="number">{{ $index + 1 }}</td>
+              <td class="fluid">
+                <a [routerLink]="['/produtos', item.productId]">{{ item.name }}</a>
+                <span class="sku">{{ item.sku }}</span>
+              </td>
+              <td class="number wide">{{ item.quantitySold | number }}</td>
+              <td class="number wide">
+                {{ item.consumptionValue | currency: 'BRL' : 'symbol' : '1.2-2' }}
+              </td>
+              <td class="number">{{ item.percentage | number: '1.0-1' }}%</td>
+              <td class="number">{{ item.cumulativePercentage | number: '1.0-1' }}%</td>
+              <td>{{ item.class }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p>Nenhuma venda expedida no período. A curva aparece depois da primeira.</p>
+    }
+  }
+</section>

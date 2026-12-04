@@ -1,0 +1,112 @@
+<ul class="legend" aria-hidden="true">
+  <li><span class="bar-key"></span>Parte de cada produto</li>
+  <li><span class="line-key"></span>Acumulado</li>
+</ul>
+
+<div
+  class="chart"
+  role="group"
+  tabindex="0"
+  aria-label="Gráfico da curva ABC. Use as setas para ouvir cada produto. Os mesmos números estão na tabela a seguir."
+  (keydown)="move($event)"
+  (focus)="activeIndex() ?? activeIndex.set(0)"
+  (blur)="activeIndex.set(null)"
+  (pointerleave)="leave($event)"
+>
+  <div class="scale" aria-hidden="true">
+    @for (tick of ticks; track tick) {
+      <span [style.bottom.%]="tick">{{ tick }}%</span>
+    }
+  </div>
+
+  <div class="plot">
+    <svg class="grid" aria-hidden="true">
+      @for (tick of ticks; track tick) {
+        <line x1="0" x2="100%" [attr.y1]="tick + '%'" [attr.y2]="tick + '%'" />
+      }
+    </svg>
+
+    <!-- It cuts what goes below zero: the bars are round only at the top. -->
+    <svg class="bars" aria-hidden="true">
+      @for (point of points(); track point.product.productId) {
+        <rect
+          rx="4"
+          [class.active]="point === active()"
+          [attr.y]="point.bar + '%'"
+          [style.x]="'calc(' + point.center + '% - min(12px, ' + band() / 2 + '% - 1px))'"
+          [style.width]="'min(24px, ' + band() + '% - 2px)'"
+          [style.height]="'calc(' + point.product.percentage + '% + 4px)'"
+        />
+      }
+    </svg>
+
+    <svg class="line" aria-hidden="true">
+      @if (active(); as point) {
+        <line
+          class="cursor"
+          y1="0"
+          y2="100%"
+          [attr.x1]="point.center + '%'"
+          [attr.x2]="point.center + '%'"
+        />
+      }
+      @for (point of points(); track point.product.productId) {
+        @if (!$first) {
+          @let before = points()[$index - 1];
+          <line
+            class="cumulative"
+            [attr.x1]="before.center + '%'"
+            [attr.y1]="before.line + '%'"
+            [attr.x2]="point.center + '%'"
+            [attr.y2]="point.line + '%'"
+          />
+        }
+      }
+      <circle r="5" [attr.cx]="last().center + '%'" [attr.cy]="last().line + '%'" />
+      @if (active(); as point) {
+        <circle r="5" [attr.cx]="point.center + '%'" [attr.cy]="point.line + '%'" />
+      }
+      @for (point of points(); track point.product.productId) {
+        <rect
+          class="target"
+          y="0"
+          height="100%"
+          [attr.x]="point.left + '%'"
+          [attr.width]="band() + '%'"
+          (pointerenter)="activeIndex.set($index)"
+        />
+      }
+    </svg>
+
+    <span class="end" aria-hidden="true" [style.bottom.%]="last().product.cumulativePercentage">
+      {{ last().product.cumulativePercentage | number: '1.0-1' }}%
+    </span>
+
+    <div class="positions" aria-hidden="true">
+      @for (point of points(); track point.product.productId) {
+        <span [class.minor]="$index > 0 && ($index + 1) % 5 !== 0" [style.left.%]="point.center">
+          {{ $index + 1 }}
+        </span>
+      }
+    </div>
+
+    <div aria-live="polite">
+      @if (active(); as point) {
+        <div
+          class="tip"
+          [style.left]="point.center < 50 ? 'calc(' + point.center + '% + 12px)' : null"
+          [style.right]="point.center < 50 ? null : 'calc(' + (100 - point.center) + '% + 12px)'"
+        >
+          <p class="name">{{ point.product.name }}</p>
+          <p>
+            <strong>{{ point.product.percentage | number: '1.0-1' }}%</strong> do valor vendido
+          </p>
+          <p>
+            <strong>{{ point.product.cumulativePercentage | number: '1.0-1' }}%</strong> acumulado
+          </p>
+          <p>Classe {{ point.product.class }}</p>
+        </div>
+      }
+    </div>
+  </div>
+</div>
