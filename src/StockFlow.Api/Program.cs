@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
 using Serilog.Formatting.Compact;
 using StockFlow.Api.Auth;
+using StockFlow.Api.Demo;
 using StockFlow.Api.Endpoints;
 using StockFlow.Api.Errors;
 using StockFlow.Api.Jobs;
@@ -84,6 +85,7 @@ if (app.Environment.IsDevelopment())
 {
     await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
     await app.CreateTestUsersAsync();
+    await app.LoadDemoDataAsync();
 
     app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(options =>
@@ -96,6 +98,7 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
+    await app.LoadDemoDataAsync();
     await app.CreateFirstManagerAsync();
 }
 
