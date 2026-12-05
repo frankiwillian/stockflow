@@ -90,12 +90,19 @@ docker compose up -d --wait
 
 Abra http://localhost:8080, clique em **gestor** e entre. A empresa já tem seis meses de vendas fictícias (veja [Dados de demonstração](#dados-de-demonstração)).
 
-- **Tempo:** __TEMPO__
+- **Tempo:** cerca de 1 min 30 s do clone ao painel com dados, tanto no CI, sem nenhum cache, quanto numa máquina com as imagens base já baixadas. Na primeira vez, some o download de cerca de 2,5 GB de imagens (o SQL Server sozinho tem 1,5 GB), que depende da conexão: a 100 Mbit/s, são uns 3 a 4 minutos, e o total fica perto do limite de 5.
 - **O que sobe:** SQL Server, RabbitMQ, Redis, a Api, o Worker e o painel, sem `.env` e sem instalar o .NET nem o Node.js.
 - **Swagger e jobs:** a Api fica em http://localhost:8081, com o Swagger na raiz e o painel dos jobs em `/jobs`.
 - **Senhas:** as do compose são públicas de propósito, como a dos usuários de teste, e todas as portas ficam presas em `127.0.0.1` ([ADR 0014](docs/adr/0014-sistema-inteiro-com-um-comando.md)). Não abra essas portas para a rede.
 - **Para parar:** `docker compose stop`. Para apagar tudo, inclusive os dados: `docker compose down -v`.
 - **Uma versão nova** do código pede `docker compose up -d --wait --build`.
+- **Banco separado:** os dados fictícios ficam no banco `StockFlowDemo`, e o `dotnet run` usa o `StockFlow`. Os dois moram no mesmo volume.
+
+Se algo não subir:
+- **Porta ocupada:** é comum já haver um SQL Server na 1433 ou outro serviço na 8080. Troque a porta só para este comando, por exemplo `$env:MSSQL_PORT=14330; $env:WEB_PORT=8090; docker compose up -d --wait` no PowerShell. As variáveis estão na tabela de [Infraestrutura local](#infraestrutura-local).
+- **Memória:** o SQL Server precisa de uns 2 GB livres no Docker.
+- **Mac com chip Apple ou Linux ARM:** não existe imagem ARM do SQL Server, então ele roda emulado, mais devagar. No Linux ARM, a emulação precisa do `qemu` (`binfmt`) instalado.
+- **Senhas trocadas ou `.env` apagado:** o volume guarda a senha de quando foi criado, e aí o SQL Server não passa no healthcheck. Rode `docker compose down -v` e suba de novo.
 
 ## Como rodar no desenvolvimento
 Para mudar o código, a Api, o Worker e o painel rodam fora do Docker, e só a infraestrutura fica nele.
@@ -122,7 +129,7 @@ docker compose ps                                      # confere o status
 
 As portas ficam presas em `127.0.0.1` e podem ser trocadas no `.env`. Use `127.0.0.1` nas conexões, e não `localhost`: no Windows, `localhost` pode resolver primeiro para IPv6 (`::1`), onde nada escuta, e a conexão falha por tempo esgotado. Sem o `.env`, valem as senhas públicas do compose (`stockflow` e `StockFlow-local-2026`). Para usar as suas, copie o `.env.example` para `.env` e troque as senhas: ele tem prioridade.
 
-Nas senhas do `.env`, evite `$` (o Compose interpreta como variável; se precisar, escreva `$$`) e `;` (quebra a connection string do SQL Server).
+Nas senhas do `.env`, evite `$` (o Compose interpreta como variável; se precisar, escreva `$$`) e `;` (quebra a connection string do SQL Server). O compose também põe as senhas nas connection strings da Api e do Worker do jeito que estão, então evite ainda `@ : / # %` (quebram a do RabbitMQ) e `,` (quebra a do Redis). Ao trocar ou apagar o `.env`, rode `docker compose down -v`: o volume guarda a senha antiga.
 
 Os containers usam `restart: unless-stopped`: voltam sozinhos quando o Docker Desktop inicia, até você rodar `docker compose stop`.
 
@@ -355,7 +362,7 @@ O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma 
 
 ### Saúde e logs
 - **`GET /health/live`** responde 200 sem checar nada: diz só que o processo está de pé. Uma dependência fora não faz a plataforma reiniciar a Api.
-- **`GET /health/ready`** confere o SQL Server, o RabbitMQ e o Redis, com uma entrada por dependência. O resultado vale por 5 s, para que várias sondas não abram uma conexão cada uma. Em produção, a resposta traz só o `status`, e o detalhe fica no log. Responde 200 (`Healthy`) com tudo no ar e 503 (`Unhealthy`) sem o SQL Server ou o RabbitMQ. Se só o Redis faltar, responde 200 com `Degraded`, porque a Api continua funcionando sem o cache. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
+- **`GET /health/ready`** confere o SQL Server, o RabbitMQ e o Redis, com uma entrada por dependência. O resultado vale por 5 s, para que várias sondas não abram uma conexão cada uma. Fora de Development (em produção ou em homologação), a resposta traz só o `status`, e o detalhe fica no log. `Health:ShowDetails=true` liga o detalhe num ambiente que não é Development. Responde 200 (`Healthy`) com tudo no ar e 503 (`Unhealthy`) sem o SQL Server ou o RabbitMQ. Se só o Redis faltar, responde 200 com `Degraded`, porque a Api continua funcionando sem o cache. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
 
 ```json
 {
