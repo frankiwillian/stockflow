@@ -18,6 +18,7 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0011](0011-recalculo-noturno-com-hangfire.md) | Recálculo noturno com Hangfire | Aceito |
 | [0012](0012-cache-de-consultas-com-redis.md) | Cache de consultas com Redis | Aceito |
 | [0013](0013-sessao-no-front-end.md) | Sessão no front-end: token na memória e renovação única entre as abas | Aceito |
+| [0014](0014-sistema-inteiro-com-um-comando.md) | Sistema inteiro com um comando: senhas públicas locais e containers em Development | Proposto |
 
 ## Modelo
 
