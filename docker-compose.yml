@@ -11,14 +11,17 @@ x-passwords:
   rabbitmq-user: &rabbitmq-user ${RABBITMQ_USER:-stockflow}
   rabbitmq: &rabbitmq-password ${RABBITMQ_PASSWORD:-StockFlow-local-2026}
   redis: &redis-password ${REDIS_PASSWORD:-StockFlow-local-2026}
+# The connection strings below repeat these defaults: change both together.
 
 # What the Api and the Worker share. Development turns on the migrations, the test users and the demonstration data.
+# The database is StockFlowDemo, so the made-up data does not mix with the one of `dotnet run` (StockFlow).
+# The values go into the strings as they are: in a .env, use passwords without @ : / # % , ; or $.
 x-app: &app
   restart: unless-stopped
   environment: &app-environment
     DOTNET_ENVIRONMENT: Development
     ASPNETCORE_ENVIRONMENT: Development
-    ConnectionStrings__SqlServer: Server=sqlserver,1433;Database=StockFlow;User Id=sa;Password=${MSSQL_SA_PASSWORD:-StockFlow-local-2026};TrustServerCertificate=True
+    ConnectionStrings__SqlServer: Server=sqlserver,1433;Database=StockFlowDemo;User Id=sa;Password=${MSSQL_SA_PASSWORD:-StockFlow-local-2026};TrustServerCertificate=True
     ConnectionStrings__RabbitMQ: amqp://${RABBITMQ_USER:-stockflow}:${RABBITMQ_PASSWORD:-StockFlow-local-2026}@rabbitmq:5672/
     ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:-StockFlow-local-2026}
   depends_on:
@@ -32,6 +35,8 @@ x-app: &app
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    # There is no ARM image: a Mac with Apple chip runs it emulated, slower (README).
+    platform: linux/amd64
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
@@ -110,6 +115,16 @@ services:
       context: .
       dockerfile: src/StockFlow.Worker/Dockerfile
     image: stockflow-worker
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # The Api creates the tables: before that, the outbox and the jobs would only log errors.
+      api:
+        condition: service_healthy
 
   web:
     build: web
@@ -119,6 +134,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+        # nginx finds the address of the Api when it starts: a new Api container may have another one.
+        restart: true
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 5s

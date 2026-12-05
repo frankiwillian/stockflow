@@ -6,9 +6,10 @@ internal static class ReadinessEndpoint
 {
     public static void MapReadiness(this WebApplication app)
     {
-        // In production, anyone on the internet can call it: the status is enough for the platform, and which
-        // dependency is down stays in the logs.
-        var showDetails = !app.Environment.IsProduction();
+        // Outside the developer's machine anyone may call it: the status is enough for the platform, and which
+        // dependency is down stays in the logs. Health:ShowDetails turns the detail on in a host that is not
+        // Development.
+        var showDetails = app.Configuration.GetValue("Health:ShowDetails", app.Environment.IsDevelopment());
 
         app.MapGet(RequestLogLevel.ReadyPath, async (HttpContext context, Readiness readiness) =>
         {

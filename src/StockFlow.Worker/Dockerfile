@@ -10,8 +10,14 @@ COPY src/StockFlow.Infrastructure/StockFlow.Infrastructure.csproj src/StockFlow.
 COPY src/StockFlow.Worker/StockFlow.Worker.csproj src/StockFlow.Worker/
 RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj
 
-COPY src/ src/
-RUN dotnet publish src/StockFlow.Worker/StockFlow.Worker.csproj --no-restore -c Release -o /app -p:UseAppHost=false
+# Only the projects of this image, so a change in the Api does not build it again.
+COPY src/StockFlow.Domain/ src/StockFlow.Domain/
+COPY src/StockFlow.Application/ src/StockFlow.Application/
+COPY src/StockFlow.Infrastructure/ src/StockFlow.Infrastructure/
+COPY src/StockFlow.Worker/ src/StockFlow.Worker/
+# The CI job build-test fails on any warning. Here a newer SDK with new analyzers must not break the image of
+# whoever clones the project months later.
+RUN dotnet publish src/StockFlow.Worker/StockFlow.Worker.csproj --no-restore -c Release -o /app -p:UseAppHost=false     -p:TreatWarningsAsErrors=false
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app

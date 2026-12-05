@@ -8,7 +8,7 @@ fail() { echo "::error::$1"; exit 1; }
 
 curl -fsS "$web/" | grep -q '<app-root>' || fail "The panel did not answer at $web."
 curl -fsS "$web/produtos" | grep -q '<app-root>' || fail "A screen of the panel opened directly did not answer."
-curl -fsS "$api/health/ready" | grep -q '"status": "Healthy"' || fail "The Api is not ready: $(curl -sS "$api/health/ready")"
+curl -fsS "$api/health/ready" | grep -Eq '"status": *"Healthy"' || fail "The Api is not ready: $(curl -sS "$api/health/ready")"
 curl -fsS "$api/health/live" | grep -q '"Healthy"' || fail "The Api is not live."
 
 # The login goes through the panel, like in the browser.

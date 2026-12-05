@@ -39,9 +39,13 @@ Adotar a **opção 1** nas duas questões.
 - **Ambiente:** o compose põe a Api e o Worker em Development e liga os dados de demonstração. As imagens não escolhem ambiente nenhum.
 - **Painel:** a imagem usa a configuração `demo` do Angular, que é o build de produção com a lista dos usuários de teste. O `npm run build` continua sendo o de produção e continua falhando se a senha aparecer.
 - **Portas:** o painel fica na 8080 e a Api na 8081, para não disputar a 5130 do `dotnet run`.
+- **Banco:** a Api do compose usa o banco `StockFlowDemo`, separado do `StockFlow` do desenvolvimento, no mesmo volume.
 
 ## Consequências
 - **Fica mais fácil:** `git clone` e `docker compose up -d --wait` bastam. O CI faz o mesmo caminho a cada PR.
 - **Fica mais difícil:** quem subir o compose numa máquina com as portas abertas para a rede, mudando o `127.0.0.1`, expõe bancos com senha conhecida. O README avisa.
+- **Muda o fluxo de quem desenvolve:** `docker compose up -d` sem nomes agora também compila e sobe a Api, o Worker e o painel. Quem roda o código com `dotnet run` sobe só a infraestrutura: `docker compose up -d --wait sqlserver rabbitmq redis`. Senão, um Worker em container disputa as filas e os jobs com o do `dotnet run`.
+- **ARM:** não existe imagem ARM do SQL Server. Num Mac com chip Apple ele roda emulado, mais devagar, e num Linux ARM a emulação precisa do `qemu`. O compose deixa isso explícito com `platform: linux/amd64`.
+- **Imagens base com tag flutuante:** `sdk:10.0`, `node:24-alpine` e as outras recebem atualizações sozinhas. Por isso o publish das imagens não trata warning como erro: um SDK novo com analisadores novos não quebra a imagem de quem clonar meses depois, e o job `build-test` continua barrando os warnings.
 - **Não serve para a internet:** a demonstração pública (issue 76) não pode usar este compose nem estas senhas. Ela precisa de segredos de verdade e de outra forma de mostrar os usuários de teste.
 - **Rever** se o compose passar a ser usado fora da máquina de quem avalia.

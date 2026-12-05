@@ -137,7 +137,11 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
     {
         var unreachable = $"Server={BlackHole},1433;Database=StockFlow;User Id=sa;Password=x;TrustServerCertificate=True;Connect Timeout=30";
 
-        var (status, body) = await GetHealthAsync(AllUp(), unreachable);
+        // The host is not Development, so the detail is turned on by its setting.
+        var settings = AllUp();
+        settings["Health:ShowDetails"] = "true";
+
+        var (status, body) = await GetHealthAsync(settings, unreachable);
 
         status.ShouldBe(HttpStatusCode.ServiceUnavailable);
         StatusOf(body, "sqlserver").ShouldBe("Unhealthy");
@@ -159,14 +163,17 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
         Duration(body).ShouldBeLessThan(TimeSpan.FromSeconds(1));
     }
 
-    [Fact]
-    public async Task Ready_InProduction_ShouldSayOnlyTheStatus()
+    // Outside the developer's machine anyone may call it: a staging or public demonstration too.
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public async Task Ready_OutsideDevelopment_ShouldSayOnlyTheStatus(string environment)
     {
         var settings = AllUp();
         settings["ConnectionStrings:Redis"] = "127.0.0.1:1";
         settings["Jwt:Key"] = "only-for-tests-only-for-tests-only-for-tests";
 
-        var (status, body) = await GetHealthAsync(settings, environment: "Production");
+        var (status, body) = await GetHealthAsync(settings, environment: environment);
 
         status.ShouldBe(HttpStatusCode.OK);
         body.AsObject().Select(property => property.Key).ShouldBe(["status"]);
