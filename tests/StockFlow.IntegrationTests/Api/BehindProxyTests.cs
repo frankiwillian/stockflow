@@ -47,6 +47,18 @@ public class BehindProxyTests(SqlServerFixture database)
         (await PostEmptyLoginAsync(client, "203.0.113.2")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    // The visitor can write the header too: only the address that the proxy adds, the last one, counts.
+    [Fact]
+    public async Task LoginLimit_BehindTheProxy_ShouldIgnoreAddressesMadeUpByTheVisitor()
+    {
+        await using var api = CreateApi(new() { ["FORWARDEDHEADERS_ENABLED"] = "true" });
+        using var client = api.CreateClient();
+
+        await UseAllLoginAttemptsAsync(client, "198.51.100.1, 203.0.113.1");
+
+        (await PostEmptyLoginAsync(client, "198.51.100.2, 203.0.113.1")).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
     // Without a proxy in front, anyone could send the header and get new attempts.
     [Fact]
     public async Task LoginLimit_WithoutTheProxySetting_ShouldIgnoreTheHeader()

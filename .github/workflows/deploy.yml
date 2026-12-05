@@ -24,7 +24,13 @@ env:
 jobs:
   images:
     name: images
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Only a push to main of this repository: a pull request from a fork with a branch called main would also pass the
+    # filter of workflow_run, and its code would be built here and published.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -89,19 +95,32 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      # Turned off by the cost guard, the app has no address, and a new revision would only spend the quota.
+      - name: Check the cost guard
+        id: guard
+        run: |
+          state=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP" --query 'tags."cost-guard"' -o tsv)
+          if [ "$state" = stopped ]; then
+            echo "::warning::The cost guard turned the demonstration off this month. Nothing was published."
+            echo "stopped=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Update the Worker and the Api
+        if: steps.guard.outputs.stopped != 'true'
         run: |
           az containerapp update -g "$RESOURCE_GROUP" -n "$APP" --container-name worker --image "$REGISTRY/stockflow-worker:$TAG" -o none
           az containerapp update -g "$RESOURCE_GROUP" -n "$APP" --container-name api --image "$REGISTRY/stockflow-api:$TAG" -o none
           echo "API_URL=https://$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v7
+        if: steps.guard.outputs.stopped != 'true'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
 
       - name: Build the panel
+        if: steps.guard.outputs.stopped != 'true'
         working-directory: web
         run: |
           npm ci
@@ -109,12 +128,14 @@ jobs:
           node scripts/point-to-api.mjs "$API_URL"
 
       - name: Token of the panel
+        if: steps.guard.outputs.stopped != 'true'
         run: |
           token=$(az staticwebapp secrets list -g "$RESOURCE_GROUP" -n "$PANEL" --query properties.apiKey -o tsv)
           echo "::add-mask::$token"
           echo "PANEL_TOKEN=$token" >> "$GITHUB_ENV"
 
       - name: Publish the panel
+        if: steps.guard.outputs.stopped != 'true'
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ env.PANEL_TOKEN }}
@@ -124,6 +145,7 @@ jobs:
           skip_api_build: true
 
       - name: Check the demonstration
+        if: steps.guard.outputs.stopped != 'true'
         run: |
           panel="https://$(az staticwebapp show -g "$RESOURCE_GROUP" -n "$PANEL" --query defaultHostname -o tsv)"
           curl -fsS "$panel/" | grep -q '<app-root>'

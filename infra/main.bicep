@@ -37,8 +37,10 @@ param alertEmail string
 @description('First day of the month when the budget starts, such as 2027-01-01.')
 param budgetStartDate string
 
-@description('The first images. The deploy workflow changes them on each version.')
+@description('The first image of the Api. The deploy workflow changes it on each version.')
 param apiImage string = 'ghcr.io/frankiwillian/stockflow-api:latest'
+
+@description('The first image of the Worker. The deploy workflow changes it on each version.')
 param workerImage string = 'ghcr.io/frankiwillian/stockflow-worker:latest'
 
 var appName = 'stockflow'
@@ -56,7 +58,8 @@ resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
   }
 }
 
-// Only the services of Azure get in: the Container Apps of the consumption plan have no fixed address.
+// Only the services of Azure get in, of any tenant: the Container Apps of the consumption plan have no fixed address.
+// The password of the database, which nobody else knows, is what protects it (ADR 0015).
 resource sqlFirewall 'Microsoft.Sql/servers/firewallRules@2023-08-01' = {
   parent: sqlServer
   name: 'AllowAzureServices'
@@ -81,7 +84,8 @@ resource database 'Microsoft.Sql/servers/databases@2023-08-01' = {
   properties: {
     useFreeLimit: true
     freeLimitExhaustionBehavior: 'AutoPause'
-    autoPauseDelay: 60
+    // The shortest: each visit keeps the database awake this long after the app sleeps.
+    autoPauseDelay: 15
     minCapacity: json('0.5')
     maxSizeBytes: 34359738368
     requestedBackupStorageRedundancy: 'Local'
@@ -155,11 +159,13 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           probes: [
             // Live only answers after the migrations and the demonstration data: the first start can take a while,
             // and the database may be waking up too.
+            // Up to about 3 minutes: the failureThreshold of Container Apps goes up to 10.
             {
               type: 'Startup'
               httpGet: { path: '/health/live', port: 8080 }
-              periodSeconds: 5
-              failureThreshold: 36
+              initialDelaySeconds: 10
+              periodSeconds: 15
+              failureThreshold: 10
             }
             // Live and not ready: a broker that is down must not take the whole demonstration off the air.
             {
@@ -217,6 +223,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
       anyCost: {
         enabled: true
         operator: 'GreaterThan'
+        // A percentage of the amount: 1% of 1, so any cost at all.
         threshold: 1
         thresholdType: 'Actual'
         contactEmails: [alertEmail]

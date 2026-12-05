@@ -22,6 +22,8 @@ if (api.protocol !== 'https:' || api.origin !== address.replace(/\/$/, '')) {
   fail(`The address of the Api must be https, with no path: "${address}".`);
 }
 
+// The names of the files keep the hash of the build, made before the address. So the panel keeps them for a day only
+// (staticwebapp.config.json): if the Api changes address, the browsers that kept the old files catch up the next day.
 let marks = 0;
 for (const file of readdirSync(folder, { recursive: true })) {
   if (!file.endsWith('.js')) continue;

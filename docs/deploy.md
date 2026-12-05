@@ -9,13 +9,13 @@ Você faz isto uma vez. Depois, cada merge na `main` publica uma versão nova so
 | Peça | Serviço | Quando a cota do mês acaba |
 |---|---|---|
 | Painel | Azure Static Web Apps (Free) | O plano não tem excedente |
-| Api e Worker, no mesmo app | Azure Container Apps (consumo) | **Cobraria.** O workflow `Cost guard` desliga o app em 80 das cerca de 100 horas gratuitas, e o religa no mês seguinte |
-| Banco | Azure SQL Database (oferta gratuita) | Pausa até o mês seguinte |
+| Api e Worker, no mesmo app | Azure Container Apps (consumo) | **Cobraria.** O workflow `Cost guard` desliga o app em 80 das cerca de 100 horas gratuitas ou em 1,6 dos 2 milhões de requisições, e o religa no mês seguinte |
+| Banco | Azure SQL Database (oferta gratuita) | Pausa até o mês seguinte, e a Api não sobe até lá. Com 0,5 vCore, são cerca de 55 horas acordado: costuma acabar antes do app |
 | RabbitMQ | CloudAMQP (Little Lemur) | Sem cartão, não há como cobrar |
 | Redis | Upstash (Free) | Sem cartão, não há como cobrar. **Não cadastre cartão:** a conta passa para o plano pago |
 | Imagens | GitHub Container Registry, públicas | Grátis |
 
-Sem ninguém usando, o app dorme depois de 5 minutos e o banco depois de 1 hora. A primeira visita depois disso leva até um minuto, e o painel avisa.
+Sem ninguém usando, o app dorme depois de 5 minutos e o banco depois de 15. A primeira visita depois disso leva até um minuto, e o painel avisa.
 
 ## 1. Contas e serviços de fora do Azure
 
@@ -26,7 +26,7 @@ Sem ninguém usando, o app dorme depois de 5 minutos e o banco depois de 1 hora.
    <endpoint>:6379,password=<senha>,ssl=True,abortConnect=False
    ```
 
-3. **Azure:** crie a conta gratuita. Ela costuma pedir um cartão só para confirmar a identidade. Instale o [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli).
+3. **Azure:** crie a conta gratuita. Ela pede um cartão para confirmar a identidade e dura 30 dias, ou até acabar o crédito. Para continuar com a oferta gratuita do SQL e a cota do Container Apps depois disso, é preciso passar para **pagamento por uso**. A partir daí não existe limite de gastos, e o cartão pode ser cobrado. **É o `Cost guard` que impede a cobrança:** confira que ele roda (passo 6) antes de divulgar o link. Instale o [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli).
 
 ## 2. Imagens públicas no GitHub
 
@@ -77,6 +77,8 @@ az ad sp create --id $appId
 az role assignment create --assignee $appId --role Contributor --scope (az group show --name stockflow-demo --query id -o tsv)
 ```
 
+O papel `Contributor` vale só para este grupo de recursos. Os workflows usam bem menos: atualizar o Container App, ler o token do Static Web App e ler as métricas.
+
 Salve isto como `credential.json`, fora do repositório:
 
 ```json
@@ -97,7 +99,13 @@ az ad app federated-credential create --id $appId --parameters credential.json
 São variáveis, não segredos: nenhuma delas dá acesso a nada sozinha.
 
 ```powershell
-gh api --method PUT repos/frankiwillian/stockflow/environments/demo
+gh api --method PUT repos/frankiwillian/stockflow/environments/demo -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
+```
+
+Só a `main` pode usar o ambiente `demo`, e com ele o acesso ao Azure:
+
+```powershell
+gh api --method POST repos/frankiwillian/stockflow/environments/demo/deployment-branch-policies -f name=main
 ```
 
 ```powershell
@@ -134,7 +142,8 @@ gh workflow run "Cost guard"
   az containerapp logs show --resource-group stockflow-demo --name stockflow --container api --follow
   ```
 
-- **Horas acordadas no mês:** o resumo de cada execução do `Cost guard`.
+- **Horas acordadas e requisições no mês:** o resumo de cada execução do `Cost guard`.
+- **Com o app desligado pela trava,** o `Deploy` só publica as imagens e avisa que não mexeu no Azure.
 - **Depois do desligamento:** o `Cost guard` religa o app sozinho na primeira hora do mês seguinte.
 - **Workflows agendados:** o GitHub desliga o `Cost guard` depois de 60 dias sem atividade no repositório. Confira em **Actions** se ele continua ligado.
 - **Apagar tudo:**

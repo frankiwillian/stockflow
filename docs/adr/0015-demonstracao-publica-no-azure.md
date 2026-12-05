@@ -10,7 +10,8 @@ Quem avalia o projeto deve conseguir abrir uma demonstração na internet, sem i
 As restrições:
 
 - **Quase tudo para sozinho na cota.** CloudAMQP e Upstash não têm cartão cadastrado. O Azure SQL Database gratuito pausa até o mês seguinte, e o Static Web Apps Free não tem excedente.
-- **O Container Apps é a exceção:** acima de 180.000 vCPU-segundos e 360.000 GiB-segundos por mês, ele cobra. Ligado o mês inteiro, só a Api já passaria da cota.
+- **O Container Apps é a exceção:** acima de 180.000 vCPU-segundos, 360.000 GiB-segundos ou 2 milhões de requisições por mês, ele cobra. Ligado o mês inteiro, só a Api já passaria da cota.
+- **A conta gratuita do Azure dura 30 dias.** Depois, as ofertas gratuitas só continuam com pagamento por uso, que não tem limite de gastos.
 - **O Worker consulta o outbox e os jobs a cada poucos segundos** ([ADR 0007](0007-outbox-transacional.md) e [ADR 0011](0011-recalculo-noturno-com-hangfire.md)). Sozinho, ele manteria o banco acordado.
 - **Fora de Development, a Api não roda as migrations e não cria os usuários de teste.** Abrir o firewall do banco para o runner do GitHub também não é uma boa ideia.
 - **Nenhum segredo de longa duração** no GitHub.
@@ -47,8 +48,8 @@ As restrições:
 
 ### Trava de custo
 1. **Workflow agendado do GitHub**
-   - A cada hora, ele soma as horas acordadas do mês pela métrica de réplicas.
-   - Em 80 horas (80% da cota), desliga o ingresso do app. No mês seguinte, religa.
+   - A cada hora, ele soma as horas acordadas do mês, pela métrica de réplicas, e as requisições.
+   - Em 80 horas ou 1,6 milhão de requisições (80% da cota), desliga o ingresso do app. No mês seguinte, religa.
    - O alerta de orçamento do Azure só avisa por e-mail.
 2. **Só o alerta de orçamento**
    - Contras: o Azure não para nada sozinho, e a cobrança chega antes de alguém ler o e-mail.
@@ -69,6 +70,8 @@ A primeira opção de cada questão:
   - lê o IP de cada visitante atrás do proxy (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`), para o limite de login.
 - **Ambiente `Demo`** na Api e no Worker.
 - **Trava de custo** com o workflow `Cost guard`, mais um orçamento de 1 que só avisa.
+- **O deploy só aceita a `main` deste repositório:** um PR de fork não dispara a publicação, e o ambiente `demo` do GitHub, o único em que o Azure confia, só aceita a `main`.
+- **Banco** com pausa depois de 15 minutos, o mínimo. Ele fica liberado para os serviços do Azure, porque o Container Apps de consumo não tem endereço fixo. A senha, que só o Azure conhece, é o que o protege.
 - **Infraestrutura em Bicep** (`infra/main.bicep`), aplicada uma vez pelo Franklin.
   - Os segredos entram como parâmetros seguros e ficam só no Azure.
   - O workflow `Deploy` entra no Azure por OIDC, publica as imagens no GHCR, troca a imagem dos dois containers e publica o painel com um token lido na hora.
@@ -80,7 +83,8 @@ A primeira opção de cada questão:
   - a primeira visita depois de um tempo parado leva até um minuto;
   - os usuários de teste são públicos, então qualquer visitante pode mudar os dados;
   - os dados fictícios envelhecem, porque as vendas param no dia da carga. A recarga fica para outra issue;
-  - com a cota de 80 horas gasta, a demonstração fica fora do ar até o mês seguinte.
+  - com a cota gasta, a demonstração fica fora do ar até o mês seguinte. A do banco, cerca de 55 horas acordado, costuma acabar antes da do app. Um robô visitando a demonstração pode gastar as duas em poucos dias, sem gerar cobrança;
+  - a trava depende do GitHub Actions: se ela parar de rodar, nada impede a cobrança do Container Apps além do alerta.
 - **O GitHub desliga workflows agendados** depois de 60 dias sem atividade no repositório. Sem commits, a trava precisa ser religada em Actions.
 - **Revisitar se:**
   - a cota do Container Apps mudar;

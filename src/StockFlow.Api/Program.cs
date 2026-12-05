@@ -84,7 +84,6 @@ app.UseSerilogRequestLogging(options =>
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-// Behind a proxy, ASPNETCORE_FORWARDEDHEADERS_ENABLED=true makes the login limit see the address of each visitor.
 if (app.Environment.HasTestUsers())
 {
     await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
@@ -110,6 +109,7 @@ else
 app.UseWhen(context => !context.Request.Path.StartsWithSegments(RequestLogLevel.HealthPath), branch => branch.UseHttpsRedirection());
 
 app.UseCors();
+// Behind a proxy, ASPNETCORE_FORWARDEDHEADERS_ENABLED=true makes the login limit see the address of each visitor.
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
