@@ -1,6 +1,33 @@
-# Local development infrastructure: SQL Server, RabbitMQ and Redis.
-# Usage: copy .env.example to .env, then run `docker compose up -d --wait`.
+# The whole system, with made-up data: `docker compose up -d --wait`, then http://localhost:8080 (README).
+# Only the infrastructure, for whoever runs the Api and the Worker with `dotnet run`:
+#   docker compose up -d --wait sqlserver rabbitmq redis
+#
+# The passwords below are public on purpose, like the ones of the test users (ADR 0014): every port listens only on
+# 127.0.0.1, and the data is made up. A .env file overrides them (see .env.example).
 name: stockflow
+
+x-passwords:
+  sql: &sql-password ${MSSQL_SA_PASSWORD:-StockFlow-local-2026}
+  rabbitmq-user: &rabbitmq-user ${RABBITMQ_USER:-stockflow}
+  rabbitmq: &rabbitmq-password ${RABBITMQ_PASSWORD:-StockFlow-local-2026}
+  redis: &redis-password ${REDIS_PASSWORD:-StockFlow-local-2026}
+
+# What the Api and the Worker share. Development turns on the migrations, the test users and the demonstration data.
+x-app: &app
+  restart: unless-stopped
+  environment: &app-environment
+    DOTNET_ENVIRONMENT: Development
+    ASPNETCORE_ENVIRONMENT: Development
+    ConnectionStrings__SqlServer: Server=sqlserver,1433;Database=StockFlow;User Id=sa;Password=${MSSQL_SA_PASSWORD:-StockFlow-local-2026};TrustServerCertificate=True
+    ConnectionStrings__RabbitMQ: amqp://${RABBITMQ_USER:-stockflow}:${RABBITMQ_PASSWORD:-StockFlow-local-2026}@rabbitmq:5672/
+    ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:-StockFlow-local-2026}
+  depends_on:
+    sqlserver:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
 
 services:
   sqlserver:
@@ -8,7 +35,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+      MSSQL_SA_PASSWORD: *sql-password
     ports:
       - "127.0.0.1:${MSSQL_PORT:-1433}:1433"
     volumes:
@@ -25,8 +52,8 @@ services:
   rabbitmq:
     image: rabbitmq:4-management
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env (see .env.example)}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env (see .env.example)}
+      RABBITMQ_DEFAULT_USER: *rabbitmq-user
+      RABBITMQ_DEFAULT_PASS: *rabbitmq-password
     ports:
       - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
       - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
@@ -43,7 +70,7 @@ services:
   redis:
     image: redis:8-alpine
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env (see .env.example)}
+      REDIS_PASSWORD: *redis-password
     # The password goes through the environment so it does not show up in `docker inspect` args.
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     ports:
@@ -52,6 +79,48 @@ services:
       - redis-data:/data
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    build:
+      context: .
+      dockerfile: src/StockFlow.Api/Dockerfile
+    image: stockflow-api
+    environment:
+      <<: *app-environment
+      DemoData__Enabled: "true"
+    ports:
+      # Swagger and the jobs dashboard. Not 5130, so it does not take the port of `dotnet run`.
+      - "127.0.0.1:${API_PORT:-8081}:8080"
+    healthcheck:
+      # The image has no curl: bash asks /health/live itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+
+  worker:
+    <<: *app
+    build:
+      context: .
+      dockerfile: src/StockFlow.Worker/Dockerfile
+    image: stockflow-worker
+
+  web:
+    build: web
+    image: stockflow-web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 5s
       timeout: 3s
       retries: 10

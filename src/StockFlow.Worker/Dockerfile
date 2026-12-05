@@ -1,0 +1,21 @@
+# Build from the root of the repository: docker build -f src/StockFlow.Worker/Dockerfile .
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# The project files first, so a change in the code does not download the packages again.
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/StockFlow.Domain/StockFlow.Domain.csproj src/StockFlow.Domain/
+COPY src/StockFlow.Application/StockFlow.Application.csproj src/StockFlow.Application/
+COPY src/StockFlow.Infrastructure/StockFlow.Infrastructure.csproj src/StockFlow.Infrastructure/
+COPY src/StockFlow.Worker/StockFlow.Worker.csproj src/StockFlow.Worker/
+RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj
+
+COPY src/ src/
+RUN dotnet publish src/StockFlow.Worker/StockFlow.Worker.csproj --no-restore -c Release -o /app -p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0
+WORKDIR /app
+COPY --from=build /app .
+# The non-root user that the image already has.
+USER $APP_UID
+ENTRYPOINT ["dotnet", "StockFlow.Worker.dll"]
