@@ -61,6 +61,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 builder.Services.AddApiAuth();
 builder.Services.AddJobsDashboard();
+builder.Services.AddSingleton<Readiness>();
 
 var app = builder.Build();
 
@@ -109,7 +110,9 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapHealthChecks(RequestLogLevel.HealthPath, new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync }).AllowAnonymous();
+app.MapHealthChecks(RequestLogLevel.LivePath, new HealthCheckOptions { Predicate = _ => false, ResponseWriter = HealthResponseWriter.WriteAsync })
+    .AllowAnonymous();
+app.MapReadiness();
 app.MapAuthEndpoints();
 app.MapProductEndpoints();
 app.MapStockEndpoints();

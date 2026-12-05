@@ -42,7 +42,7 @@ public class AuthorizationTests(SqlServerFixture database) : ApiTestBase(databas
     ];
 
     private static readonly string[] OpenOnPurpose =
-        ["GET /", "GET /openapi/{documentName}.json", "POST /api/auth/login", "POST /api/auth/refresh", "/health"];
+        ["GET /", "GET /openapi/{documentName}.json", "POST /api/auth/login", "POST /api/auth/refresh", "/health/live", "GET /health/ready"];
 
     // It has a password of its own, so no role opens it (JobsDashboardTests).
     private static readonly string[] ForTheOperation = ["/jobs/{**path}"];
