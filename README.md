@@ -326,7 +326,11 @@ Configure por variáveis de ambiente, com `__` no lugar de `:` (por exemplo, `Jw
 |---|---|---|
 | `Jwt:Key` | Sim | Assina os tokens. Pelo menos 32 bytes aleatórios. Sem ela, a Api não sobe |
 | `FirstManager:Company`, `FirstManager:UserName` e `FirstManager:Password` | Só na primeira vez, as três juntas | Criam a empresa e o primeiro gestor dela, se o banco não tiver nenhum usuário. Se ele já tinha produtos de antes de existirem empresas, use `Empresa 1` como nome, porque os dados estão nela. A senha tem de 12 a 128 caracteres. Aplique as migrations antes (`dotnet ef database update -p src/StockFlow.Infrastructure -s src/StockFlow.Api --connection "<connection string>"`), porque só em Development a Api faz isso sozinha. Remova as três chaves depois: com elas, a Api não sobe se o banco estiver fora |
+| `Cors:AllowedOrigins` (`Cors__AllowedOrigins__0`, `__1`...) | Não | Os domínios de um painel que chama a Api de outro domínio, como na demonstração pública. Sem ela, nenhum outro site chama a Api |
+| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | Só atrás de um proxy | Com `true`, o limite de tentativas de login conta cada visitante pelo `X-Forwarded-For`, e não o endereço do proxy. Sem proxy na frente, deixe desligada, porque qualquer um poderia mandar o header |
 | `JobsDashboard:UserName` e `JobsDashboard:Password` | Não, mas as duas juntas | Abrem o painel dos jobs em `/jobs`. A senha tem pelo menos 12 caracteres. Sem elas, o painel não existe. Use só por HTTPS, porque o navegador envia a senha em toda requisição |
+
+O ambiente `Demo` é a demonstração pública ([ADR 0015](docs/adr/0015-demonstracao-publica-no-azure.md) e [docs/deploy.md](docs/deploy.md)). Ele roda as migrations, cria os usuários de teste e carrega os dados de demonstração na partida, como Development, e mostra o Swagger. No resto, ele se comporta como produção: a `Jwt:Key` é obrigatória, o log sai em JSON e o `/health/ready` mostra só o `status`.
 
 Em Development, a `Jwt:Key` é opcional: sem ela, a Api gera uma chave a cada execução, e o token antigo deixa de valer quando ela reinicia. Para manter a mesma chave:
 
@@ -344,6 +348,11 @@ npm start
 ```
 
 Se o PowerShell disser que a execução de scripts foi desabilitada, use `npm.cmd` no lugar de `npm`. O painel espera a Api em http://localhost:5130, o endereço do `dotnet run`. No Visual Studio, escolha o perfil `http`.
+
+Há três builds:
+- **`npm run build`:** o de produção, sem os usuários de teste. Ele falha se a senha deles aparecer.
+- **`demo`:** usado só pela imagem do `docker compose`, com os usuários de teste.
+- **`azure`:** a demonstração pública. Ele chama a Api em outro domínio e avisa quando ela está acordando. O deploy grava o endereço da Api com `node scripts/point-to-api.mjs <url>`.
 
 Abra http://localhost:4200 e clique em um dos usuários de teste para preencher o login. O menu muda com o perfil: o `operador` não vê a reposição, as sugestões de compra nem o painel do gestor.
 
