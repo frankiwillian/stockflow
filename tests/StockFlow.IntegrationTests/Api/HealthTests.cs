@@ -39,15 +39,17 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
 
     private async Task<(HttpStatusCode Status, JsonNode Body)> GetHealthAsync(
         Dictionary<string, string> settings,
-        string? sqlConnectionString = null)
+        string? sqlConnectionString = null,
+        string path = "/health/ready",
+        string? environment = null)
     {
         // A broken SQL Server cannot run the startup migration, so that case uses a non-Development host.
-        await using var factory = sqlConnectionString is null
+        await using var factory = sqlConnectionString is null && environment is null
             ? new ApiFactory(database.ConnectionString, settings)
-            : new ApiFactory(sqlConnectionString, settings, environment: "Testing");
+            : new ApiFactory(sqlConnectionString ?? database.ConnectionString, settings, environment: environment ?? "Testing");
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/health", Ct);
+        using var response = await client.GetAsync(path, Ct);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
         return (response.StatusCode, body);
     }
@@ -135,12 +137,57 @@ public sealed class HealthTests(SqlServerFixture database, MessagingAndCacheFixt
     {
         var unreachable = $"Server={BlackHole},1433;Database=StockFlow;User Id=sa;Password=x;TrustServerCertificate=True;Connect Timeout=30";
 
-        var (status, body) = await GetHealthAsync(AllUp(), unreachable);
+        // The host is not Development, so the detail is turned on by its setting.
+        var settings = AllUp();
+        settings["Health:ShowDetails"] = "true";
+
+        var (status, body) = await GetHealthAsync(settings, unreachable);
 
         status.ShouldBe(HttpStatusCode.ServiceUnavailable);
         StatusOf(body, "sqlserver").ShouldBe("Unhealthy");
         StatusOf(body, "redis").ShouldBe("Healthy");
         Duration(body).ShouldBeLessThan(MaxHealthDuration);
+    }
+
+    // The container platform restarts a process that is not live: it must not depend on the database.
+    [Fact]
+    public async Task Live_WithSqlServerNotResponding_ShouldAnswer200AtOnce()
+    {
+        var unreachable = $"Server={BlackHole},1433;Database=StockFlow;User Id=sa;Password=x;TrustServerCertificate=True;Connect Timeout=30";
+
+        var (status, body) = await GetHealthAsync(AllUp(), unreachable, "/health/live");
+
+        status.ShouldBe(HttpStatusCode.OK);
+        body["status"]!.GetValue<string>().ShouldBe("Healthy");
+        body["checks"]!.AsObject().ShouldBeEmpty();
+        Duration(body).ShouldBeLessThan(TimeSpan.FromSeconds(1));
+    }
+
+    // Outside the developer's machine anyone may call it: a staging or public demonstration too.
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public async Task Ready_OutsideDevelopment_ShouldSayOnlyTheStatus(string environment)
+    {
+        var settings = AllUp();
+        settings["ConnectionStrings:Redis"] = "127.0.0.1:1";
+        settings["Jwt:Key"] = "only-for-tests-only-for-tests-only-for-tests";
+
+        var (status, body) = await GetHealthAsync(settings, environment: environment);
+
+        status.ShouldBe(HttpStatusCode.OK);
+        body.AsObject().Select(property => property.Key).ShouldBe(["status"]);
+        body["status"]!.GetValue<string>().ShouldBe("Degraded");
+    }
+
+    [Fact]
+    public async Task OldHealthPath_ShouldNotExist()
+    {
+        await using var factory = new ApiFactory(database.ConnectionString, AllUp());
+        using var client = factory.CreateClient();
+
+        // Like any unknown path, it asks for a login.
+        (await client.GetAsync("/health", Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

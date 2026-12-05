@@ -1,0 +1,22 @@
+# Only what the images build from. Secrets never enter the build context.
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.angular/
+**/coverage/
+**/TestResults/
+**/*.user
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+.claude/
+docs/
+setup/
+tests/
+**/.env
+**/.env.*
+**/secrets.json
+**/appsettings.*.local.json

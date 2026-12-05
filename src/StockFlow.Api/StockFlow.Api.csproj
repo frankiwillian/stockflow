@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="StockFlow.IntegrationTests" />
+    <InternalsVisibleTo Include="StockFlow.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -79,7 +79,33 @@ flowchart LR
 | 5 | Painel Angular para os três perfis | ✅ Concluído (20/20 pontos) |
 | 6 | Deploy e acabamento | 🚧 [Em andamento](docs/scrum/sprints/sprint-6.md) |
 
-## Como rodar
+## Rodando em 5 minutos
+Só é preciso o [Docker](https://www.docker.com/products/docker-desktop/) (ou Podman, ou Rancher Desktop):
+
+```powershell
+git clone https://github.com/frankiwillian/stockflow.git
+cd stockflow
+docker compose up -d --wait
+```
+
+Abra http://localhost:8080, clique em **gestor** e entre. A empresa já tem seis meses de vendas fictícias (veja [Dados de demonstração](#dados-de-demonstração)).
+
+- **Tempo:** cerca de 1 min 30 s do clone ao painel com dados, tanto no CI, sem nenhum cache, quanto numa máquina com as imagens base já baixadas. Na primeira vez, some o download de cerca de 2,5 GB de imagens (o SQL Server sozinho tem 1,5 GB), que depende da conexão: a 100 Mbit/s, são uns 3 a 4 minutos, e o total fica perto do limite de 5.
+- **O que sobe:** SQL Server, RabbitMQ, Redis, a Api, o Worker e o painel, sem `.env` e sem instalar o .NET nem o Node.js.
+- **Swagger e jobs:** a Api fica em http://localhost:8081, com o Swagger na raiz e o painel dos jobs em `/jobs`.
+- **Senhas:** as do compose são públicas de propósito, como a dos usuários de teste, e todas as portas ficam presas em `127.0.0.1` ([ADR 0014](docs/adr/0014-sistema-inteiro-com-um-comando.md)). Não abra essas portas para a rede.
+- **Para parar:** `docker compose stop`. Para apagar tudo, inclusive os dados: `docker compose down -v`.
+- **Uma versão nova** do código pede `docker compose up -d --wait --build`.
+- **Banco separado:** os dados fictícios ficam no banco `StockFlowDemo`, e o `dotnet run` usa o `StockFlow`. Os dois moram no mesmo volume.
+
+Se algo não subir:
+- **Porta ocupada:** é comum já haver um SQL Server na 1433 ou outro serviço na 8080. Troque a porta só para este comando, por exemplo `$env:MSSQL_PORT=14330; $env:WEB_PORT=8090; docker compose up -d --wait` no PowerShell. As variáveis estão na tabela de [Infraestrutura local](#infraestrutura-local).
+- **Memória:** o SQL Server precisa de uns 2 GB livres no Docker.
+- **Mac com chip Apple ou Linux ARM:** não existe imagem ARM do SQL Server, então ele roda emulado, mais devagar. No Linux ARM, a emulação precisa do `qemu` (`binfmt`) instalado.
+- **Senhas trocadas ou `.env` apagado:** o volume guarda a senha de quando foi criado, e aí o SQL Server não passa no healthcheck. Rode `docker compose down -v` e suba de novo.
+
+## Como rodar no desenvolvimento
+Para mudar o código, a Api, o Worker e o painel rodam fora do Docker, e só a infraestrutura fica nele.
 
 ### Pré-requisitos
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (com Docker Compose v2 ou mais recente). Se a licença do Docker Desktop não cobrir o seu caso, use Podman ou Rancher Desktop ([ADR 0003](docs/adr/0003-dependencias-licencas-projeto-gratuito.md))
@@ -87,24 +113,23 @@ flowchart LR
 - [Node.js](https://nodejs.org/) 24 LTS (24.15 ou mais recente), só para o painel web
 
 ### Infraestrutura local
-SQL Server, RabbitMQ e Redis sobem com o Docker Compose:
+SQL Server, RabbitMQ e Redis sobem com o Docker Compose. Diga o nome dos três, ou o compose sobe também a Api, o Worker e o painel:
 
 ```powershell
-Copy-Item .env.example .env   # depois troque as senhas no .env
-docker compose up -d --wait   # espera os 3 serviços ficarem healthy
-docker compose ps             # confere o status
+docker compose up -d --wait sqlserver rabbitmq redis   # espera os 3 serviços ficarem healthy
+docker compose ps                                      # confere o status
 ```
 
-| Serviço | Endereço (porta padrão) | Variável da porta | Credenciais (do `.env`) |
+| Serviço | Endereço (porta padrão) | Variável da porta | Credenciais |
 |---|---|---|---|
 | SQL Server | `127.0.0.1,1433` | `MSSQL_PORT` | `sa` / `MSSQL_SA_PASSWORD` |
 | RabbitMQ (AMQP) | `127.0.0.1:5672` | `RABBITMQ_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
 | RabbitMQ (painel) | http://127.0.0.1:15672 | `RABBITMQ_MANAGEMENT_PORT` | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
 | Redis | `127.0.0.1:6379` | `REDIS_PORT` | `REDIS_PASSWORD` |
 
-As portas ficam presas em `127.0.0.1` e podem ser trocadas no `.env`. Use `127.0.0.1` nas conexões, e não `localhost`: no Windows, `localhost` pode resolver primeiro para IPv6 (`::1`), onde nada escuta, e a conexão falha por tempo esgotado. Sem o `.env`, o compose para com um erro dizendo qual variável falta.
+As portas ficam presas em `127.0.0.1` e podem ser trocadas no `.env`. Use `127.0.0.1` nas conexões, e não `localhost`: no Windows, `localhost` pode resolver primeiro para IPv6 (`::1`), onde nada escuta, e a conexão falha por tempo esgotado. Sem o `.env`, valem as senhas públicas do compose (`stockflow` e `StockFlow-local-2026`). Para usar as suas, copie o `.env.example` para `.env` e troque as senhas: ele tem prioridade.
 
-Nas senhas do `.env`, evite `$` (o Compose interpreta como variável; se precisar, escreva `$$`) e `;` (quebra a connection string do SQL Server).
+Nas senhas do `.env`, evite `$` (o Compose interpreta como variável; se precisar, escreva `$$`) e `;` (quebra a connection string do SQL Server). O compose também põe as senhas nas connection strings da Api e do Worker do jeito que estão, então evite ainda `@ : / # %` (quebram a do RabbitMQ) e `,` (quebra a do Redis). Ao trocar ou apagar o `.env`, rode `docker compose down -v`: o volume guarda a senha antiga.
 
 Os containers usam `restart: unless-stopped`: voltam sozinhos quando o Docker Desktop inicia, até você rodar `docker compose stop`.
 
@@ -265,7 +290,7 @@ Os erros seguem o `ProblemDetails` (RFC 9457) e trazem um `code` estável:
 | 429 | Mais de 10 tentativas de login, ou 10 senhas erradas no painel dos jobs, em um minuto (`auth.too_many_attempts`) |
 
 ### Login e perfis
-Todo endpoint exige login, menos o `/health`, o login e o refresh. Em Development, a Api cria os usuários de teste, e nada precisa ser configurado:
+Todo endpoint exige login, menos o `/health/live`, o `/health/ready`, o login e o refresh. Em Development, a Api cria os usuários de teste, e nada precisa ser configurado:
 
 | Usuário | Empresa | Perfil | O que pode fazer |
 |---|---|---|---|
@@ -336,7 +361,8 @@ Para ver uma venda gerar a sugestão de compra, com a Api **e o Worker** rodando
 O painel guarda a sessão, renova o token sozinho e sai de todas as abas de uma vez. As escolhas estão no [ADR 0013](docs/adr/0013-sessao-no-front-end.md).
 
 ### Saúde e logs
-- **`GET /health`** confere o SQL Server, o RabbitMQ e o Redis, com uma entrada por dependência. Responde 200 (`Healthy`) com tudo no ar e 503 (`Unhealthy`) sem o SQL Server ou o RabbitMQ. Se só o Redis faltar, responde 200 com `Degraded`, porque a Api continua funcionando sem o cache. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
+- **`GET /health/live`** responde 200 sem checar nada: diz só que o processo está de pé. Uma dependência fora não faz a plataforma reiniciar a Api.
+- **`GET /health/ready`** confere o SQL Server, o RabbitMQ e o Redis, com uma entrada por dependência. O resultado vale por 5 s, para que várias sondas não abram uma conexão cada uma. Fora de Development (em produção ou em homologação), a resposta traz só o `status`, e o detalhe fica no log. `Health:ShowDetails=true` liga o detalhe num ambiente que não é Development. Responde 200 (`Healthy`) com tudo no ar e 503 (`Unhealthy`) sem o SQL Server ou o RabbitMQ. Se só o Redis faltar, responde 200 com `Degraded`, porque a Api continua funcionando sem o cache. É o jeito mais rápido de saber se o `docker compose` subiu e se as connection strings estão certas:
 
 ```json
 {

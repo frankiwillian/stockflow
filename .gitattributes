@@ -1,0 +1,4 @@
+# Files read inside Linux containers keep LF, whatever the checkout of the machine.
+Dockerfile text eol=lf
+*.sh text eol=lf
+*.template text eol=lf

@@ -31,7 +31,7 @@ Usar o **`StackExchange.Redis` num passo do mediator**, o `CachingBehavior`.
 - **Comando que falhou:** a recusa por regra de negócio e o "não encontrado" não invalidam nada. Qualquer outra falha invalida, porque o banco pode ter salvado antes dela.
 - **Invalidação que falhou:** a instância lembra e a repete antes de usar aquele grupo de novo. Quem alterou um produto com o Redis fora não vê o nome antigo quando ele volta.
 - **Validade de 10 minutos:** é o tempo máximo de um dado antigo, se nem essa repetição acontecer. A curva ABC também tem o dia na chave, porque a janela de 12 meses anda à meia-noite de Brasília.
-- **Sem o Redis, o sistema continua:** a consulta espera no máximo 500 ms por comando e vai ao banco. Depois de uma falha, as consultas da instância não tentam o Redis por 5 s. As alterações tentam sempre, para não deixar resposta antiga, e por isso podem esperar esses 500 ms enquanto o Redis não responde. A `ConnectionStrings:Redis` é opcional, e o `/health` responde 200 com `Degraded`, para que a plataforma não reinicie nem tire do ar uma Api que funciona.
+- **Sem o Redis, o sistema continua:** a consulta espera no máximo 500 ms por comando e vai ao banco. Depois de uma falha, as consultas da instância não tentam o Redis por 5 s. As alterações tentam sempre, para não deixar resposta antiga, e por isso podem esperar esses 500 ms enquanto o Redis não responde. A `ConnectionStrings:Redis` é opcional, e o `/health/ready` responde 200 com `Degraded`, para que a plataforma não reinicie nem tire do ar uma Api que funciona.
 - **Versão nova do sistema:** a chave tem a identificação da compilação, então uma versão nova não lê o formato da antiga.
 - **`X-Cache: HIT` ou `MISS`** no header diz de onde veio a resposta.
 
@@ -43,5 +43,5 @@ Usar o **`StackExchange.Redis` num passo do mediator**, o `CachingBehavior`.
 - **Mudar o banco por fora da Api não invalida nada.** A resposta antiga dura até 10 minutos.
 - **Muitas consultas iguais ao mesmo tempo, sem nada guardado, vão todas ao banco.** Para o tamanho do projeto, é aceitável.
 - **Cada busca diferente ocupa memória no Redis** por até 10 minutos.
-- **Cota do Upstash gratuito (500 mil comandos por mês, [ADR 0003](0003-dependencias-licencas-projeto-gratuito.md)):** um `HIT` gasta 2 comandos, um `MISS` gasta de 3 a 5, e uma invalidação gasta 1. O cliente também envia comandos próprios a cada minuto, e cada `/health` faz um `PING`. Na história de deploy, é preciso conferir quanto isso consome. Se a cota acabar, os comandos falham, e o sistema segue pelo banco.
+- **Cota do Upstash gratuito (500 mil comandos por mês, [ADR 0003](0003-dependencias-licencas-projeto-gratuito.md)):** um `HIT` gasta 2 comandos, um `MISS` gasta de 3 a 5, e uma invalidação gasta 1. O cliente também envia comandos próprios a cada minuto, e cada `/health/ready` faz um `PING` (o resultado vale por 5 s). Na história de deploy, é preciso conferir quanto isso consome. Se a cota acabar, os comandos falham, e o sistema segue pelo banco.
 - Revisitar se: a ida ao Redis pesar no tempo de resposta, ou se várias consultas iguais ao mesmo tempo sobrecarregarem o banco.

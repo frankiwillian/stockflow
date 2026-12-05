@@ -132,3 +132,29 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  compose:
+    name: compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Like the evaluator: no .env, no SDK, nothing but Docker.
+      - name: Start everything
+        run: |
+          start=$(date +%s)
+          docker compose up -d --wait --wait-timeout 600
+          echo "Do \`docker compose up\` ao sistema pronto, sem cache: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check what the evaluator sees
+        run: bash .github/scripts/compose-smoke.sh
+
+      - name: Logs
+        if: ${{ failure() }}
+        run: docker compose logs --no-color --tail 200
+
+      - name: Stop
+        if: ${{ always() }}
+        run: docker compose down -v
