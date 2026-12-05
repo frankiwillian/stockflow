@@ -133,6 +133,33 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The panel of the public demonstration, pointed to a made-up Api (ADR 0015).
+      - name: Build the demonstration
+        run: |
+          npx ng build --configuration azure
+          node scripts/point-to-api.mjs https://api.example
+          grep -q "connect-src 'self' https://api.example;" dist/stockflow-web/browser/index.html
+          if grep -qs __STOCKFLOW_API_URL__ dist/stockflow-web/browser/*.js; then exit 1; fi
+          test -f dist/stockflow-web/browser/staticwebapp.config.json
+
+  infra:
+    name: infra
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Without an Azure account: only checks that the template compiles, with the rules of the linter.
+      - name: Check the Bicep
+        run: |
+          az bicep install
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep lint --file infra/main.bicep
+
+      - name: Check the scripts
+        run: bash -n .github/scripts/cost-guard.sh
+
   compose:
     name: compose
     runs-on: ubuntu-latest

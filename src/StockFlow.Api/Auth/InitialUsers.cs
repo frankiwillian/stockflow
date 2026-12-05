@@ -1,3 +1,4 @@
+using StockFlow.Api.Hosting;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Users;
@@ -29,12 +30,12 @@ internal static partial class InitialUsers
         new(SecondTestCompany, "gestor2", TestPassword, UserRole.Manager),
     ];
 
-    /// <summary>One user of each role in the first company, and a manager in the second. Only for Development.</summary>
+    /// <summary>One user of each role in the first company, and a manager in the second. Only for Development and the demonstration.</summary>
     public static async Task CreateTestUsersAsync(this WebApplication app)
     {
-        if (!app.Environment.IsDevelopment())
+        if (!app.Environment.HasTestUsers())
         {
-            throw new InvalidOperationException("The test users have a public password and exist only in Development.");
+            throw new InvalidOperationException("The test users have a public password and exist only in Development and in the demonstration.");
         }
 
         try

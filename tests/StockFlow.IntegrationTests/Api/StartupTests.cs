@@ -26,13 +26,16 @@ public class StartupTests
         Should.NotThrow(() => factory.CreateClient());
     }
 
-    [Fact]
-    public async Task Api_WithoutJwtKeyOutsideDevelopment_ShouldNotStart()
+    // The demonstration has public users, but its tokens need a key that nobody else knows.
+    [Theory]
+    [InlineData("Testing")]
+    [InlineData("Demo")]
+    public async Task Api_WithoutJwtKeyOutsideDevelopment_ShouldNotStart(string environment)
     {
         await using var factory = new ApiFactory(
             UnusedConnectionString,
             new Dictionary<string, string> { ["Jwt:Key"] = "" },
-            environment: "Testing");
+            environment: environment);
 
         Should.Throw<InvalidOperationException>(() => factory.CreateClient()).Message.ShouldContain("Jwt:Key");
     }
