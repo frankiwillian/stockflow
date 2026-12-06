@@ -9,4 +9,6 @@ export const environment: Environment = {
     { userName: 'gestor2', description: 'Empresa 2, faz tudo' },
   ],
   testPassword: 'StockFlow-demo-2026',
+  apiUrl: '',
+  sleeps: false,
 };

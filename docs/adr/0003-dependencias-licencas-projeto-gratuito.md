@@ -54,6 +54,8 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Ícones do front-end | Desenhos do Material Icons, copiados para `web/src/app/icons.ts` | Apache 2.0 | Fonte de ícones do Google: exigiria chamar outro site ou mais um pacote |
 | Ferramentas do front-end (não vão para o navegador) | `typescript`, `@angular/build`, `@angular/cli`, `@angular/compiler-cli`, `vitest`, `jsdom`, `eslint`, `@eslint/js`, `angular-eslint`, `typescript-eslint`, `prettier` | MIT / Apache 2.0 (`typescript`) | — |
 | CI | GitHub Actions | Grátis em repositório público | — |
+| Deploy da demonstração ([ADR 0015](0015-demonstracao-publica-no-azure.md)) | Actions `azure/login` (OIDC) e `Azure/static-web-apps-deploy`; Bicep (`infra/main.bicep`), compilado pelo Azure CLI | MIT | Terraform (BUSL desde 2023) e OpenTofu (MPL 2.0): gratuitos, mas o Bicep não precisa guardar estado em lugar nenhum |
+| Registro das imagens | GitHub Container Registry (`ghcr.io`), com as imagens públicas | Grátis para imagens públicas | Azure Container Registry: não tem plano gratuito |
 | Relatório de cobertura local | ReportGenerator (ferramenta `dotnet-reportgenerator-globaltool`) | Apache 2.0 | — |
 
 ### Banco de dados
@@ -72,7 +74,7 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Redis | **Upstash, plano Free** (o Azure Cache for Redis não tem plano grátis) | 256 MB de dados, 500 mil comandos por mês e 1 banco por conta ([preços](https://upstash.com/pricing/redis)) |
 | Banco | Azure SQL Database, oferta gratuita | Veja a tabela de banco acima |
 
-Os limites foram conferidos em 2026-12-01 nas páginas oficiais e podem mudar. O deploy real fica para uma história própria, que deve conferir os limites de novo.
+Os limites foram conferidos em 2026-12-01 nas páginas oficiais, e de novo em 2026-12-04 na issue 76. Eles podem mudar. O [ADR 0015](0015-demonstracao-publica-no-azure.md) explica como cada peça fica dentro da cota, e por que o Container Apps, a única que cobra o excedente, tem uma trava própria.
 
 ## Consequências
 - Fica mais fácil: qualquer pessoa clona, roda e publica sem custo, sem cadastrar cartão em licença de biblioteca e sem risco jurídico. Cada dependência nova passa por um critério objetivo.

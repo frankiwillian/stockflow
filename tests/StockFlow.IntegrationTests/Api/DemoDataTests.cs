@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using StockFlow.Api.Auth;
 using StockFlow.Api.Demo;
 using StockFlow.Application.Common;
 using StockFlow.Application.Products;
@@ -163,6 +164,22 @@ public class DemoDataTests(SqlServerFixture server) : IAsyncLifetime
         using var client = api.CreateClient();
 
         (await CountAsync()).ShouldBe((0, 0, 0, 0));
+    }
+
+    // The public demonstration: a fresh database gets the tables, the test users and the made-up company.
+    [Fact]
+    public async Task Demo_ShouldOpenWithTheTestUsersAndTheData()
+    {
+        await using var api = CreateApi(environment: "Demo");
+        using var client = api.CreateClient();
+
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { userName = "gestor", password = InitialUsers.TestPassword }, Ct);
+        login.EnsureSuccessStatusCode();
+        var token = (await login.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("accessToken").GetString();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        (await GetAsync<StockReportResponse>(client, "/api/reports/stock")).ProductCount.ShouldBe(50);
+        (await client.GetAsync("/openapi/v1.json", Ct)).StatusCode.ShouldBe(System.Net.HttpStatusCode.OK);
     }
 
     [Fact]

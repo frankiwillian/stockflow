@@ -2,6 +2,7 @@ import { HttpClient, HttpContext, HttpContextToken, HttpErrorResponse } from '@a
 import { Location } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
+import { SLEEPS } from '../wake-up';
 import { LOAD_PAGE, SESSION_LOCK } from './browser';
 import { Role, SESSION_KEY, SessionStore, User } from './session-store';
 
@@ -21,6 +22,9 @@ const MARGIN_MS = 30_000;
 /** How long one call can hold the lock of the other tabs. */
 const CALL_LIMIT_MS = 15_000;
 
+/** The first call after the demonstration slept waits for the Api and the database to wake up. */
+const WAKING_CALL_LIMIT_MS = 90_000;
+
 const CONFLICT_RETRIES = 3;
 const CONFLICT_PAUSE_MS = 300;
 
@@ -35,6 +39,7 @@ export class Session {
   private readonly store = inject(SessionStore);
   private readonly lock = inject(SESSION_LOCK);
   private readonly loadPage = inject(LOAD_PAGE);
+  private readonly callLimit = inject(SLEEPS) ? WAKING_CALL_LIMIT_MS : CALL_LIMIT_MS;
 
   private readonly currentUser = signal<User | null>(this.store.read());
   private access: { token: string; renewAt: number } | null = null;
@@ -175,7 +180,7 @@ export class Session {
           context: new HttpContext().set(WITHOUT_SESSION, true),
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
-        .pipe(timeout(CALL_LIMIT_MS)),
+        .pipe(timeout(this.callLimit)),
     );
   }
 }

@@ -7,6 +7,7 @@ using StockFlow.Api.Auth;
 using StockFlow.Api.Demo;
 using StockFlow.Api.Endpoints;
 using StockFlow.Api.Errors;
+using StockFlow.Api.Hosting;
 using StockFlow.Api.Jobs;
 using StockFlow.Api.Observability;
 using StockFlow.Application;
@@ -62,6 +63,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddApiAuth();
 builder.Services.AddJobsDashboard();
 builder.Services.AddSingleton<Readiness>();
+builder.Services.AddPanelCors(builder.Configuration);
 
 var app = builder.Build();
 
@@ -82,7 +84,7 @@ app.UseSerilogRequestLogging(options =>
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.HasTestUsers())
 {
     await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
     await app.CreateTestUsersAsync();
@@ -106,6 +108,8 @@ else
 // Probes from containers and orchestrators speak plain HTTP: a 307 would fail them.
 app.UseWhen(context => !context.Request.Path.StartsWithSegments(RequestLogLevel.HealthPath), branch => branch.UseHttpsRedirection());
 
+app.UseCors();
+// Behind a proxy, ASPNETCORE_FORWARDEDHEADERS_ENABLED=true makes the login limit see the address of each visitor.
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

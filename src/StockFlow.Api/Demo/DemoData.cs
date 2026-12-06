@@ -1,4 +1,5 @@
 using StockFlow.Api.Auth;
+using StockFlow.Api.Hosting;
 using StockFlow.Application.Common;
 using StockFlow.Application.Common.Messaging;
 using StockFlow.Application.Demo;
@@ -22,9 +23,9 @@ internal static partial class DemoData
             return;
         }
 
-        if (!app.Environment.IsDevelopment())
+        if (!app.Environment.HasTestUsers())
         {
-            throw new InvalidOperationException($"'{EnabledKey}' works only in Development. Remove it from the configuration.");
+            throw new InvalidOperationException($"'{EnabledKey}' works only in Development and in the demonstration. Remove it from the configuration.");
         }
 
         var stopping = app.Lifetime.ApplicationStopping;
