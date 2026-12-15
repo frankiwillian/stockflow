@@ -8,7 +8,9 @@ COPY src/StockFlow.Domain/StockFlow.Domain.csproj src/StockFlow.Domain/
 COPY src/StockFlow.Application/StockFlow.Application.csproj src/StockFlow.Application/
 COPY src/StockFlow.Infrastructure/StockFlow.Infrastructure.csproj src/StockFlow.Infrastructure/
 COPY src/StockFlow.Worker/StockFlow.Worker.csproj src/StockFlow.Worker/
-RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj
+# ReadyToRun compiles ahead the code of the project and of its packages, for the processor of the machine that builds
+# the image: the Worker starts faster with the 0.1 CPU of the public demonstration (ADR 0016).
+RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj --use-current-runtime -p:PublishReadyToRun=true
 
 # Only the projects of this image, so a change in the Api does not build it again.
 COPY src/StockFlow.Domain/ src/StockFlow.Domain/
@@ -17,7 +19,8 @@ COPY src/StockFlow.Infrastructure/ src/StockFlow.Infrastructure/
 COPY src/StockFlow.Worker/ src/StockFlow.Worker/
 # The CI job build-test fails on any warning. Here a newer SDK with new analyzers must not break the image of
 # whoever clones the project months later.
-RUN dotnet publish src/StockFlow.Worker/StockFlow.Worker.csproj --no-restore -c Release -o /app -p:UseAppHost=false     -p:TreatWarningsAsErrors=false
+RUN dotnet publish src/StockFlow.Worker/StockFlow.Worker.csproj --no-restore --use-current-runtime --self-contained false \
+    -c Release -o /app -p:UseAppHost=false -p:PublishReadyToRun=true -p:TreatWarningsAsErrors=false
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
