@@ -15,13 +15,18 @@ public class BehindProxyTests(SqlServerFixture database)
 
     private ApiFactory CreateApi(Dictionary<string, string> settings) => new(database.ConnectionString, settings);
 
-    private static async Task<HttpResponseMessage> PostEmptyLoginAsync(HttpClient client, string forwardedFor)
+    private static async Task<HttpResponseMessage> PostEmptyLoginAsync(HttpClient client, string forwardedFor, string? trueClientIp = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
             Content = JsonContent.Create(new { userName = "", password = "" }),
         };
         request.Headers.Add("X-Forwarded-For", forwardedFor);
+        if (trueClientIp is not null)
+        {
+            request.Headers.Add("True-Client-IP", trueClientIp);
+        }
+
         return await client.SendAsync(request, Ct);
     }
 
@@ -57,6 +62,30 @@ public class BehindProxyTests(SqlServerFixture database)
         await UseAllLoginAttemptsAsync(client, "198.51.100.1, 203.0.113.1");
 
         (await PostEmptyLoginAsync(client, "198.51.100.2, 203.0.113.1")).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
+    // Render goes through Cloudflare: the last address of X-Forwarded-For is a proxy of Render, another one at each
+    // request, and Cloudflare writes the visitor in True-Client-IP, over whatever the visitor sent (ADR 0016).
+    [Fact]
+    public async Task LoginLimit_WithTheVisitorInAnotherHeader_ShouldCountEachVisitor()
+    {
+        await using var api = CreateApi(new()
+        {
+            ["FORWARDEDHEADERS_ENABLED"] = "true",
+            ["ForwardedHeaders:ForwardedForHeaderName"] = "True-Client-IP",
+        });
+        using var client = api.CreateClient();
+
+        for (var proxy = 0; proxy < AuthExtensions.LoginAttemptsPerMinute; proxy++)
+        {
+            (await PostEmptyLoginAsync(client, $"203.0.113.1, 10.0.0.{proxy}", "203.0.113.1")).StatusCode
+                .ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await PostEmptyLoginAsync(client, "203.0.113.1, 10.0.0.99", "203.0.113.1")).StatusCode
+            .ShouldBe(HttpStatusCode.TooManyRequests);
+        (await PostEmptyLoginAsync(client, "203.0.113.2, 10.0.0.99", "203.0.113.2")).StatusCode
+            .ShouldBe(HttpStatusCode.BadRequest);
     }
 
     // Without a proxy in front, anyone could send the header and get new attempts.
