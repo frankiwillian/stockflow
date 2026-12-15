@@ -10,7 +10,7 @@ Abra o PowerShell na pasta do projeto e rode:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup\instalar-ferramentas.ps1
 ```
-O script instala (ou pula, se já tiver): Git, GitHub CLI, .NET 10 SDK, Node.js LTS, Docker Desktop, VS Code, Azure CLI, Claude Code, os language servers de C# e TypeScript, `dotnet-ef` e o Angular CLI. Também configura o Git e faz o login no GitHub com as permissões que o projeto precisa.
+O script instala (ou pula, se já tiver): Git, GitHub CLI, .NET 10 SDK, Node.js LTS, Docker Desktop, VS Code, Claude Code, os language servers de C# e TypeScript, `dotnet-ef` e o Angular CLI. Também configura o Git e faz o login no GitHub com as permissões que o projeto precisa.
 
 Depois:
 - abra o **Docker Desktop** uma vez e aceite os termos. Se ele pedir para ativar o WSL 2, aceite e reinicie o PC;

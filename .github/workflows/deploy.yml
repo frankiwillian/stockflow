@@ -1,7 +1,8 @@
 name: Deploy
 
-# The public demonstration (ADR 0015), after the CI passes on main. The images always go to the GitHub Container
-# Registry. Until the Azure variables exist (docs/deploy.md), the deploy job is skipped and nothing fails.
+# The public demonstration (ADR 0016), after the CI passes on main. The images always go to the GitHub Container
+# Registry. Until the deploy hook of Render exists (docs/deploy.md), the deploy job says so and nothing fails.
+# The panel is not here: Render builds it from the repository when the checks of the commit pass (render.yaml).
 on:
   workflow_run:
     workflows: [CI]
@@ -15,11 +16,6 @@ concurrency:
 
 permissions:
   contents: read
-
-env:
-  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'stockflow-demo' }}
-  APP: stockflow
-  PANEL: stockflow-panel
 
 jobs:
   images:
@@ -60,103 +56,63 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           REGISTRY: ${{ steps.tag.outputs.registry }}
         run: |
+          # The label links each package to the repository on GitHub.
+          source="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
           for image in api worker; do
             project=$([ $image = api ] && echo Api || echo Worker)
-            # The label links the package to the repository on GitHub.
-            docker build -f "src/StockFlow.$project/Dockerfile" \
-              --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            docker build -f "src/StockFlow.$project/Dockerfile" --label "$source" \
               -t "$REGISTRY/stockflow-$image:$TAG" -t "$REGISTRY/stockflow-$image:latest" .
+          done
+          # The demonstration reuses the two images of this commit.
+          docker build -f deploy/demo/Dockerfile --label "$source" \
+            --build-arg "API_IMAGE=$REGISTRY/stockflow-api:$TAG" --build-arg "WORKER_IMAGE=$REGISTRY/stockflow-worker:$TAG" \
+            -t "$REGISTRY/stockflow-demo:$TAG" -t "$REGISTRY/stockflow-demo:latest" .
+          for image in api worker demo; do
             docker push --all-tags "$REGISTRY/stockflow-$image"
           done
 
   deploy:
     name: deploy
     needs: images
-    if: vars.AZURE_CLIENT_ID != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    # Only main can use the environment demo, where the deploy hook is.
     environment: demo
-    permissions:
-      contents: read
-      # OIDC: Azure trusts this workflow for a few minutes, and no long-lived secret exists.
-      id-token: write
     env:
       TAG: ${{ needs.images.outputs.tag }}
       REGISTRY: ${{ needs.images.outputs.registry }}
+      API_URL: ${{ vars.DEMO_API_URL }}
+      PANEL_URL: ${{ vars.DEMO_PANEL_URL }}
 
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - uses: azure/login@v3
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
-      # Turned off by the cost guard, the app has no address, and a new revision would only spend the quota.
-      - name: Check the cost guard
-        id: guard
+      # The hook only deploys another tag of the image of the service: Render refuses any other image.
+      - name: Publish the Api and the Worker
+        id: publish
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
-          state=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP" --query 'tags."cost-guard"' -o tsv)
-          if [ "$state" = stopped ]; then
-            echo "::warning::The cost guard turned the demonstration off this month. Nothing was published."
-            echo "stopped=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::notice::The secret RENDER_DEPLOY_HOOK does not exist yet (docs/deploy.md). Only the images were published."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          image=$(jq -rn --arg image "$REGISTRY/stockflow-demo:$TAG" '$image | @uri')
+          curl -fsS -X POST --max-time 30 -o /dev/null "$DEPLOY_HOOK&imgURL=$image"
 
-      - name: Update the Worker and the Api
-        if: steps.guard.outputs.stopped != 'true'
-        run: |
-          az containerapp update -g "$RESOURCE_GROUP" -n "$APP" --container-name worker --image "$REGISTRY/stockflow-worker:$TAG" -o none
-          az containerapp update -g "$RESOURCE_GROUP" -n "$APP" --container-name api --image "$REGISTRY/stockflow-api:$TAG" -o none
-          echo "API_URL=https://$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@v7
-        if: steps.guard.outputs.stopped != 'true'
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Build the panel
-        if: steps.guard.outputs.stopped != 'true'
-        working-directory: web
-        run: |
-          npm ci
-          npx ng build --configuration azure
-          node scripts/point-to-api.mjs "$API_URL"
-
-      - name: Token of the panel
-        if: steps.guard.outputs.stopped != 'true'
-        run: |
-          token=$(az staticwebapp secrets list -g "$RESOURCE_GROUP" -n "$PANEL" --query properties.apiKey -o tsv)
-          echo "::add-mask::$token"
-          echo "PANEL_TOKEN=$token" >> "$GITHUB_ENV"
-
-      - name: Publish the panel
-        if: steps.guard.outputs.stopped != 'true'
-        uses: Azure/static-web-apps-deploy@v1
-        with:
-          azure_static_web_apps_api_token: ${{ env.PANEL_TOKEN }}
-          action: upload
-          app_location: web/dist/stockflow-web/browser
-          skip_app_build: true
-          skip_api_build: true
-
+      # Render downloads the image and starts it on 0.1 CPU: a few minutes. Each call also wakes the service up.
       - name: Check the demonstration
-        if: steps.guard.outputs.stopped != 'true'
+        if: steps.publish.outputs.skipped != 'true' && env.API_URL != '' && env.PANEL_URL != ''
         run: |
-          panel="https://$(az staticwebapp show -g "$RESOURCE_GROUP" -n "$PANEL" --query defaultHostname -o tsv)"
-          curl -fsS "$panel/" | grep -q '<app-root>'
-          # The first call wakes the app and maybe the database up.
-          for i in $(seq 1 36); do
-            curl -fsS --max-time 20 "$API_URL/health/live" >/dev/null && break
-            sleep 5
+          sleep 60
+          for i in $(seq 1 40); do
+            curl -fsS --max-time 30 "$API_URL/health/live" >/dev/null && break
+            sleep 15
           done
-          curl -fsS "$API_URL/health/live" >/dev/null
+          curl -fsS --max-time 30 "$API_URL/health/live" >/dev/null
+          # The panel that Render built points to this Api.
+          curl -fsS --max-time 30 "$PANEL_URL/" | grep -q "connect-src 'self' $API_URL;"
           {
             echo "### Demonstração publicada"
-            echo "- Painel: $panel"
-            echo "- Api: $API_URL"
+            echo "- Painel: $PANEL_URL"
+            echo "- Api: $API_URL (imagem \`stockflow-demo:$TAG\`)"
           } >> "$GITHUB_STEP_SUMMARY"
