@@ -95,6 +95,7 @@ As outras restrições do ADR 0015 continuam valendo:
     - a Api respondeu em cerca de 20 s com o banco já carregado;
     - na primeira partida, com as migrations e os dados fictícios, levou 76 s, antes do ReadyToRun;
     - os dois processos juntos usaram cerca de 220 MB;
+    - no Render, um serviço de teste com uma imagem mínima religou em cerca de 12 s. Uma página aberta no navegador recebeu na hora a página de espera do Render, com status 503 e `Retry-After: 5`, Já o preflight do CORS, que o painel manda antes de cada chamada, esperou o serviço religar (13 s) e recebeu a resposta dele. O aviso de "acordando" do painel cobre essa espera;
   - **os endereços só existem depois da criação.** O painel e a Api ficam em endereços `onrender.com` diferentes, e o de cada um entra à mão na configuração do outro, uma vez;
   - **o banco não tem backup,** e a MonsterASP pode apagar uma conta gratuita parada. Num banco vazio, a Api recria os dados fictícios;
   - **errar a senha do banco** várias vezes bloqueia por 24 horas o IP de quem tenta, e a Api fica sem banco até lá;
