@@ -54,7 +54,7 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Ícones do front-end | Desenhos do Material Icons, copiados para `web/src/app/icons.ts` | Apache 2.0 | Fonte de ícones do Google: exigiria chamar outro site ou mais um pacote |
 | Ferramentas do front-end (não vão para o navegador) | `typescript`, `@angular/build`, `@angular/cli`, `@angular/compiler-cli`, `vitest`, `jsdom`, `eslint`, `@eslint/js`, `angular-eslint`, `typescript-eslint`, `prettier` | MIT / Apache 2.0 (`typescript`) | — |
 | CI | GitHub Actions | Grátis em repositório público | — |
-| Deploy da demonstração ([ADR 0015](0015-demonstracao-publica-no-azure.md)) | Actions `azure/login` (OIDC) e `Azure/static-web-apps-deploy`; Bicep (`infra/main.bicep`), compilado pelo Azure CLI | MIT | Terraform (BUSL desde 2023) e OpenTofu (MPL 2.0): gratuitos, mas o Bicep não precisa guardar estado em lugar nenhum |
+| Deploy da demonstração ([ADR 0016](0016-demonstracao-publica-no-render-e-na-monsterasp.md)) | Blueprint do Render (`render.yaml`) e o deploy hook do Render, chamado pelo workflow com `curl` | — (configuração do projeto) | Bicep e as Actions `azure/login` e `Azure/static-web-apps-deploy` (MIT), do ADR 0015: saíram junto com o Azure |
 | Registro das imagens | GitHub Container Registry (`ghcr.io`), com as imagens públicas | Grátis para imagens públicas | Azure Container Registry: não tem plano gratuito |
 | Relatório de cobertura local | ReportGenerator (ferramenta `dotnet-reportgenerator-globaltool`) | Apache 2.0 | — |
 
@@ -62,19 +62,19 @@ Adotar a **regra "projeto 100% gratuito"**: toda ferramenta, biblioteca, serviç
 | Ambiente | Escolha | Limites |
 |---|---|---|
 | Desenvolvimento e testes | SQL Server **Developer** (imagem Docker) | Grátis e com todos os recursos, mas **proibido em produção** |
-| Produção (opção 1) | **Azure SQL Database, oferta gratuita** | 100.000 vCore-segundos, 32 GB de dados e 32 GB de backup por banco por mês, até 10 bancos por assinatura. Ao estourar, o banco pausa até o mês seguinte se essa opção for escolhida ([docs](https://learn.microsoft.com/azure/azure-sql/database/free-offer)) |
-| Produção (opção 2) | SQL Server **Express 2025** (o dev usa a imagem 2022 Developer; alinhar as versões na história de deploy) | 50 GB por banco no 2025 (10 GB no 2022), 1.410 MB de buffer pool e o menor entre 1 socket e 4 núcleos ([edições](https://learn.microsoft.com/sql/sql-server/editions-and-components-of-sql-server-2025)) |
+| Demonstração pública | **MonsterASP.NET, plano Free** (SQL Server 2025 gerenciado, na Europa) | 1 banco de 1 GB, sem backup e sem garantia de disponibilidade. É arquivado depois de 6 meses sem conexão. O acesso remoto não tem lista de IPs no plano Free. Os termos limitam o plano a desenvolvimento, testes, aprendizado e avaliação ([plano](https://www.monsterasp.net/ASP.NET-Freehosting/), [Free x Premium](https://help.monsterasp.net/getting-started/first-steps/free-vs-premium), [termos](https://www.monsterasp.net/Terms/)) |
+| Produção | SQL Server **Express 2025** (o dev usa a imagem 2022 Developer; alinhar as versões na história de deploy) | 50 GB por banco no 2025 (10 GB no 2022), 1.410 MB de buffer pool e o menor entre 1 socket e 4 núcleos ([edições](https://learn.microsoft.com/sql/sql-server/editions-and-components-of-sql-server-2025)) |
 
 ### Deploy (planos gratuitos)
 | Peça | Serviço | Limites do plano gratuito |
 |---|---|---|
-| API e Worker | **Azure Container Apps** (plano de consumo) | Por assinatura e por mês: 180.000 vCPU-segundos, 360.000 GiB-segundos e 2 milhões de requisições ([cobrança](https://learn.microsoft.com/azure/container-apps/billing)). Com escala até zero, a primeira requisição depois de um tempo parado é lenta |
-| Front-end Angular | **Azure Static Web Apps** (Free) | 100 GB de banda por mês sem cobrança extra, 250 MB por ambiente, 2 domínios customizados e sem SLA ([cotas](https://learn.microsoft.com/azure/static-web-apps/quotas)) |
-| RabbitMQ | **CloudAMQP, plano Little Lemur** (o Azure não tem RabbitMQ gerenciado grátis) | 1 milhão de mensagens por mês, 20 conexões, 100 filas e 10.000 mensagens enfileiradas. Filas paradas são apagadas em 28 dias ([preços](https://www.cloudamqp.com/plans.html)) |
-| Redis | **Upstash, plano Free** (o Azure Cache for Redis não tem plano grátis) | 256 MB de dados, 500 mil comandos por mês e 1 banco por conta ([preços](https://upstash.com/pricing/redis)) |
-| Banco | Azure SQL Database, oferta gratuita | Veja a tabela de banco acima |
+| API e Worker | **Render, serviço web Free**, em Frankfurt, os dois num container | 0,1 CPU e 512 MB. 750 horas por mês para todos os serviços gratuitos do workspace. Dorme depois de 15 minutos sem visitas e leva cerca de um minuto para acordar. Sem background worker no plano gratuito ([plano Free](https://render.com/docs/free)) |
+| Front-end Angular | **Render, site estático** | Grátis. Divide com o serviço web a banda e os minutos de build incluídos no workspace ([plano Free](https://render.com/docs/free)) |
+| RabbitMQ | **CloudAMQP, plano Little Lemur**, em Frankfurt | 1 milhão de mensagens por mês, 20 conexões, 100 filas e 10.000 mensagens enfileiradas. Filas paradas são apagadas em 28 dias ([preços](https://www.cloudamqp.com/plans.html)) |
+| Redis | **Upstash, plano Free**, em Frankfurt | 256 MB de dados, 500 mil comandos por mês e 1 banco por conta ([preços](https://upstash.com/pricing/redis)) |
+| Banco | MonsterASP.NET, plano Free | Veja a tabela de banco acima |
 
-Os limites foram conferidos em 2026-12-01 nas páginas oficiais, e de novo em 2026-12-04 na issue 76. Eles podem mudar. O [ADR 0015](0015-demonstracao-publica-no-azure.md) explica como cada peça fica dentro da cota, e por que o Container Apps, a única que cobra o excedente, tem uma trava própria.
+Os limites do Render e da MonsterASP foram conferidos em 2026-12-15, e os da CloudAMQP e da Upstash em 2026-12-04, nas páginas oficiais. Eles podem mudar. **Nenhum desses serviços tem cartão cadastrado**, então nenhum consegue cobrar: passar de um limite trava o serviço, em vez de gerar cobrança. O [ADR 0016](0016-demonstracao-publica-no-render-e-na-monsterasp.md) explica as escolhas.
 
 ## Consequências
 - Fica mais fácil: qualquer pessoa clona, roda e publica sem custo, sem cadastrar cartão em licença de biblioteca e sem risco jurídico. Cada dependência nova passa por um critério objetivo.

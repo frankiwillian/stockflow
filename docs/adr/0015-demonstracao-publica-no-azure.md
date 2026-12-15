@@ -1,6 +1,6 @@
 # 0015. Demonstração pública no Azure: painel à parte, Api e Worker juntos e trava de custo
 
-- **Status:** Proposto
+- **Status:** Substituído por [0016](0016-demonstracao-publica-no-render-e-na-monsterasp.md). A conta gratuita do Azure foi recusada, e o pagamento por uso quebraria a regra do projeto gratuito
 - **Data:** 2026-12-05
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 

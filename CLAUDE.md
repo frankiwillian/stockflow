@@ -18,7 +18,7 @@ Sistema de gestão de estoque com reposição inteligente: ponto de pedido, esto
 - RabbitMQ (`RabbitMQ.Client`), Redis, Hangfire
 - Angular (versão estável atual) em `web/`
 - Testes: xUnit, Moq, Shouldly, Testcontainers, `WebApplicationFactory`
-- Docker Compose, GitHub Actions, Azure
+- Docker Compose, GitHub Actions, Render e MonsterASP.NET (demonstração pública, ADR 0016)
 
 ## Estrutura
 ```
