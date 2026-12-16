@@ -19,7 +19,8 @@ Cada decisão técnica relevante do StockFlow fica registrada aqui: o contexto, 
 | [0012](0012-cache-de-consultas-com-redis.md) | Cache de consultas com Redis | Aceito |
 | [0013](0013-sessao-no-front-end.md) | Sessão no front-end: token na memória e renovação única entre as abas | Aceito |
 | [0014](0014-sistema-inteiro-com-um-comando.md) | Sistema inteiro com um comando: senhas públicas locais e containers em Development | Proposto |
-| [0015](0015-demonstracao-publica-no-azure.md) | Demonstração pública no Azure: painel à parte, Api e Worker juntos e trava de custo | Proposto |
+| [0015](0015-demonstracao-publica-no-azure.md) | Demonstração pública no Azure: painel à parte, Api e Worker juntos e trava de custo | Substituído por 0016 |
+| [0016](0016-demonstracao-publica-no-render-e-na-monsterasp.md) | Demonstração pública no Render e na MonsterASP, sem cartão em nenhum serviço | Proposto |
 
 ## Modelo
 

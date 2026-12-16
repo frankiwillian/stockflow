@@ -97,7 +97,7 @@
                 }
               ]
             },
-            "azure": {
+            "online": {
               "budgets": [
                 {
                   "type": "initial",
@@ -122,7 +122,7 @@
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.azure.ts"
+                  "with": "src/environments/environment.online.ts"
                 }
               ]
             }

@@ -133,32 +133,13 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The panel of the public demonstration, pointed to a made-up Api (ADR 0015).
+      # The panel of the public demonstration, pointed to a made-up Api, as Render builds it (ADR 0016).
       - name: Build the demonstration
         run: |
-          npx ng build --configuration azure
+          npx ng build --configuration online
           node scripts/point-to-api.mjs https://api.example
           grep -q "connect-src 'self' https://api.example;" dist/stockflow-web/browser/index.html
           if grep -qs __STOCKFLOW_API_URL__ dist/stockflow-web/browser/*.js; then exit 1; fi
-          test -f dist/stockflow-web/browser/staticwebapp.config.json
-
-  infra:
-    name: infra
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v7
-
-      # Without an Azure account: only checks that the template compiles, with the rules of the linter.
-      - name: Check the Bicep
-        run: |
-          az bicep install
-          az bicep build --file infra/main.bicep --stdout > /dev/null
-          az bicep lint --file infra/main.bicep
-
-      - name: Check the scripts
-        run: bash -n .github/scripts/cost-guard.sh
 
   compose:
     name: compose
@@ -178,10 +159,18 @@ jobs:
       - name: Check what the evaluator sees
         run: bash .github/scripts/compose-smoke.sh
 
+      # The image of the public demonstration (ADR 0016), from the two images that the compose built.
+      - name: Check the image of the demonstration
+        run: bash .github/scripts/demo-smoke.sh
+
       - name: Logs
         if: ${{ failure() }}
-        run: docker compose logs --no-color --tail 200
+        run: |
+          docker compose logs --no-color --tail 200
+          docker logs stockflow-demo --tail 200 || true
 
       - name: Stop
         if: ${{ always() }}
-        run: docker compose down -v
+        run: |
+          docker rm -f stockflow-demo || true
+          docker compose down -v

@@ -2,7 +2,7 @@ using StockFlow.Api.Observability;
 
 namespace StockFlow.Api.Hosting;
 
-/// <summary>Lets the panel call the Api from another domain, as in the public demonstration (ADR 0015).</summary>
+/// <summary>Lets the panel call the Api from another domain, as in the public demonstration (ADR 0016).</summary>
 internal static class PanelCors
 {
     public const string AllowedOriginsKey = "Cors:AllowedOrigins";

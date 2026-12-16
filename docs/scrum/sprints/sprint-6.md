@@ -2,6 +2,8 @@
 
 **Sprint Goal:** sistema publicado no Azure só em planos gratuitos, com deploy automático e uma experiência pensada para o avaliador: clonar, subir com um comando e entender em poucos minutos, ou abrir a demo sem instalar nada.
 
+> **Mudança de plano em 15/12 ([ADR 0016](../../adr/0016-demonstracao-publica-no-render-e-na-monsterasp.md)):** o Azure recusou a conta gratuita, e o pagamento por uso quebra a regra do projeto. A demonstração foi para o Render e a MonsterASP, sem cartão em nenhum serviço. O texto abaixo é o planning original, com o Azure.
+
 **Datas:** 04/12/2026 a 11/12/2026
 **Milestone:** [Sprint 6](https://github.com/frankiwillian/stockflow/milestone/7)
 **Quadro:** [StockFlow – Scrum](https://github.com/users/frankiwillian/projects/1)

@@ -210,7 +210,7 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 ---
 
 ## Sprint 6: Cloud e entrega
-**Objetivo:** sistema publicado no Azure só em planos gratuitos, com deploy automático e uma experiência pensada para o avaliador: clonar, subir com um comando e entender o sistema em poucos minutos, ou abrir a demo sem instalar nada.
+**Objetivo:** sistema publicado só em planos gratuitos, sem cartão em nenhum serviço, com deploy automático e uma experiência pensada para o avaliador: clonar, subir com um comando e entender o sistema em poucos minutos, ou abrir a demo sem instalar nada.
 
 ### S6-01 · Imagens Docker de produção
 `type:chore` `area:devops` `sp:5`
@@ -220,10 +220,10 @@ Como dev, quero a solução estruturada em camadas para que o domínio fique iso
 - [ ] Do clone à tela com dados em até 5 minutos numa máquina comum (tempo medido e citado no README)
 - [ ] Health checks prontos para container: `/health/live` (sem checar dependências) e `/health/ready` (com os checks, resultado guardado por alguns segundos e detalhe restrito fora do ambiente local)
 
-### S6-02 · Deploy no Azure com CD
+### S6-02 · Deploy gratuito com CD
 `type:chore` `area:devops` `sp:8`
-- [ ] Infra só em planos gratuitos (por exemplo Azure Container Apps na cota grátis, oferta gratuita do Azure SQL Database, Static Web Apps Free). Custo mensal zero, com os limites de cada plano documentados
-- [ ] Workflow de deploy autenticando no Azure via OIDC (sem segredo de longa duração)
+- [ ] Infra só em planos gratuitos e sem cartão em nenhum serviço (Render, MonsterASP.NET, CloudAMQP e Upstash, [ADR 0016](../adr/0016-demonstracao-publica-no-render-e-na-monsterasp.md)). Custo mensal zero, com os limites de cada plano documentados
+- [ ] Deploy automático a cada merge na `main`. O único segredo do workflow, o deploy hook, fica num ambiente do GitHub que só a `main` usa e só publica outra versão da imagem da demonstração
 - [ ] Ambiente de demonstração com usuários de teste para cada perfil
 - [ ] Sem ninguém usando, o sistema dorme e não gasta a cota. O primeiro acesso depois disso funciona, e a tela avisa que pode demorar
 - [ ] Nenhuma peça pode gerar cobrança: ao estourar a cota do mês, ela para

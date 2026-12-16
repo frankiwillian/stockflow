@@ -4,7 +4,7 @@ import { environment } from '../environments/environment';
 
 /**
  * Where the Api is. Empty means the domain of the panel, through the proxy of `npm start` or of the image. The public
- * demonstration has the panel and the Api on different domains (ADR 0015).
+ * demonstration has the panel and the Api on different domains (ADR 0016).
  */
 export const API_ORIGIN = new InjectionToken<string>('API_ORIGIN', {
   factory: () => environment.apiUrl,

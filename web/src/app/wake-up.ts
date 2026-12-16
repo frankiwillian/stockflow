@@ -3,7 +3,7 @@ import { Injectable, InjectionToken, computed, inject, signal } from '@angular/c
 import { Observable, defer, finalize } from 'rxjs';
 import { environment } from '../environments/environment';
 
-/** The public demonstration sleeps when nobody uses it, so it does not spend the free quota (ADR 0015). */
+/** The public demonstration sleeps when nobody uses it, as the free plan of its host does (ADR 0016). */
 export const SLEEPS = new InjectionToken<boolean>('SLEEPS', { factory: () => environment.sleeps });
 
 /** A call slower than this is probably waking the demonstration up. */

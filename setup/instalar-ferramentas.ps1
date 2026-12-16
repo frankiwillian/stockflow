@@ -44,8 +44,7 @@ $pacotes = @(
     @('Microsoft.DotNet.SDK.10',     '.NET 10 SDK (LTS)'),
     @('OpenJS.NodeJS.LTS',           'Node.js LTS (Angular)'),
     @('Docker.DockerDesktop',        'Docker Desktop (SQL Server, RabbitMQ, Redis)'),
-    @('Microsoft.VisualStudioCode',  'VS Code'),
-    @('Microsoft.AzureCLI',          'Azure CLI (deploy no Sprint 6)')
+    @('Microsoft.VisualStudioCode',  'VS Code')
 )
 foreach ($p in $pacotes) { Instalar-Winget $p[0] $p[1] }
 Atualizar-Path

@@ -1,6 +1,6 @@
-// Points the build of the public demonstration (`ng build --configuration azure`) to the Api (ADR 0015).
-// Usage: node scripts/point-to-api.mjs https://stockflow-api.example.azurecontainerapps.io
-import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+// Points the build of the public demonstration (`ng build --configuration online`) to the Api (ADR 0016).
+// Usage: node scripts/point-to-api.mjs https://stockflow-demo-api.onrender.com
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const folder = 'dist/stockflow-web/browser';
@@ -22,8 +22,8 @@ if (api.protocol !== 'https:' || api.origin !== address.replace(/\/$/, '')) {
   fail(`The address of the Api must be https, with no path: "${address}".`);
 }
 
-// The names of the files keep the hash of the build, made before the address. So the panel keeps them for a day only
-// (staticwebapp.config.json): if the Api changes address, the browsers that kept the old files catch up the next day.
+// The names of the files keep the hash of the build, made before the address. If the Api changes address, a browser
+// that kept the old files catches up when its cache of them ends.
 let marks = 0;
 for (const file of readdirSync(folder, { recursive: true })) {
   if (!file.endsWith('.js')) continue;
@@ -35,7 +35,7 @@ for (const file of readdirSync(folder, { recursive: true })) {
   }
 }
 if (marks === 0) {
-  fail(`No file has ${mark}: build it with --configuration azure.`);
+  fail(`No file has ${mark}: build it with --configuration online.`);
 }
 
 // The policy of the page lets it call only its own domain. The Api of the demonstration is on another one.
@@ -49,8 +49,5 @@ if (withApi === page) {
   fail('index.html has no Content-Security-Policy to change.');
 }
 writeFileSync(pagePath, withApi);
-
-// Headers that a meta tag cannot send, the fallback of the routes and the cache (Static Web Apps).
-copyFileSync('azure/staticwebapp.config.json', join(folder, 'staticwebapp.config.json'));
 
 console.log(`The panel calls the Api at ${api.origin}.`);

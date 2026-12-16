@@ -64,6 +64,7 @@ builder.Services.AddApiAuth();
 builder.Services.AddJobsDashboard();
 builder.Services.AddSingleton<Readiness>();
 builder.Services.AddPanelCors(builder.Configuration);
+builder.Services.AddVisitorAddress(builder.Configuration);
 
 var app = builder.Build();
 
@@ -74,6 +75,7 @@ app.CheckSigningKey();
 
 app.Services.OpenCacheConnection();
 
+app.UseVersionHeader();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<CacheHeaderMiddleware>();
 app.UseSerilogRequestLogging(options =>
@@ -109,7 +111,8 @@ else
 app.UseWhen(context => !context.Request.Path.StartsWithSegments(RequestLogLevel.HealthPath), branch => branch.UseHttpsRedirection());
 
 app.UseCors();
-// Behind a proxy, ASPNETCORE_FORWARDEDHEADERS_ENABLED=true makes the login limit see the address of each visitor.
+// Behind a proxy, ASPNETCORE_FORWARDEDHEADERS_ENABLED=true makes the login limit see the address of each visitor
+// (VisitorAddress).
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
