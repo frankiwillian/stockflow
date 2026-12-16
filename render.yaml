@@ -74,3 +74,8 @@ services:
       - path: /*
         name: Referrer-Policy
         value: no-referrer
+      # The browser asks again for each file, and gets a short "not modified" when it did not change. A change of
+      # API_URL keeps the names of the files, so a long cache would keep a panel pointing to the old Api.
+      - path: /*
+        name: Cache-Control
+        value: no-cache
