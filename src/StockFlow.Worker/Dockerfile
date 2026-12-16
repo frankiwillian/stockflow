@@ -8,7 +8,9 @@ COPY src/StockFlow.Domain/StockFlow.Domain.csproj src/StockFlow.Domain/
 COPY src/StockFlow.Application/StockFlow.Application.csproj src/StockFlow.Application/
 COPY src/StockFlow.Infrastructure/StockFlow.Infrastructure.csproj src/StockFlow.Infrastructure/
 COPY src/StockFlow.Worker/StockFlow.Worker.csproj src/StockFlow.Worker/
-RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj
+# A security advisory published after a release must not break the image of whoever clones the project: here the
+# audit of the packages only warns, and the CI job build-test is the one that fails (#84).
+RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj -p:TreatWarningsAsErrors=false
 
 # Only the projects of this image, so a change in the Api does not build it again.
 COPY src/StockFlow.Domain/ src/StockFlow.Domain/
