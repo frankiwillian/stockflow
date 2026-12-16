@@ -4,6 +4,7 @@
 # the first deploy does: the migrations, the test users and the made-up data.
 set -euo pipefail
 api="http://127.0.0.1:8090"
+version=smoke-test
 # The public defaults of docker-compose.yml.
 password=StockFlow-local-2026
 
@@ -11,8 +12,21 @@ fail() { echo "::error::$1"; exit 1; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' stockflow-demo)" = true ]; }
 # The pattern does not match the command lines of grep and bash, which also have it.
 worker_pid() { docker exec stockflow-demo bash -c "grep -ls '[S]tockFlow.Worker.dll' /proc/[0-9]*/cmdline | cut -d/ -f3"; }
+wait_for_worker() {
+  for i in $(seq 1 30); do
+    [ -n "$(worker_pid)" ] && return 0
+    running || return 1
+    sleep 2
+  done
+  return 1
+}
+# The Worker writes the JSON of Microsoft.Extensions.Logging, with the Category of each event, only when it reads its own
+# appsettings.json. The Api writes the compact JSON of Serilog, without it.
+worker_settings_read() { docker logs stockflow-demo 2>&1 | grep '"Category":"Microsoft.Hosting.Lifetime"' > /dev/null; }
 
-docker build -f deploy/demo/Dockerfile -t stockflow-demo .
+docker build -f deploy/demo/Dockerfile --build-arg "VERSION=$version" -t stockflow-demo .
+# A run that failed leaves its container behind.
+docker rm -f stockflow-demo > /dev/null 2>&1 || true
 
 network=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "$(docker compose ps -q api)")
 start=$(date +%s)
@@ -32,12 +46,17 @@ done
 curl -fsS "$api/health/live" | grep -q '"Healthy"' || fail "The Api of the demonstration did not start."
 echo "Primeira partida da imagem da demonstração, sem limite de CPU: $(( $(date +%s) - start )) s" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-# The Worker starts after the Api answers.
+# The deploy waits for the version that it published.
+[ "$(curl -fsS -o /dev/null -w '%header{x-stockflow-version}' "$api/health/live")" = "$version" ] \
+  || fail "The Api of the demonstration does not send the version of its image."
+
+# The Worker starts after the Api answers, with its own settings.
+wait_for_worker || fail "The Worker of the demonstration did not start."
 for i in $(seq 1 30); do
-  [ -n "$(worker_pid)" ] && break
+  worker_settings_read && break
   sleep 2
 done
-[ -n "$(worker_pid)" ] || fail "The Worker of the demonstration did not start."
+worker_settings_read || fail "The Worker of the demonstration did not read its own settings."
 
 token=$(curl -fsS -H 'Content-Type: application/json' -X POST "$api/api/auth/login" \
   -d '{"userName":"gestor","password":"StockFlow-demo-2026"}' | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')
@@ -53,4 +72,12 @@ for i in $(seq 1 30); do
 done
 running && fail "The Worker died, and the container kept running without it."
 
-echo "The image of the demonstration starts, has the made-up data and stops when a process dies."
+# Render stops the container with SIGTERM at each sleep and each deploy, and kills it 30 s later. Both processes stop
+# before that: the container ends with the code of SIGTERM (143), and not with the one of SIGKILL (137).
+docker start stockflow-demo > /dev/null
+wait_for_worker || fail "The demonstration did not start again."
+docker stop -t 30 stockflow-demo > /dev/null
+code=$(docker inspect -f '{{.State.ExitCode}}' stockflow-demo)
+[ "$code" = 143 ] || fail "The demonstration did not stop by itself when asked (exit code $code)."
+
+echo "The image of the demonstration starts, has the made-up data and stops when a process dies or when asked."

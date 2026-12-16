@@ -8,9 +8,14 @@ set -uo pipefail
 api_heap_limit="${STOCKFLOW_API_HEAP_LIMIT:-0xC800000}"       # 200 MB
 worker_heap_limit="${STOCKFLOW_WORKER_HEAP_LIMIT:-0x6400000}" # 100 MB
 
+# Render sends SIGTERM and kills the container 30 s later: each process has 25 s to finish what it is doing.
+export DOTNET_SHUTDOWNTIMEOUTSECONDS="${DOTNET_SHUTDOWNTIMEOUTSECONDS:-25}"
+
 pids=()
+stopping=false
 stop() {
-    # Render sends SIGTERM and waits 30 s: both processes get it at once.
+    # Both processes get the signal at once.
+    stopping=true
     if [ ${#pids[@]} -gt 0 ]; then
         kill -TERM "${pids[@]}" 2>/dev/null
     fi
@@ -31,11 +36,24 @@ until bash -c "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/
     sleep 1
 done
 
-DOTNET_GCHeapHardLimit="$worker_heap_limit" dotnet /worker/StockFlow.Worker.dll &
+# A stop that came just as the Api answered: the Worker does not start.
+if [ "$stopping" = true ]; then
+    wait "$api"
+    exit $?
+fi
+
+# The Worker reads its own settings in /worker, and not the ones of the Api in the current folder. On the 0.1 CPU it
+# gives way to the Api, which is answering the visitor that woke the service up.
+DOTNET_CONTENTROOT=/worker DOTNET_GCHeapHardLimit="$worker_heap_limit" nice -n 10 dotnet /worker/StockFlow.Worker.dll &
 pids+=("$!")
 
-wait -n "${pids[@]}"
+wait -n -p ended "${pids[@]}"
 status=$?
+# Render starts the container again, and its log says why. A stop asked by Render ends no process here.
+if [ -n "${ended:-}" ]; then
+    name=$([ "$ended" = "$api" ] && echo Api || echo Worker)
+    echo "stockflow-demo: the $name ended with code $status, so the container stops." >&2
+fi
 stop
 wait
 exit "$status"
