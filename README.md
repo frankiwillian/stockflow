@@ -79,6 +79,11 @@ flowchart LR
 | 5 | Painel Angular para os três perfis | ✅ Concluído (20/20 pontos) |
 | 6 | Deploy e acabamento | 🚧 [Em andamento](docs/scrum/sprints/sprint-6.md) |
 
+## Demonstração online
+**Painel:** https://stockflow-panel.onrender.com · **Api e Swagger:** https://stockflow-demo-api.onrender.com
+
+Clique em **gestor** e entre: a empresa já tem seis meses de vendas fictícias. Sem visitas, a Api dorme depois de 15 minutos, e o primeiro acesso depois disso leva cerca de um minuto. O painel avisa enquanto ela acorda. Tudo roda em planos gratuitos, sem cartão em nenhum serviço ([ADR 0016](docs/adr/0016-demonstracao-publica-no-render-e-na-monsterasp.md)), e cada merge na `main` publica uma nova versão ([docs/deploy.md](docs/deploy.md)).
+
 ## Rodando em 5 minutos
 Só é preciso o [Docker](https://www.docker.com/products/docker-desktop/) (ou Podman, ou Rancher Desktop):
 
