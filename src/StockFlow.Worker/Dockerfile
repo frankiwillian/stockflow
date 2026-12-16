@@ -10,7 +10,10 @@ COPY src/StockFlow.Infrastructure/StockFlow.Infrastructure.csproj src/StockFlow.
 COPY src/StockFlow.Worker/StockFlow.Worker.csproj src/StockFlow.Worker/
 # ReadyToRun compiles ahead the code of the project and of its packages, for the processor of the machine that builds
 # the image: the Worker starts faster with the 0.1 CPU of the public demonstration (ADR 0016).
-RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj --use-current-runtime -p:PublishReadyToRun=true
+# A security advisory published after a release must not break the image of whoever clones the project: here the
+# audit of the packages only warns, and the CI job build-test is the one that fails (#84).
+RUN dotnet restore src/StockFlow.Worker/StockFlow.Worker.csproj --use-current-runtime -p:PublishReadyToRun=true \
+    -p:TreatWarningsAsErrors=false
 
 # Only the projects of this image, so a change in the Api does not build it again.
 COPY src/StockFlow.Domain/ src/StockFlow.Domain/
