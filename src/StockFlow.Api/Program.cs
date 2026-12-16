@@ -75,6 +75,7 @@ app.CheckSigningKey();
 
 app.Services.OpenCacheConnection();
 
+app.UseVersionHeader();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<CacheHeaderMiddleware>();
 app.UseSerilogRequestLogging(options =>

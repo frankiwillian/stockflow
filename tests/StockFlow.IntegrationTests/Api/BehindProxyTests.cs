@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using StockFlow.Api.Auth;
+using StockFlow.Api.Hosting;
 using StockFlow.Api.Observability;
 using StockFlow.IntegrationTests.Persistence;
 
@@ -149,5 +150,33 @@ public class BehindProxyTests(SqlServerFixture database)
         using var client = api.CreateClient();
 
         AllowedOrigin(await PreflightAsync(client, Panel)).ShouldBeNull();
+    }
+
+    // Render keeps the previous version answering until the new one starts, and keeps it if the new one fails: the
+    // deploy waits for the version of its image (ADR 0016). An error answer, which the exception handler writes from
+    // scratch, has it too.
+    [Fact]
+    public async Task Version_OfTheImage_ShouldGoInEachAnswer()
+    {
+        await using var api = CreateApi(new() { [VersionHeader.VersionKey] = "1a2b3c4d5e6f" });
+        using var client = api.CreateClient();
+
+        var live = await client.GetAsync(RequestLogLevel.LivePath, Ct);
+        var refused = await PostEmptyLoginAsync(client, "203.0.113.1");
+
+        live.Headers.GetValues(VersionHeader.HeaderName).Single().ShouldBe("1a2b3c4d5e6f");
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        refused.Headers.GetValues(VersionHeader.HeaderName).Single().ShouldBe("1a2b3c4d5e6f");
+    }
+
+    [Fact]
+    public async Task Version_WithoutConfiguration_ShouldNotBeSent()
+    {
+        await using var api = CreateApi([]);
+        using var client = api.CreateClient();
+
+        var live = await client.GetAsync(RequestLogLevel.LivePath, Ct);
+
+        live.Headers.Contains(VersionHeader.HeaderName).ShouldBeFalse();
     }
 }
