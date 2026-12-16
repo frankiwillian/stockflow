@@ -1,6 +1,6 @@
 name: Deploy
 
-# The public demonstration (ADR 0016), after the CI passes on main. The images always go to the GitHub Container
+# The public demonstration (ADR 0016), after the CI passes on main. The image always goes to the GitHub Container
 # Registry. Until the deploy hook of Render exists (docs/deploy.md), the deploy job says so and nothing fails.
 # The panel is not here: Render builds it from the repository when the checks of the commit pass (render.yaml).
 on:
@@ -20,10 +20,11 @@ permissions:
 jobs:
   images:
     name: images
-    # Only a push to main of this repository: a pull request from a fork with a branch called main would also pass the
-    # filter of workflow_run, and its code would be built here and published.
+    # Only main of this repository. A pull request from a fork with a branch called main would also pass the filter of
+    # workflow_run, and its code would be built here and published. A run by hand from another branch would move the
+    # tag latest, which Render uses.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
@@ -42,7 +43,7 @@ jobs:
           # The commit that passed the CI, and not whatever is on main now.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Tag of the images
+      - name: Tag of the image
         id: tag
         run: |
           echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
@@ -51,31 +52,30 @@ jobs:
       - name: Log in to GitHub Container Registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      - name: Build and push the images
+      - name: Build and push the image
         env:
           TAG: ${{ steps.tag.outputs.tag }}
           REGISTRY: ${{ steps.tag.outputs.registry }}
         run: |
-          # The label links each package to the repository on GitHub.
-          source="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+          # The Api and the Worker with ReadyToRun, which start faster on the 0.1 CPU of Render. They stay on this
+          # machine: only the image of the demonstration, with the two, goes to the registry.
           for image in api worker; do
             project=$([ $image = api ] && echo Api || echo Worker)
-            docker build -f "src/StockFlow.$project/Dockerfile" --label "$source" \
-              -t "$REGISTRY/stockflow-$image:$TAG" -t "$REGISTRY/stockflow-$image:latest" .
+            docker build -f "src/StockFlow.$project/Dockerfile" --build-arg READY_TO_RUN=true -t "stockflow-$image:$TAG" .
           done
-          # The demonstration reuses the two images of this commit.
-          docker build -f deploy/demo/Dockerfile --label "$source" \
-            --build-arg "API_IMAGE=$REGISTRY/stockflow-api:$TAG" --build-arg "WORKER_IMAGE=$REGISTRY/stockflow-worker:$TAG" \
+          # The label links the package to the repository on GitHub. The Api sends the version in each answer.
+          docker build -f deploy/demo/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --build-arg "API_IMAGE=stockflow-api:$TAG" --build-arg "WORKER_IMAGE=stockflow-worker:$TAG" \
+            --build-arg "VERSION=$TAG" \
             -t "$REGISTRY/stockflow-demo:$TAG" -t "$REGISTRY/stockflow-demo:latest" .
-          for image in api worker demo; do
-            docker push --all-tags "$REGISTRY/stockflow-$image"
-          done
+          docker push --all-tags "$REGISTRY/stockflow-demo"
 
   deploy:
     name: deploy
     needs: images
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     # Only main can use the environment demo, where the deploy hook is.
     environment: demo
     env:
@@ -99,18 +99,27 @@ jobs:
           image=$(jq -rn --arg image "$REGISTRY/stockflow-demo:$TAG" '$image | @uri')
           curl -fsS -X POST --max-time 30 -o /dev/null "$DEPLOY_HOOK&imgURL=$image"
 
-      # Render downloads the image and starts it on 0.1 CPU: a few minutes. Each call also wakes the service up.
+      # Render downloads the image and starts it on 0.1 CPU: a few minutes. Until then, and also if the new version
+      # fails, the previous one keeps answering: the check waits for the version that it published. Each call also
+      # wakes the service up.
       - name: Check the demonstration
         if: steps.publish.outputs.skipped != 'true' && env.API_URL != '' && env.PANEL_URL != ''
         run: |
+          version_on_render() {
+            curl -fsS --max-time 30 -o /dev/null -w '%header{x-stockflow-version}' "$API_URL/health/live" || true
+          }
           sleep 60
-          for i in $(seq 1 40); do
-            curl -fsS --max-time 30 "$API_URL/health/live" >/dev/null && break
-            sleep 15
+          for i in $(seq 1 20); do
+            [ "$(version_on_render)" = "$TAG" ] && break
+            sleep 20
           done
-          curl -fsS --max-time 30 "$API_URL/health/live" >/dev/null
+          version=$(version_on_render)
+          if [ "$version" != "$TAG" ]; then
+            echo "::error::The demonstration answers with the version '${version:-none}', and not with $TAG. The log of the deploy on Render says why."
+            exit 1
+          fi
           # The panel that Render built points to this Api.
-          curl -fsS --max-time 30 "$PANEL_URL/" | grep -q "connect-src 'self' $API_URL;"
+          curl -fsS --max-time 30 "$PANEL_URL/" | grep -F "connect-src 'self' $API_URL;" > /dev/null
           {
             echo "### Demonstração publicada"
             echo "- Painel: $PANEL_URL"
