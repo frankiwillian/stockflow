@@ -13,7 +13,7 @@ Você faz isto uma vez. Depois, cada merge na `main` publica uma versão nova so
 | Banco | MonsterASP.NET, plano Free (SQL Server, 1 GB), na Europa | O banco não passa de 1 GB |
 | RabbitMQ | CloudAMQP, Little Lemur, em Frankfurt | Sem cartão, não há como cobrar |
 | Redis | Upstash, Free, em Frankfurt | Sem cartão, não há como cobrar |
-| Imagens | GitHub Container Registry, públicas | Grátis |
+| Imagem da Api e do Worker | GitHub Container Registry, pública | Grátis |
 
 **Não cadastre cartão em nenhum deles.** Sem cartão, passar de um limite trava o serviço. Com cartão, o Render cobra o excedente, e a conta da Upstash passa para o plano pago.
 
@@ -22,15 +22,18 @@ Sem ninguém usando, o Render desliga a Api depois de 15 minutos. A primeira vis
 ## 1. Banco na MonsterASP
 
 1. Crie a conta no plano **Free** da [MonsterASP.NET](https://www.monsterasp.net/ASP.NET-Freehosting/). Ela não pede cartão.
-2. Em **Databases**, crie um banco MSSQL. Guarde a senha só no gerenciador de senhas.
-3. No banco, abra **Users** → **Remote access** e mude para **Enabled**. Anote o servidor, que tem `public` no nome (`dbXXXX.public.databaseasp.net`).
-4. A connection string fica assim:
+2. Em **Databases** → **Add database**, escolha **SQL Server 2025**, que é o MSSQL. O banco fica na Europa, e o nome dele (`dbXXXX`) é também o do usuário.
+3. Na página do banco, abra a aba **Remote access** e clique em **Enabled**. O servidor passa a aparecer, com `public` no nome (`dbXXXX.public.databaseasp.net`), e o botão **Test connection** confere o acesso.
+4. Ao lado de **Password**, clique em **Show**, copie a senha e guarde-a só no gerenciador de senhas.
+5. Com a senha copiada, rode este comando com o nome do banco no lugar de `dbXXXX`. Ele monta a connection string, confere a conexão uma vez e deixa a string na área de transferência, sem mostrar a senha:
 
-   ```
-   Server=<servidor>;Database=<banco>;User Id=<usuário>;Password=<senha>;Encrypt=True
+   ```powershell
+   powershell -NoProfile -Command '$ErrorActionPreference = ''Stop''; $db = ''dbXXXX''; $b = New-Object System.Data.SqlClient.SqlConnectionStringBuilder; $b[''Data Source''] = $db + ''.public.databaseasp.net''; $b[''Initial Catalog''] = $db; $b[''User ID''] = $db; $b[''Password''] = (Get-Clipboard -Raw).Trim(); $b[''Encrypt''] = $true; $c = New-Object System.Data.SqlClient.SqlConnection($b.ConnectionString); $c.Open(); (New-Object System.Data.SqlClient.SqlCommand(''SELECT @@VERSION'', $c)).ExecuteScalar(); $c.Close(); $b.ConnectionString | Set-Clipboard'
    ```
 
-   O certificado do servidor é válido, então não use `TrustServerCertificate`. **Confira a senha antes de usar:** várias tentativas erradas bloqueiam o IP de quem tenta por 24 horas, e a Api fica sem banco até lá.
+   A resposta começa com `Microsoft SQL Server 2025`. Guarde no gerenciador de senhas a connection string, que fica copiada. **Se der erro, não repita:** várias tentativas erradas bloqueiam o IP de quem tenta por 24 horas, e uma senha errada no Render deixaria a Api sem banco até lá.
+
+A connection string que o painel da MonsterASP mostra tem `TrustServerCertificate=True`, e ele não é preciso. O certificado do servidor é da Let's Encrypt e vale para `*.public.databaseasp.net`, então o `Encrypt=True` confere o servidor.
 
 A Api cria as tabelas e carrega os dados fictícios na primeira partida.
 
@@ -53,7 +56,7 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 ## 4. Imagem pública no GitHub
 
-Depois do merge deste deploy na `main`, o workflow `Deploy` publica no GHCR as imagens `stockflow-api`, `stockflow-worker` e `stockflow-demo`. Elas nascem privadas, e o Render só baixa a `stockflow-demo` se ela for pública:
+Depois do merge deste deploy na `main`, o workflow `Deploy` publica no GHCR a imagem `stockflow-demo`, com a Api e o Worker. Ela nasce privada, e o Render só a baixa se ela for pública:
 
 1. Abra **Packages** no seu perfil do GitHub.
 2. No pacote `stockflow-demo`, vá em **Package settings** → **Change visibility** → **Public**.
@@ -62,7 +65,7 @@ Depois do merge deste deploy na `main`, o workflow `Deploy` publica no GHCR as i
 
 1. Entre no [Render](https://render.com) com o GitHub. Ele não pede cartão.
 2. Clique em **New** → **Blueprint** e conecte o GitHub. Quando o GitHub perguntar, escolha **Only select repositories** e marque só o `stockflow`. O Render precisa ler o repositório para gerar o painel.
-3. Escolha o repositório. O Render lê o `render.yaml` e mostra dois serviços gratuitos: `stockflow-demo-api` e `stockflow-panel`.
+3. Escolha o repositório. O Render lê o `render.yaml` e mostra dois serviços: `stockflow-demo-api` e `stockflow-panel`. Confira que os dois aparecem no plano **Free**: os formulários do Render costumam vir com um plano pago marcado.
 4. Preencha os valores que ele pede:
 
    | Serviço | Variável | Valor |
@@ -91,6 +94,8 @@ Depois do merge deste deploy na `main`, o workflow `Deploy` publica no GHCR as i
    gh api --method POST repos/frankiwillian/stockflow/environments/demo/deployment-branch-policies -f name=main
    ```
 
+   Se a regra da `main` já existir, o segundo comando responde 422, e o erro pode ser ignorado.
+
 3. Guarde o hook como segredo do ambiente. O `gh` pede o valor sem mostrar o que você cola:
 
    ```powershell
@@ -113,11 +118,12 @@ Depois do merge deste deploy na `main`, o workflow `Deploy` publica no GHCR as i
    gh workflow run Deploy
    ```
 
-   O resumo da execução mostra os endereços do painel e da Api.
+   O workflow espera a Api responder com a versão que ele publicou, no header `X-StockFlow-Version`. O resumo da execução mostra os endereços do painel e da Api.
 
 ## Dia a dia
 
-- **Logs:** na página do serviço no Render, em **Logs**.
+- **Logs:** na página do serviço no Render, em **Logs**. Quando a Api ou o Worker termina, o container para junto, e a última linha diz qual dos dois foi.
+- **Deploy que falha:** o Render mantém a versão anterior no ar, e o workflow `Deploy` fica vermelho. O log do deploy no Render diz por quê.
 - **Horas do mês:** o plano tem 750 horas por mês. Um serviço ligado o mês inteiro usa no máximo 744. Acompanhe em **Billing**.
 - **A primeira visita do dia é lenta:** o serviço religa em cerca de um minuto, e o painel avisa enquanto isso.
 - **Banco parado:** a MonsterASP arquiva um banco gratuito depois de 6 meses sem conexão. Para restaurar, abra um chamado no suporte, ou apague o banco e crie outro com o mesmo nome. A Api recria as tabelas e os dados fictícios.
