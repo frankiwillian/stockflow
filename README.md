@@ -4,6 +4,15 @@
 
 Gestão de estoque com reposição inteligente: ponto de pedido, estoque de segurança, lote econômico (EOQ) e curva ABC.
 
+**Veja funcionando, sem instalar nada:**
+
+| | Endereço | Como usar |
+|---|---|---|
+| **Painel** | https://stockflow-panel.onrender.com | Clique em **gestor** e entre. A empresa já tem seis meses de vendas fictícias |
+| **Api (Swagger)** | https://stockflow-demo-api.onrender.com | O Swagger abre na raiz. Entre pelo `POST /api/auth/login` e use o token em **Authorize** |
+
+O primeiro acesso pode levar cerca de um minuto, porque a demonstração dorme depois de 15 minutos sem visitas. Mais detalhes em [Demonstração online](#demonstração-online).
+
 > 🚧 Em desenvolvimento, com sprints semanais. Acompanhe o quadro Scrum na aba **Projects** e as decisões técnicas em [`docs/adr`](docs/adr).
 
 ## O problema
