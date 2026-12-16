@@ -1,6 +1,6 @@
 # 0016. Demonstração pública no Render e na MonsterASP, sem cartão em nenhum serviço
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-15
 - **Autor:** Franklin Ribeiro (com apoio do Claude Code)
 - **Substitui:** [ADR 0015](0015-demonstracao-publica-no-azure.md)
